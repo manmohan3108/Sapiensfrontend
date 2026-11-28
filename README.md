@@ -342,10 +342,12 @@ warning does not repeat for new conversations or reloads in that tab; if session
 storage is unavailable, it is remembered until the page reloads. No activity state
 is changed. Simulation-controlled chat keeps its existing behavior.
 
-Workspace requests asynchronous `/api/chat` acceptance with a UUID `request_id`.
+Workspace requests queued `/api/chat` acceptance with a UUID `request_id`; no mode flag is sent.
 A 202 response identifies the saved thread and incoming message; it is not an
 assistant reply. `useChatUpdates` follows the existing chat-detail API while a
-turn is queued, processing or waiting, with one request at a time. It stops
+turn is queued, processing or waiting, with one request at a time. Visible idle
+chats refresh once a minute so independently sent messages appear too. Unchanged
+messages do not trigger a display update. It stops
 polling on navigation/hidden tabs and rechecks on focus; account/Sapien/thread
 checks discard stale responses. Reopening history restores saved turn status.
 
@@ -354,8 +356,9 @@ rejection, an uncertain network response and a failed turn are distinct states;
 none creates a fabricated assistant message. A lost acknowledgment gets a
 read-only request-ID lookup through the existing chat-list endpoint, never an
 automatic repeated POST. A refresh failure leaves messages visible and offers
-Refresh conversation. The previous synchronous response remains supported during
-backend/frontend rollout; polling does not trigger reasoning or tools.
+Refresh conversation. Only acceptance responses are supported; polling does not
+trigger reasoning or tools. Deploy the queued-only backend before this frontend:
+the previous backend treats requests without `async` as synchronous.
 
 ### Workspace message editing
 

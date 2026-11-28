@@ -121,7 +121,6 @@ export interface ChatRequest {
   sapien_id: number;
   session_id: string | null;
   message: string;
-  async?: boolean;
   request_id?: string;
   replaces_message_id?: string;
 }
@@ -131,17 +130,9 @@ export interface ChatRequest {
  * thread_id must be stored and sent back as session_id on the next turn.
  */
 export interface ChatApiResponse {
-  status?: 'accepted';
-  message_id?: string;
+  status: 'accepted';
+  message_id: string;
   thread_id: string;
-  reply: string;
-  /** Alias — backend may return "message" instead of "reply" */
-  message?: string;
-  memory_units?: MemoryUnit[];
-  context_used?: number;
-  debug_info?: DebugInfo;
-  /** True when the sapien's background task queue is over its threshold */
-  overloaded?: boolean;
 }
 
 /**

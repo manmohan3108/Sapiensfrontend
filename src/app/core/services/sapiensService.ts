@@ -164,7 +164,6 @@ class SapiensService {
       sapien_id: parseInt(request.sapiensId, 10),
       session_id: request.sessionId ?? null,
       message: request.text,
-      async: true,
       request_id: request.requestId,
       ...(request.replacesMessageId ? { replaces_message_id: request.replacesMessageId } : {}),
     };
@@ -172,14 +171,7 @@ class SapiensService {
       ? `${API_ENDPOINTS.sapienChats(request.sapiensId)}/${encodeURIComponent(request.sessionId ?? '')}/messages/${encodeURIComponent(request.replacesMessageId)}/edit`
       : API_ENDPOINTS.chat;
     const response = await apiClient.post<ChatApiResponse>(endpoint, body);
-    const data = response.data;
-    return {
-      ...data,
-      reply: data.reply ?? (data as { message?: string }).message ?? '',
-      thread_id: data.thread_id,
-      memory_units: data.memory_units ?? [],
-      context_used: data.context_used ?? 0,
-    };
+    return response.data;
   }
 
   async sendUserSignal(payload: UserSignalPayload): Promise<void> {

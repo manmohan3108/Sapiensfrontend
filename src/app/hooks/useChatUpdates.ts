@@ -38,10 +38,11 @@ export function useChatUpdates() {
         const unknown = state.chatMessages.filter(message => (message.turnStatus === 'unknown' || message.turnStatus === 'rejected')
           && !saved.some(item => item.id === message.id)
           && !detail.turns?.some(turn => turn.request_id === message.id));
-        state.setChatMessages([...saved, ...unknown]);
+        const nextMessages = [...saved, ...unknown];
+        if (JSON.stringify(nextMessages) !== JSON.stringify(state.chatMessages)) state.setChatMessages(nextMessages);
         setError(null);
         if (detail.turns?.some(turn => pendingTurn(turn.status))) delay = 5000;
-        else if (detail.turns?.some(turn => turn.status === 'deferred')) delay = 60000;
+        else delay = 60000; // Independent messages can arrive without a pending turn.
       } catch (failure) {
         if (!current()) return;
         const status = (failure as { status?: number }).status;

@@ -29,7 +29,6 @@ export function useSapiens() {
     setChatSessionId,
     setLastMemoryUnits,
     setLastDebugInfo,
-    setOverloaded,
     reset,
   } = useSapiensStore();
 
@@ -120,24 +119,15 @@ export function useSapiens() {
         sapiensId: currentSapiens.id, text, sessionId, requestId,
       });
       if (!current()) return false;
-      if (response.status === 'accepted') {
-        if (!response.thread_id || !response.message_id) throw new Error('Acceptance was not confirmed');
-        updateChatMessage(requestId, { id: response.message_id, sessionId: response.thread_id, turnStatus: 'queued' });
-      } else {
-        // Rolling deployment compatibility with the earlier synchronous endpoint.
-        updateChatMessage(requestId, { turnStatus: response.reply?.trim() ? 'completed' : 'no_reply' });
-        if (response.reply?.trim()) addChatMessage({
-          id: `${requestId}:reply`, role: 'assistant', content: response.reply,
-          timestamp: new Date().toISOString(), sessionId: response.thread_id,
-          memoryUnits: response.memory_units, contextUsed: response.context_used,
-        });
+      if (response.status !== 'accepted' || !response.thread_id || !response.message_id) {
+        throw new Error('Acceptance was not confirmed');
       }
+      updateChatMessage(requestId, { id: response.message_id, sessionId: response.thread_id, turnStatus: 'queued' });
       setChatSessionId(response.thread_id);
-      setLastDebugInfo({ ...(response.debug_info ?? { latency: {}, engine_flow: [] }),
+      setLastDebugInfo({ latency: {}, engine_flow: [],
         raw_request: { sapien_id: Number(currentSapiens.id), session_id: sessionId,
-          message: text, async: true, request_id: requestId }, raw_response: response });
-      setLastMemoryUnits(response.memory_units ?? []);
-      if (response.overloaded !== undefined) setOverloaded(response.overloaded);
+          message: text, request_id: requestId }, raw_response: response });
+      setLastMemoryUnits([]);
       setStatus('idle');
       return true;
     } catch (error) {
@@ -166,7 +156,7 @@ export function useSapiens() {
       return false;
     }
   }, [currentSapiens, addChatMessage, updateChatMessage, setChatSessionId, setStatus,
-      setLastDebugInfo, setLastMemoryUnits, setOverloaded]);
+      setLastDebugInfo, setLastMemoryUnits]);
 
   const editMessage = useCallback(async (messageId: string, text: string, requestId: string) => {
     const state = useSapiensStore.getState();

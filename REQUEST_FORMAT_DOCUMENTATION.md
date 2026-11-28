@@ -20,14 +20,18 @@ Implementation sources:
 {
   "sapien_id": 66,
   "session_id": null,
-  "message": "Your message"
+  "message": "Your message",
+  "request_id": "9baf16be-cdfd-4bfd-8341-a74a94337ba5"
 }
 ```
 
 The service converts its `sapiensId` string to the numeric `sapien_id` field.
 Use `session_id: null` for a new conversation; send the returned `thread_id` as
-`session_id` on later turns. The service accepts `reply` or the backend's
-`message` alias, while retaining returned memory/context and diagnostic fields.
+`session_id` on later turns. Generate a fresh UUID `request_id` for each new send.
+All requests are queued; there is no `async` flag. HTTP 202 returns
+`status: "accepted"`, `thread_id` and `message_id`, not an assistant reply.
+Read replies and processing status through the existing chat-detail endpoint.
+A lost acceptance response is checked by request ID without repeating the POST.
 
 ## Folder upload
 
