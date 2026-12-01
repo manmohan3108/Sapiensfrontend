@@ -67,6 +67,40 @@ function OriginalTrace({ sapienId, runId, thoughtId }: { sapienId: string; runId
   return beat ? <AwarenessTechnicalDetails beat={beat}/> : <p role="status">Loading original trace…</p>;
 }
 
+const emotionLabels = [
+  ['happiness', 'Happiness'], ['sadness', 'Sadness'], ['anger', 'Anger'],
+  ['fear', 'Fear'], ['surprise', 'Surprise'], ['disgust', 'Disgust'],
+] as const;
+const emotionNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
+
+function emotionScore(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+    ? emotionNumber.format(value) : 'Not recorded';
+}
+
+function RunEmotions({ appraisals }: { appraisals: AwarenessRunDetail['emotion_appraisals'] }) {
+  const entries = Array.isArray(appraisals) ? appraisals.filter(item => item && typeof item === 'object') : [];
+  return <DiagnosticDisclosure title="Emotions in this run">
+    <p className="awareness-caption">Recorded estimates for this run only. Scores range from 0 (absent) to 1 (strong); they do not influence decisions.</p>
+    {entries.length ? <ol className="awareness-emotion-list">{entries.map((entry, index) => {
+      const emotion = entry.self_emotion;
+      return <li key={`${entry.assessed_at || 'unrecorded'}-${index}`}>
+        <h4>Appraisal {index + 1}</h4>
+        <p className="awareness-caption">{entry.assessed_at
+          ? <time dateTime={entry.assessed_at}>{absoluteTime(entry.assessed_at)}</time> : 'Time not recorded'}</p>
+        {hasOmission(entry) && <p className="awareness-caution">Some saved details were shortened or omitted.</p>}
+        <dl className="awareness-emotion-scores">{emotionLabels.map(([key, label]) =>
+          <div key={key}><dt>{label}</dt><dd>{emotionScore(emotion?.[key])}</dd></div>)}</dl>
+        <p className="awareness-caption">Confidence: {emotionScore(emotion?.confidence)}</p>
+        <DiagnosticText text={traceText(emotion?.reason) || 'No reason was recorded.'} plain/>
+        <DiagnosticDisclosure title="Appraisal source & evidence">
+          <SavedValue value={{ source: entry.source, evidence_refs: emotion?.evidence_refs, subject: entry.subject, evidence: entry.evidence }}/>
+        </DiagnosticDisclosure>
+      </li>;
+    })}</ol> : <p className="awareness-caption">No emotion appraisal was recorded for this run. This does not mean all scores were zero.</p>}
+  </DiagnosticDisclosure>;
+}
+
 export function AwarenessEvidence({ data }: { data: AwarenessRunDetail }) {
   const [originalOpen, setOriginalOpen] = useState(false);
   const run = data.run;
@@ -78,6 +112,7 @@ export function AwarenessEvidence({ data }: { data: AwarenessRunDetail }) {
   const groups = sourceGroups(data);
   return <div className="awareness-evidence">
     <RunUnderstanding review={data.ongoing_understanding}/>
+    <RunEmotions appraisals={data.emotion_appraisals}/>
     {run.mode === 'continuation' && <DiagnosticDisclosure title="Starting context for continued work">
       <p className="awareness-caption">Saved source context supplied for this run, not a live view of the conversation.</p>
       {Object.keys(traceObject(data.context.continuation)).length

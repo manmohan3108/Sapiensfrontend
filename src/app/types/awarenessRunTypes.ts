@@ -107,6 +107,18 @@ export interface AwarenessRunStep {
   action_detail?: AwarenessActionDetail | null;
 }
 
+export interface AwarenessEmotionAppraisal {
+  source?: string;
+  assessed_at?: string | null;
+  self_emotion?: Partial<Record<'happiness' | 'sadness' | 'anger' | 'fear' | 'surprise' | 'disgust' | 'confidence', number>> & {
+    reason?: string;
+    evidence_refs?: string[];
+  };
+  subject?: Record<string, unknown>;
+  evidence?: unknown[];
+  omitted?: boolean;
+}
+
 export interface AwarenessRunDetail {
   sapien_id: number;
   inspection_mode: 'stored';
@@ -117,6 +129,7 @@ export interface AwarenessRunDetail {
   understanding: string;
   ongoing_understanding?: AwarenessStoryReview;
   assessment: Record<string, unknown>;
+  emotion_appraisals?: AwarenessEmotionAppraisal[];
   activity: { steps: AwarenessRunStep[]; round_count: number; rounds_inferred?: boolean; truncated: boolean; ordering: string };
   context: Record<string, unknown>;
   delivery: Record<string, unknown>;
