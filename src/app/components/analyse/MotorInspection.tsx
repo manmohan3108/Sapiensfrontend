@@ -1,3 +1,4 @@
+import { AutoFilterForm } from './AutoFilterForm';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { motorService, type MotorDetail, type MotorPage, type MotorStatus, type MotorToolChoice } from '../../core/services/motorService';
@@ -94,6 +95,7 @@ function MotorView({ sapienId }: { sapienId: string }) {
   const opener = useRef<HTMLButtonElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [formError, setFormError] = useState('');
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [formRevision, resetForm] = useState(0);
   const update = (values: Record<string, string | null>) => setParams(current => {
     const next = new URLSearchParams(current);
@@ -110,6 +112,15 @@ function MotorView({ sapienId }: { sapienId: string }) {
   const apply = (form: FormData) => {
     const values: Record<string, string | null> = { motor_offset: null, motorRecord: null };
     for (const field of ['q', 'server', 'tool', 'status', 'since', 'until']) values[`motor_${field}`] = String(form.get(field) || '').trim() || null;
+    for (const field of ['since', 'until']) {
+      const value = values[`motor_${field}`];
+      if (value && (!/(Z|[+-]\d{2}:\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value)))) {
+        setFormError('Enter a complete date and time with a timezone, such as 2026-11-01T00:00:00Z.'); return;
+      }
+    }
+    if (values.motor_since && values.motor_until && Date.parse(values.motor_since) > Date.parse(values.motor_until)) {
+      setFormError('The start time must not be after the end time.'); return;
+    }
     const choice = form.get('environment');
     const run = String(form.get('run') || '').trim();
     if (choice === 'simulation' && !run) { setFormError('Enter a simulation run ID.'); return; }
@@ -117,15 +128,15 @@ function MotorView({ sapienId }: { sapienId: string }) {
     setFormError(''); update(values);
   };
   return <div ref={container} className="motor-page">
-    <form key={`${sapienId}:${queryText}:${formRevision}`} onSubmit={event => { event.preventDefault(); apply(new FormData(event.currentTarget)); }}>
-      <AnalyseControls filters={(['server', 'tool', 'q', 'status', 'since', 'until'] as const).filter(field => query.has(field)).map(field => ({
+    <AutoFilterForm resetKey={`${sapienId}:${queryText}:${formRevision}`} onSubmit={event => { event.preventDefault(); apply(new FormData(event.currentTarget)); }}>
+      <AnalyseControls expanded={filtersExpanded} onExpandedChange={setFiltersExpanded} filters={(['server', 'tool', 'q', 'status', 'since', 'until'] as const).filter(field => query.has(field)).map(field => ({
         label: ({ server: 'Service', tool: 'Tool', q: 'Search', status: 'Result', since: 'From', until: 'Until' })[field] + ': ' + (field === 'status' ? labels[query.get(field) as MotorStatus] || query.get(field) : query.get(field)),
         onRemove: () => update({ [`motor_${field}`]: null, motor_offset: null, motorRecord: null }),
       }))} summary={<><span>{`${scope === null ? 'All saved scopes' : scopeLabel(scope)} · Newest event first · 25 per page`}</span><span className="motor-help">Choices include tools discovered in this environment and tools used previously. Some have no recorded activity or may no longer be available. Search covers saved input/result text, service, tool and caller.</span></>} busy={read.loading || choices.loading} onRefresh={refresh} primary={<>
         <label>Search saved activity<input name="q" maxLength={160} defaultValue={query.get('q') || ''} placeholder="Tool, caller or recorded text…" /></label>
         <label>Result<select name="status" defaultValue={query.get('status') || ''}><option value="">All results</option>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <MotorToolFilters choices={choices.data || []} server={query.get('server') || ''} tool={query.get('tool') || ''} loading={choices.loading} />
-        <button className="analyse-button" type="submit">Apply filters</button><button className="analyse-button" type="button" onClick={clear}>Clear</button>
+        <button className="analyse-button" data-filter-reset type="button" onClick={clear}>Clear</button>
       </>}>
         <label>Environment<select name="environment" defaultValue={scope === null ? 'all' : scope ? 'simulation' : 'live'}><option value="all">All saved scopes</option><option value="live">Normal / live</option><option value="simulation">Specific simulation</option></select></label>
         <label>Simulation run ID<input name="run" maxLength={160} defaultValue={scope || ''} placeholder="run-…" /></label>
@@ -133,7 +144,7 @@ function MotorView({ sapienId }: { sapienId: string }) {
         <label>Occurred until (ISO with timezone)<input name="until" defaultValue={query.get('until') || ''} placeholder="2026-11-30T23:59:59Z" /></label>
       </AnalyseControls>
       {formError && <p role="alert">{formError}</p>}
-    </form>
+    </AutoFilterForm>
     {choices.loading && <p role="status" className="motor-help">Loading service and tool choices...</p>}
     {choices.error && <div role="alert"><p>Could not load service and tool choices. Your existing filters are preserved.</p><button type="button" className="analyse-button" onClick={choices.refresh}>Retry choices</button></div>}
     {read.loading && <p role="status">Loading saved activity…</p>}

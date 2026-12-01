@@ -1,3 +1,4 @@
+import { AutoFilterForm } from './AutoFilterForm';
 import { quotaSummary, quotaReset } from '../../utils/quotaPresentation';
 import { AnalyseControls } from './AnalyseControls';
 import { useEffect, useState } from 'react';
@@ -192,22 +193,21 @@ function JobList({ sapienId, initialEngine, initialJob }: { sapienId: string; in
   function restart() { setRequest(current => ({ ...current, cursors: [null], revision: current.revision + 1 })); }
 
   return <div className="space-y-3">
-<form onSubmit={event => {
+<AutoFilterForm onSubmit={event => {
       event.preventDefault();
       if (!Number.isInteger(draft.days) || draft.days < 1 || draft.days > 90 || !Number.isInteger(draft.limit) || draft.limit < 1 || draft.limit > 200) return;
       setRequest(current => ({ filters: { ...draft }, cursors: [null], revision: current.revision + 1 }));
     }}>
-    <AnalyseControls label="Page options" primary={<>        <label className="text-xs text-white/50">Creation window (days)<input type="number" required min={1} max={90} step={1} value={draft.days || ''} onChange={event => setDraft(current => ({ ...current, days: Number(event.target.value) }))} className={input} /></label>
-        <label className="min-w-48 flex-1 text-xs text-white/50">Engine name (exact match)<input maxLength={100} value={draft.engine_name} onChange={event => setDraft(current => ({ ...current, engine_name: event.target.value }))} placeholder="All engines" className={input} /></label>
-        <label className="text-xs text-white/50">Status<select value={draft.status} onChange={event => setDraft(current => ({ ...current, status: event.target.value as EngineJobFilters['status'] }))} className={input}><option value="">All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
-        <button type="submit" className={button}>Apply filters</button>
-        <button type="button" onClick={() => { setDraft(defaults); setRequest(current => ({ filters: defaults, cursors: [null], revision: current.revision + 1 })); }} className={button}>Reset</button></>} summary={['Read-only · counts cover the filtered creation window.', `${request.filters.days} days`, request.filters.engine_name || 'All engines', request.filters.status || 'All statuses', `${request.filters.limit} per page`, JSON.stringify(draft) !== JSON.stringify(request.filters) && 'Unapplied edits'].filter(Boolean).join(' · ')} onRefresh={restart} busy={loading}>
+    <AnalyseControls label="Page options" primary={<>        <label className="text-xs text-white/50">Creation window (days)<input name="days" type="number" required min={1} max={90} step={1} value={draft.days || ''} onChange={event => setDraft(current => ({ ...current, days: Number(event.target.value) }))} className={input} /></label>
+        <label className="min-w-48 flex-1 text-xs text-white/50">Engine name (exact match)<input name="engine_name" maxLength={100} value={draft.engine_name} onChange={event => setDraft(current => ({ ...current, engine_name: event.target.value }))} placeholder="All engines" className={input} /></label>
+        <label className="text-xs text-white/50">Status<select name="status" value={draft.status} onChange={event => setDraft(current => ({ ...current, status: event.target.value as EngineJobFilters['status'] }))} className={input}><option value="">All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
+        <button data-filter-reset type="button" onClick={() => { setDraft(defaults); setRequest(current => ({ filters: defaults, cursors: [null], revision: current.revision + 1 })); }} className={button}>Reset</button></>} summary={['Read-only · counts cover the filtered creation window.', `${request.filters.days} days`, request.filters.engine_name || 'All engines', request.filters.status || 'All statuses', `${request.filters.limit} per page`, JSON.stringify(draft) !== JSON.stringify(request.filters) && 'Updating filters…'].filter(Boolean).join(' · ')} onRefresh={restart} busy={loading}>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-white/50">Page limit<input type="number" required min={1} max={200} step={1} value={draft.limit || ''} onChange={event => setDraft(current => ({ ...current, limit: Number(event.target.value) }))} className={input} /></label>
+        <label className="text-xs text-white/50">Page limit<input name="limit" type="number" required min={1} max={200} step={1} value={draft.limit || ''} onChange={event => setDraft(current => ({ ...current, limit: Number(event.target.value) }))} className={input} /></label>
 
       </div>
-      <p className="mt-3 text-[11px] text-white/40">Apply filters to start a new window. Pagination keeps the applied filters and signed cursor; Refresh window starts again at page 1.</p>
-    </AnalyseControls></form>
+      <p className="mt-3 text-[11px] text-white/40">Filters update automatically and start at page 1. Pagination keeps the applied filters and signed cursor; Refresh window starts again at page 1.</p>
+    </AnalyseControls></AutoFilterForm>
     {loading && <Loading />}
     {error && <Failure error={error} retry={() => setRequest(current => ({ ...current, revision: current.revision + 1 }))} />}
     {!loading && data && <>

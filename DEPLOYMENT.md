@@ -269,7 +269,12 @@ Expected results:
 
 Routine deployments are automated by the repository's `deploy.sh`. It pulls
 `origin/main`, performs a frozen-lockfile install using the pnpm store on `/srv`,
-and creates a new production `dist` build.
+and builds in a temporary directory under `/srv/releases/Sapiensfrontend`.
+It leaves the live site available during the build, copies new assets first,
+then atomically replaces `dist/index.html`. Old hashed assets remain available
+for open browser tabs; monitor their disk usage rather than deleting them during
+deployment. A deployment lock prevents concurrent script runs. No Nginx restart
+or reload is needed.
 
 Make source changes in the local repository, then commit and push them to
 `origin/main`. Do not edit tracked application source or configuration directly

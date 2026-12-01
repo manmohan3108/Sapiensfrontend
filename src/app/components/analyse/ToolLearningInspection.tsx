@@ -1,3 +1,4 @@
+import { AutoFilterForm } from './AutoFilterForm';
 import { FormattedText } from '../shared/FormattedText';
 import { AnalyseControls } from './AnalyseControls';
 import { useEffect, useRef, useState } from 'react';
@@ -218,6 +219,7 @@ export function ToolLearningInspection({ sapienId }: { sapienId: string }) {
   }
   query.set('limit', '25');
   const read = useRead(`${sapienId}?${query}`, () => service.profiles(sapienId, query.toString()));
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const selected = params.get('profile') || '';
   function update(name: string, value: string | null) {
     setParams(current => { const next = new URLSearchParams(current); if (value === null) next.delete(name); else next.set(name, value); return next; });
@@ -240,7 +242,11 @@ export function ToolLearningInspection({ sapienId }: { sapienId: string }) {
       }
       next.set('scope', run);
     }
-    for (const key of ['since', 'until']) { const value = String(form.get(key) || ''); if (value) next.set(key, new Date(value).toISOString()); }
+    for (const key of ['since', 'until']) {
+      const value = String(form.get(key) || '');
+      if (value && !Number.isFinite(Date.parse(value))) { setFormError('Enter a complete date and time.'); return; }
+      if (value) next.set(key, new Date(value).toISOString());
+    }
     if (next.has('since') && next.has('until') && next.get('since')! > next.get('until')!) { setFormError('The start time must not be after the end time.'); return; }
     setParams(next);
   }
@@ -257,9 +263,9 @@ export function ToolLearningInspection({ sapienId }: { sapienId: string }) {
     <ServiceSelector sapienId={sapienId} version={read.version} selected={params.get('server')} visibleServices={[...groups.keys()]} onSelect={server => setParams(current => { const next = new URLSearchParams(current); if (server === null) next.delete('server'); else next.set('server', server); next.delete('offset'); next.delete('profile'); return next; })} />
       <Link to="/admin/analyse/engine-jobs?engine_name=tool_learning_engine">Learning jobs & failures</Link>
     </div>
-<form key={params.toString()} onSubmit={apply} className="space-y-3" aria-label="Tool learning filters">
-    <AnalyseControls filters={['tool', 'has_lessons', 'since', 'until'].filter(key => params.has(key)).map(key => ({ label: key.replaceAll('_', ' ') + ': ' + params.get(key), onRemove: () => setParams(current => { const next = new URLSearchParams(current); next.delete(key); next.delete('offset'); next.delete('profile'); return next; }) }))} primary={<>        <label className="text-xs">Search lessons/tools<input name="q" maxLength={160} defaultValue={params.get('q') || ''} className={`${control} mt-1 w-full`} placeholder="Guidance, conditions or tool name" /></label>        <label className="text-xs">Scope<select name="scopeChoice" defaultValue={!params.has('scope') ? 'all' : params.get('scope') ? 'run' : 'live'} className={`${control} mt-1 w-full`}><option value="all">All saved scopes</option><option value="live">Normal / live</option><option value="run">Specific simulation run</option></select></label>
-        <label className="text-xs analyse-run-filter">Run ID (for specific run)<input name="run" maxLength={256} defaultValue={params.get('scope') || ''} className={`${control} mt-1 w-full`} placeholder="run-…" /></label><button className={control}>Apply filters</button><button type="button" className={control} onClick={() => setParams(new URLSearchParams())}>Clear</button></>} summary={`${params.has('scope') ? scopeName(params.get('scope') || '') : 'All saved scopes'} · ${sortLabel}, ${params.get('direction') === 'asc' ? 'ascending' : 'descending'}`} onRefresh={read.retry} busy={read.loading}>
+<AutoFilterForm resetKey={`${sapienId}:${params.toString()}`} onSubmit={apply} className="space-y-3" aria-label="Tool learning filters">
+    <AnalyseControls expanded={filtersExpanded} onExpandedChange={setFiltersExpanded} filters={['tool', 'has_lessons', 'since', 'until'].filter(key => params.has(key)).map(key => ({ label: key.replaceAll('_', ' ') + ': ' + params.get(key), onRemove: () => setParams(current => { const next = new URLSearchParams(current); next.delete(key); next.delete('offset'); next.delete('profile'); return next; }) }))} primary={<>        <label className="text-xs">Search lessons/tools<input name="q" maxLength={160} defaultValue={params.get('q') || ''} className={`${control} mt-1 w-full`} placeholder="Guidance, conditions or tool name" /></label>        <label className="text-xs">Scope<select name="scopeChoice" defaultValue={!params.has('scope') ? 'all' : params.get('scope') ? 'run' : 'live'} className={`${control} mt-1 w-full`}><option value="all">All saved scopes</option><option value="live">Normal / live</option><option value="run">Specific simulation run</option></select></label>
+        <label className="text-xs analyse-run-filter">Run ID (for specific run)<input name="run" maxLength={256} defaultValue={params.get('scope') || ''} className={`${control} mt-1 w-full`} placeholder="run-…" /></label><button data-filter-reset type="button" className={control} onClick={() => setParams(new URLSearchParams())}>Clear</button></>} summary={`${params.has('scope') ? scopeName(params.get('scope') || '') : 'All saved scopes'} · ${sortLabel}, ${params.get('direction') === 'asc' ? 'ascending' : 'descending'}`} onRefresh={read.retry} busy={read.loading}>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
@@ -269,7 +275,7 @@ export function ToolLearningInspection({ sapienId }: { sapienId: string }) {
         {(['since', 'until'] as const).map(key => <label key={key} className="text-xs">Updated {key} (local time)<input type="datetime-local" name={key} defaultValue={localDate(params.get(key))} className={`${control} mt-1 w-full`} /></label>)}
       </div>
       <div className="flex flex-wrap items-center gap-2"><label className="text-xs">Sort <select name="sort" defaultValue={params.get('sort') || 'updated_at'} className={control}><option value="updated_at">Updated</option><option value="documented_at">Documented</option><option value="server">Server</option><option value="tool">Tool</option></select></label><label className="text-xs">Order <select name="direction" defaultValue={params.get('direction') || 'desc'} className={control}><option value="desc">Descending</option><option value="asc">Ascending</option></select></label></div>
-    </AnalyseControls>{formError && <p role="alert" className="mt-2 text-sm text-amber-200">{formError}</p>}</form>
+    </AnalyseControls>{formError && <p role="alert" className="mt-2 text-sm text-amber-200">{formError}</p>}</AutoFilterForm>
     <Status {...read} />
     <div className={`analyse-tool-layout ${selected ? 'has-detail' : ''}`}>
       <section ref={list} tabIndex={-1} className="min-w-0" aria-label="Tool profiles">{read.data && <>

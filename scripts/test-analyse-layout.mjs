@@ -15,7 +15,7 @@ const h = {
   useState(initial) { const i = h.cursor++; if (!(i in h.values)) h.values[i] = typeof initial === 'function' ? initial() : initial; return [h.values[i], value => { h.values[i] = typeof value === 'function' ? value(h.values[i]) : value; }]; },
   useRef(initial) { const i = h.refCursor++; return h.refs[i] ||= { current: initial }; },
 };
-globalThis.analyseTest = { React, Icons, h };
+globalThis.analyseTest = { React, Icons, h, AutoFilterForm: ({resetKey,...props})=>React.createElement('form',props) };
 const strip = text => text.replace(/^import[\s\S]*?;\r?\n/gm, '');
 globalThis.analyseTest.FormattedText = FormattedText;
 async function load(path, prelude = '', extra = '') {
@@ -32,6 +32,7 @@ const useNavigate=()=>()=>{};
 const useSapiensStore=select=>select({currentSapiens:{id:'58',name:'Sapien 58'}});
 const Link=({to,children,...props})=>React.createElement('a',{href:to,...props},children);
 const Dialog=({open,children})=>open?children:null, DialogContent=({children})=>children, DialogTitle=({children})=>children, DialogDescription=({children})=>children;
+const AutoFilterForm=globalThis.analyseTest.AutoFilterForm;
 const AnalyseControls=globalThis.analyseTest.Controls;
 `;
 const { AnalyseControls: Controls } = await load('components/analyse/AnalyseControls.tsx', 'const {useState,useId}=React;');
@@ -99,16 +100,34 @@ assert.equal(all(controls.props.primary).filter(n=>n.type==='input'||n.type==='s
 assert(html(tree).indexOf('Review new input')<html(tree).indexOf('Window summary'),'Records precede aggregate breakdown');
 const status=find(controls.props.primary,n=>n.type==='select');status.props.onChange({target:{value:'failed'}});
 assert.equal(h.values[1].filters.status,'','Draft edits must not change applied filters');
-tree=renderJobs();find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});
+tree=renderJobs();find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});
 assert.equal(h.values[1].filters.status,'failed');assert.deepEqual(h.values[1].cursors,[null]);
 for (const variant of [{...jobPage,jobs:[],summary:[],total:0},null]) {h.reset([{...defaults},{filters:{...defaults},cursors:[null],revision:0},variant,null,!variant,[]]); assert(html(renderJobs()).includes('Creation window'));}
+
+// Auto-filter submission preserves Motor scope and validates typed date ranges.
+const motor=await load('components/analyse/MotorInspection.tsx',hooks+'const useLocation=()=>({pathname:"/admin/analyse/motor"}); const useNavigationMemory=()=>({scroll:new Map()});','export {MotorView};');
+h.reset();
+const motorTree=motor.MotorView({sapienId:'58'});
+const motorForm=find(motorTree,n=>n.type===globalThis.analyseTest.AutoFilterForm);
+const OriginalFormData=globalThis.FormData;
+globalThis.FormData=class {constructor(values){this.values=values;}get(key){return this.values[key]??null;}};
+const applyMotor=values=>motorForm.props.onSubmit({preventDefault(){},currentTarget:values});
+applyMotor({status:'error',environment:'live'});
+assert.equal(h.params.get('motor_status'),'error');assert.equal(h.params.get('motor_scope'),'');
+assert.equal(h.params.get('motor_offset'),null);
+const appliedMotor=h.params.toString();
+applyMotor({since:'2026-11-',environment:'live'});assert.equal(h.params.toString(),appliedMotor);
+applyMotor({since:'2026-11-03T00:00:00Z',until:'2026-11-01T00:00:00Z'});assert.equal(h.params.toString(),appliedMotor);
+applyMotor({environment:'simulation',run:''});assert.equal(h.params.toString(),appliedMotor);
+globalThis.FormData=OriginalFormData;
+console.log('Engine Jobs and Motor filter submission, scope and validation checks passed.');
 
 const tools=await load('components/analyse/ToolLearningInspection.tsx',hooks,'export {Lessons, LessonPreview, Detail, ServiceSelector, serviceName, toolName};');
 h.reset(['',0,undefined]);
 tree=tools.ToolLearningInspection({sapienId:'58'});controls=find(tree,n=>n.type===Controls);
 assert(primaryNames(controls).includes('q'));assert(primaryNames(controls).includes('scopeChoice'));
 assert(!all(controls.props.children).some(n=>n.props.name==='server'),'Service selection replaces the duplicate exact-server filter');
-const form=find(tree,n=>n.type==='form');
+const form=find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm);
 const NativeFormData=globalThis.FormData;
 globalThis.FormData=class {constructor(values){this.values=values;}get(key){return this.values[key]??null;}};
 form.props.onSubmit({preventDefault(){},currentTarget:{q:'calendar',scopeChoice:'live',sort:'updated_at',direction:'desc'}});
@@ -145,7 +164,7 @@ assert.equal(h.params.get('server'),'teams');assert.equal(h.params.get('offset')
 assert.equal(h.params.get('q'),'channel');assert.equal(h.params.get('scope'),'run-2');
 globalThis.FormData=class {constructor(values){this.values=values;}get(key){return this.values[key]??null;}};
 h.begin();tree=tools.ToolLearningInspection({sapienId:'58'});
-find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){},currentTarget:{q:'reply',scopeChoice:'live'}});
+find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){},currentTarget:{q:'reply',scopeChoice:'live'}});
 assert.equal(h.params.get('server'),'teams','Applying filters preserves the selected service');
 globalThis.FormData=NativeFormData;
 assert(!html(tree).includes('Group by'));
@@ -531,8 +550,8 @@ globalThis.analyseTest.goalService.replan=async (...args)=>{writes.push(args);};
 for(const scope of ['goal','plan','step','revise']) {
   h.reset([true,'  Review the failed build.  ',false,'','']);
   tree=goalsUI.GoalRequest({sapienId:58,goalId:'goal-1',scope,stepId:scope==='step'?'step-1':undefined,onAccepted:()=>acceptedRequests++});
-  find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});
-  find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});
+  find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});
+  find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(writes.length,1,'Rapid double submit is ignored');
   assert.deepEqual(writes[0],scope==='revise'?[58,'goal-1','Review the failed build.']:[58,'goal-1',{comment:'Review the failed build.',scope,...(scope==='step'?{step_id:'step-1'}:{})}]);
@@ -543,7 +562,7 @@ assert.equal(acceptedRequests,4);
 globalThis.analyseTest.goalService.comment=async()=>{throw Error('Try again later');};
 h.reset([true,'Keep my draft',false,'','']);
 tree=goalsUI.GoalRequest({sapienId:58,goalId:'goal-1',scope:'goal',onAccepted:()=>{throw Error('Should not run');}});
-find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
 assert.equal(h.values[1],'Keep my draft');assert.equal(h.values[3],'Try again later');assert.equal(h.values[2],false);
 for(const [query,data,error,expected] of [
   ['',{goals:[]},undefined,'No open goals returned'],
@@ -688,12 +707,12 @@ globalThis.analyseTest.goalService.comment=async(...args)=>{writes.push(args);re
 for(const target of gp.goalTargets(planRecord)) {
   writes=[];h.reset([true,'Keep this qualification.',false,'','',target.key]);
   tree=goalsUI.GoalRequest({sapienId:66,goalId:'goal-1',scope:'goal',targets:gp.goalTargets(planRecord),onAccepted(){}});
-  find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+  find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(writes[0],[66,'goal-1',{comment:'Keep this qualification.',scope:target.scope,...(target.stepId?{step_id:target.stepId}:{})}]);
 }
 writes=[];h.reset([true,'Do not lose my draft.',false,'','','step:plan-1:step-1']);
 tree=goalsUI.GoalRequest({sapienId:66,goalId:'goal-1',scope:'goal',targets:gp.goalTargets(null),onAccepted(){}});
-find(tree,n=>n.type==='form').props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
+find(tree,n=>n.type==='form'||n.type===globalThis.analyseTest.AutoFilterForm).props.onSubmit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
 assert.equal(writes.length,0);assert.equal(h.values[1],'Do not lose my draft.');
 assert(html(tree).includes('The plan changed. Choose a target'));
 h.reset();const actionsHtml=html(goalsUI.GoalActions({request:{sapienId:66,goalId:'goal-1',onAccepted(){}},plan:planRecord}));
