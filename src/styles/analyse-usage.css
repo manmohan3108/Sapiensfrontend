@@ -16,6 +16,12 @@ body:has(.analyse-shell) .analyse-usage-dialog { width:calc(100% - 32px); max-wi
 .usage-kinds small { font-size:14px; font-weight:400; color:var(--an-muted); }
 .usage-main-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; }
 .usage-main-grid>section { min-width:0; }
+.usage-purpose-heading { margin-bottom:10px; }
+.usage-purpose-heading h4 { margin:0; }
+.usage-category { display:flex; align-items:center; gap:8px; flex-wrap:wrap; max-width:100%; font-size:13px; color:var(--an-muted); }
+.usage-category select { min-height:44px; max-width:100%; padding:8px; border:1px solid var(--an-line); border-radius:6px; background:var(--an-bg); color:var(--an-ink); }
+.usage-category select:focus-visible { outline:2px solid var(--an-accent); outline-offset:3px; }
+.usage-category select:disabled { opacity:.6; }
 .usage-bars { display:grid; gap:14px; }
 .usage-bars>div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; }
 .usage-bars dt { overflow-wrap:anywhere; }

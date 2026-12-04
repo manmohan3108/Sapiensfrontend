@@ -1,7 +1,7 @@
 import { AutoFilterForm } from './AutoFilterForm';
 import { quotaSummary, quotaReset } from '../../utils/quotaPresentation';
 import { AnalyseControls } from './AnalyseControls';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { ReactNode } from 'react';
 import { ArrowLeft, Copy, Loader2 } from 'lucide-react';
@@ -71,7 +71,7 @@ function Failure({ error, detail = false, retry }: { error: ApiError; detail?: b
   const explanation = status === 403 ? 'Your account needs analysis and simulation access to inspect engine jobs.'
     : status === 401 ? 'Your session expired. Sign in again.'
     : status === 404 ? (detail ? 'This job is missing or belongs to another Sapien. The backend endpoint may also be unavailable.' : 'The selected Sapien may be missing, or this backend may not provide the analysis endpoint.')
-    : status === 400 ? 'Apply valid filters or restart from the first page to discard the cursor.'
+    : status === 400 ? (error.message || 'Apply valid filters or restart from the first page to discard the cursor.')
     : 'The backend could not be reached or could not read job storage. Retry when it is available.';
   return <div role="alert" className="rounded-xl border border-amber-300/20 bg-amber-300/5 p-4 text-xs">
     <h3 className="text-amber-100">{title}</h3><p className="mt-2 leading-5 text-white/60">{explanation}</p>
@@ -181,12 +181,17 @@ function JobList({ sapienId, initialEngine, initialJob }: { sapienId: string; in
   const [loading, setLoading] = useState(true);
   const [jobTrail, setJobTrail] = useState<string[]>(initialJob ? [initialJob] : []);
   const selected = jobTrail[jobTrail.length - 1];
+  const filterErrorId = useId();
+  const daysValid = Number.isSafeInteger(draft.days) && draft.days > 0;
+  const limitValid = Number.isInteger(draft.limit) && draft.limit >= 1 && draft.limit <= 200;
+  const filterError = !daysValid ? 'Enter a positive whole number of days.'
+    : !limitValid ? 'Enter a page limit between 1 and 200.' : '';
   useEffect(() => {
     let active = true;
     setLoading(true); setData(null); setError(null);
     engineJobsService.list(sapienId, request.filters, request.cursors[request.cursors.length - 1])
       .then(result => { if (active) setData(result); })
-      .catch((caught: ApiError) => { if (active) setError({ message: 'Could not load jobs', status: caught?.status }); })
+      .catch((caught: ApiError) => { if (active) setError({ message: caught?.message || '', status: caught?.status }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [sapienId, request]);
@@ -195,19 +200,20 @@ function JobList({ sapienId, initialEngine, initialJob }: { sapienId: string; in
   return <div className="space-y-3">
 <AutoFilterForm onSubmit={event => {
       event.preventDefault();
-      if (!Number.isInteger(draft.days) || draft.days < 1 || draft.days > 90 || !Number.isInteger(draft.limit) || draft.limit < 1 || draft.limit > 200) return;
+      if (filterError) return;
       setRequest(current => ({ filters: { ...draft }, cursors: [null], revision: current.revision + 1 }));
     }}>
-    <AnalyseControls label="Page options" primary={<>        <label className="text-xs text-white/50">Creation window (days)<input name="days" type="number" required min={1} max={90} step={1} value={draft.days || ''} onChange={event => setDraft(current => ({ ...current, days: Number(event.target.value) }))} className={input} /></label>
+    <AnalyseControls label="Page options" primary={<>        <label className="text-xs text-white/50">Creation window (days)<input name="days" type="number" required min={1} step={1} aria-invalid={!daysValid} aria-describedby={!daysValid ? filterErrorId : undefined} value={draft.days || ''} onChange={event => setDraft(current => ({ ...current, days: Number(event.target.value) }))} className={input} /></label>
         <label className="min-w-48 flex-1 text-xs text-white/50">Engine name (exact match)<input name="engine_name" maxLength={100} value={draft.engine_name} onChange={event => setDraft(current => ({ ...current, engine_name: event.target.value }))} placeholder="All engines" className={input} /></label>
         <label className="text-xs text-white/50">Status<select name="status" value={draft.status} onChange={event => setDraft(current => ({ ...current, status: event.target.value as EngineJobFilters['status'] }))} className={input}><option value="">All statuses</option>{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
-        <button data-filter-reset type="button" onClick={() => { setDraft(defaults); setRequest(current => ({ filters: defaults, cursors: [null], revision: current.revision + 1 })); }} className={button}>Reset</button></>} summary={['Read-only · counts cover the filtered creation window.', `${request.filters.days} days`, request.filters.engine_name || 'All engines', request.filters.status || 'All statuses', `${request.filters.limit} per page`, JSON.stringify(draft) !== JSON.stringify(request.filters) && 'Updating filters…'].filter(Boolean).join(' · ')} onRefresh={restart} busy={loading}>
+        <button data-filter-reset type="button" onClick={() => { setDraft(defaults); setRequest(current => ({ filters: defaults, cursors: [null], revision: current.revision + 1 })); }} className={button}>Reset</button></>} summary={['Read-only · counts cover the filtered creation window.', `${request.filters.days} days`, request.filters.engine_name || 'All engines', request.filters.status || 'All statuses', `${request.filters.limit} per page`, filterError ? 'Changes not applied' : JSON.stringify(draft) !== JSON.stringify(request.filters) && 'Updating filters…'].filter(Boolean).join(' · ')} onRefresh={restart} busy={loading}>
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-white/50">Page limit<input name="limit" type="number" required min={1} max={200} step={1} value={draft.limit || ''} onChange={event => setDraft(current => ({ ...current, limit: Number(event.target.value) }))} className={input} /></label>
+        <label className="text-xs text-white/50">Page limit<input name="limit" type="number" required min={1} max={200} step={1} aria-invalid={!limitValid} aria-describedby={!limitValid ? filterErrorId : undefined} value={draft.limit || ''} onChange={event => setDraft(current => ({ ...current, limit: Number(event.target.value) }))} className={input} /></label>
 
       </div>
       <p className="mt-3 text-[11px] text-white/40">Filters update automatically and start at page 1. Pagination keeps the applied filters and signed cursor; Refresh window starts again at page 1.</p>
     </AnalyseControls></AutoFilterForm>
+    {filterError && <p id={filterErrorId} role="status" className="text-xs text-white/70">{filterError} Results still use the applied filters shown above.</p>}
     {loading && <Loading />}
     {error && <Failure error={error} retry={() => setRequest(current => ({ ...current, revision: current.revision + 1 }))} />}
     {!loading && data && <>

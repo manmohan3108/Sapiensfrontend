@@ -78,6 +78,30 @@ function Bars({ values, empty }: { values: Record<string, number>; empty: string
   </div>)}</dl> : <p className="usage-muted">{empty}</p>;
 }
 
+function PurposeBreakdown({ data, title }: { data: AiUsageResponse; title: string }) {
+  const [category, setCategory] = useState('');
+  const grouped = data.today_purposes_by_tier;
+  const selected = grouped ? category : '';
+  const categories = Object.keys(grouped ?? {}).sort();
+  if (selected && !categories.includes(selected)) categories.push(selected);
+  const values = selected ? grouped?.[selected] ?? {} : data.today_by_purpose;
+  const total = Object.values(values).reduce((sum, count) => sum + count, 0);
+  return <section>
+    <div className="usage-section-title usage-purpose-heading">
+      <h4>{title}</h4>
+      <label className="usage-category">Call category
+        <select name="call_category" value={selected} disabled={!grouped} onChange={event => setCategory(event.target.value)}>
+          <option value="">All categories</option>
+          {categories.map(tier => <option key={tier} value={tier}>{label(tier)}</option>)}
+        </select>
+      </label>
+    </div>
+    <p className="usage-note" role="status">{number.format(total)} successful calls today · {selected ? label(selected) : 'All categories'}</p>
+    {!grouped && <p className="usage-note">Category breakdown unavailable; showing all purposes.</p>}
+    <Bars values={values} empty={selected ? 'No successful calls in this category today.' : 'No successful calls attributed to a purpose today.'} />
+  </section>;
+}
+
 function Allowances({ data }: { data: AiUsageResponse }) {
   const snapshot = data.availability;
   if (!snapshot) return <p className="usage-muted">{data.runtime?.simulation_owned
@@ -153,13 +177,13 @@ export function UsageDashboard({ states, sapienId, sapienName, open, onRefresh }
       <RuntimeStatus data={data} />
       <div className="usage-main-grid">
         <section><h4>Current allowance</h4><Allowances data={data} /></section>
-        <section><h4>Successful calls by purpose</h4><Bars values={data.today_by_purpose} empty="No successful calls attributed to a purpose today." /></section>
+        <PurposeBreakdown key={`${sapienId}:${kind}:${data.today}`} data={data} title="Successful calls by purpose" />
       </div>
       <History data={data} />
     </>}
     {state.global && <details className="usage-global"><summary>Shared system usage <span>{number.format(state.global.today_total)} successful calls · {state.global.today} UTC</span></summary>
       <p className="usage-muted">All Sapiens and system calls share these real-UTC daily limits.</p>
-      <div className="usage-main-grid"><section><h4>Shared allowance</h4><Allowances data={state.global} /></section><section><h4>Global purposes</h4><Bars values={state.global.today_by_purpose} empty="No global purpose usage recorded." /></section></div>
+      <div className="usage-main-grid"><section><h4>Shared allowance</h4><Allowances data={state.global} /></section><PurposeBreakdown key={`global:${kind}:${state.global.today}`} data={state.global} title="Global purposes" /></div>
     </details>}
   </div>;
 }

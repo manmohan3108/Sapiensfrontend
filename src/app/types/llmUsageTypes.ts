@@ -42,6 +42,7 @@ export interface AiUsageResponse<Kind extends AiUsageKind = AiUsageKind> {
   scope: AiUsageScope;
   today_by_tier: Record<string, number>;
   today_by_purpose: Record<string, number>;
+  today_purposes_by_tier?: Record<string, Record<string, number>>;
   today_by_sapien: Record<string, number>;
   today_total: number;
   history: AiUsageDay[];
