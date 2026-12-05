@@ -457,6 +457,8 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const setJumpToMessageId = useSapiensStore((s) => s.setJumpToMessageId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const openedChat = useRef<string | null | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const atBottomRef = useRef(true);
   const scrollAnchor = useRef<{ id: string; top: number } | null>(null);
@@ -517,7 +519,6 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
         const latest = [...chats].sort((a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0))[0];
         if (latest) {
           await loadChat(latest.thread_id, controller.signal);
-          atBottomRef.current = true;
         }
       } catch (error) {
         if (!controller.signal.aborted) setHistoryError((error as ApiError).message || 'Could not open the latest conversation. Select a conversation to retry.');
@@ -533,9 +534,14 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     setDetailLoading(true);
     setHistoryError(null);
     try {
-      await loadChat(threadId);
-      setHistoryOpen(false);
+      if (!await loadChat(threadId)) return;
+      // Explicit reopening goes to the latest message even when the thread is unchanged.
+      scrollAnchor.current = null;
       atBottomRef.current = true;
+      setJumpToMessageId(null);
+      setShowScroll(false);
+      scrollToBottom();
+      setHistoryOpen(false);
     } catch (error) {
       const apiError = error as ApiError;
       if (apiError.status === 404) {
@@ -550,8 +556,8 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     }
   };
 
-  const scrollToBottom = useCallback((smooth = true) => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+  const scrollToBottom = useCallback(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'instant' });
   }, []);
 
   const handleScroll = () => {
@@ -562,14 +568,29 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     setShowScroll(dist > 120);
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (openedChat.current !== chatSessionId) {
+      openedChat.current = chatSessionId;
+      scrollAnchor.current = null;
+      atBottomRef.current = true;
+      setShowScroll(false);
+    }
     if (atBottomRef.current) scrollToBottom();
     else setShowScroll(true);
-  }, [msgs, scrollToBottom]);
+  }, [chatSessionId, msgs, scrollToBottom]);
 
-  useEffect(() => {
-    if (msgs.length === 1) scrollToBottom(false);
-  }, [msgs.length, scrollToBottom]);
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    const viewport = scrollRef.current;
+    if (!content || !viewport) return;
+    // Deferred message layout can change height after the initial scroll.
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current && !scrollAnchor.current) scrollToBottom();
+    });
+    observer.observe(content);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [scrollToBottom]);
 
   const captureScrollAnchor = useCallback(() => {
     const container = scrollRef.current;
@@ -742,27 +763,29 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
         <div className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
           style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />
         <div ref={scrollRef} onScroll={handleScroll}
-          className="workspace-scrollbar h-full overflow-y-auto px-4 py-3 space-y-4">
-          {chatBefore && <div className="flex justify-center">
-            <button type="button" onClick={() => chatBefore && void loadBefore(chatBefore)} disabled={chatUpdates.loadingHistory || isProcessing || detailLoading}
-              className="min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
-              {chatUpdates.loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}
-            </button>
-          </div>}
-          {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
-            ? <EmptyState name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
-            : (
-              <>
-                <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
-                  sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
-                  editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
-                  onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} />
-                <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
-                  {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
-                </div>
-              </>
-            )
-          }
+          className="workspace-scrollbar h-full overflow-y-auto px-4 py-3">
+          <div ref={contentRef} className="space-y-4">
+            {chatBefore && <div className="flex justify-center">
+              <button type="button" onClick={() => chatBefore && void loadBefore(chatBefore)} disabled={chatUpdates.loadingHistory || isProcessing || detailLoading}
+                className="min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+                {chatUpdates.loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}
+              </button>
+            </div>}
+            {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
+              ? <EmptyState name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
+              : (
+                <>
+                  <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
+                    sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
+                    editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
+                    onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} />
+                  <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
+                    {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
+                  </div>
+                </>
+              )
+            }
+          </div>
         </div>
         {showScroll && (
           <button onClick={() => { atBottomRef.current = true; setShowScroll(false); scrollToBottom(); }}

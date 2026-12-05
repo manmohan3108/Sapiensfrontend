@@ -1,30 +1,32 @@
+import { lazyView } from '../components/navigation/lazyView';
 import { usePresentation } from '../contexts/PresentationContext';
 import { AnalyseIntroduction } from '../components/analyse/AnalyseIntroduction';
-import { WorkingMemoryAnalysis } from '../components/analyse/WorkingMemoryAnalysis';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { Clock3 } from 'lucide-react';
 import { useSapiensStore } from '../core/state/sapiensStore';
-import { AnalyseGoals } from '../components/analyse/AnalyseGoals';
-import { DebugPanel } from '../components/workspace/DebugPanel';
-import { MemoryTimeline } from '../components/workspace/MemoryTimeline';
-import { LlmUsageDialog } from '../components/workspace/LlmUsageDialog';
-import { EngramPage } from './EngramPage';
-import { EngineBusPage } from './EngineBusPage';
 import { useOrchestratorStatus } from '../hooks/useOrchestratorStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { sapiensDirectoryPath } from '../core/auth/navigation';
-import { AwarenessDiagnostics as AwarenessAnalysis } from '../components/analyse/AwarenessDiagnostics';
-import { FeedbackInspection } from '../components/analyse/FeedbackInspection';
-import { MotorInspection } from '../components/analyse/MotorInspection';
-import { ToolLearningInspection } from '../components/analyse/ToolLearningInspection';
-import { EngineJobsInspection } from '../components/analyse/EngineJobsInspection';
-import { QuestioningInspection } from '../components/analyse/QuestioningInspection';
-import { CuriosityInspection } from '../components/analyse/CuriosityInspection';
 
 import { AnalyseShell, ANALYSE_NAV, ANALYSE_DEVELOPMENT_DESCRIPTIONS } from '../components/analyse/AnalyseShell';
 import type { AnalyseSection } from '../components/analyse/AnalyseShell';
 import { AnalyseOverview } from '../components/analyse/AnalyseOverview';
+
+const WorkingMemoryAnalysis = lazyView(() => import('../components/analyse/WorkingMemoryAnalysis').then(module => ({ default: module.WorkingMemoryAnalysis })));
+const AnalyseGoals = lazyView(() => import('../components/analyse/AnalyseGoals').then(module => ({ default: module.AnalyseGoals })));
+const DebugPanel = lazyView(() => import('../components/workspace/DebugPanel').then(module => ({ default: module.DebugPanel })));
+const MemoryTimeline = lazyView(() => import('../components/workspace/MemoryTimeline').then(module => ({ default: module.MemoryTimeline })));
+const LlmUsageDialog = lazyView(() => import('../components/workspace/LlmUsageDialog').then(module => ({ default: module.LlmUsageDialog })));
+const EngramPage = lazyView(() => import('./EngramPage').then(module => ({ default: module.EngramPage })));
+const EngineBusPage = lazyView(() => import('./EngineBusPage').then(module => ({ default: module.EngineBusPage })));
+const AwarenessAnalysis = lazyView(() => import('../components/analyse/AwarenessDiagnostics').then(module => ({ default: module.AwarenessDiagnostics })));
+const FeedbackInspection = lazyView(() => import('../components/analyse/FeedbackInspection').then(module => ({ default: module.FeedbackInspection })));
+const MotorInspection = lazyView(() => import('../components/analyse/MotorInspection').then(module => ({ default: module.MotorInspection })));
+const ToolLearningInspection = lazyView(() => import('../components/analyse/ToolLearningInspection').then(module => ({ default: module.ToolLearningInspection })));
+const EngineJobsInspection = lazyView(() => import('../components/analyse/EngineJobsInspection').then(module => ({ default: module.EngineJobsInspection })));
+const QuestioningInspection = lazyView(() => import('../components/analyse/QuestioningInspection').then(module => ({ default: module.QuestioningInspection })));
+const CuriosityInspection = lazyView(() => import('../components/analyse/CuriosityInspection').then(module => ({ default: module.CuriosityInspection })));
 
 const panel = 'rounded-xl border border-white/[.07] bg-white/[.025]';
 export function AnalysePage() {
@@ -79,6 +81,6 @@ export function AnalysePage() {
     {section === 'timeline' && <div className={panel + ' analyse-timeline-entry'}><Clock3 className="h-5 w-5 text-white/65" /><div><h2>Cognitive timeline</h2><p>Inspect conversation and memory events chronologically.</p></div><button onClick={() => setTimeline(true)} className="analyse-button">Open detailed timeline</button></div>}
     {section === 'debug' && <div className={panel + ' analyse-debug-page'}><DebugPanel onClose={() => go('overview')} /></div>}
     {showTimeline && <MemoryTimeline />}
-    <LlmUsageDialog compactDetails open={usageOpen} onOpenChange={open => { setUsageOpen(open); if (!open && section === 'usage') go('overview'); }} sapienId={currentSapiens.id} sapienName={currentSapiens.name} />
+    {usageOpen && <LlmUsageDialog compactDetails open={usageOpen} onOpenChange={open => { setUsageOpen(open); if (!open && section === 'usage') go('overview'); }} sapienId={currentSapiens.id} sapienName={currentSapiens.name} />}
   </AnalyseShell>;
 }

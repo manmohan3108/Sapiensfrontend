@@ -1,21 +1,24 @@
+import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
 import { createBrowserRouter, Navigate } from 'react-router';
-import { LandingPage } from './pages/LandingPage';
-import { WorkspacePage } from './pages/WorkspacePage';
-import { ConnectionsPage } from './pages/ConnectionsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { ConnectionAuthorizationReturn } from './pages/ConnectionAuthorizationReturn';
-import { AnalysePage } from './pages/AnalysePage';
-import { SimulationLabPage } from './pages/SimulationLabPage';
-import { SimulationWorldPage } from './pages/SimulationWorldPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { AuthPage } from './pages/AuthPage';
 import { AccessDeniedPage, GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import { useAuth } from './contexts/AuthContext';
-import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirectionsPage';
-import { ResearchPage } from './pages/ResearchPage';
-import { CustomerHomePage } from './pages/CustomerHomePage';
 import { YourSapiensLink } from './components/navigation/YourSapiensLink';
+
+const LandingPage = lazyView(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
+const WorkspacePage = lazyView(() => import('./pages/WorkspacePage').then(module => ({ default: module.WorkspacePage })));
+const ConnectionsPage = lazyView(() => import('./pages/ConnectionsPage').then(module => ({ default: module.ConnectionsPage })));
+const ProfilePage = lazyView(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
+const ConnectionAuthorizationReturn = lazyView(() => import('./pages/ConnectionAuthorizationReturn').then(module => ({ default: module.ConnectionAuthorizationReturn })));
+const AnalysePage = lazyView(() => import('./pages/AnalysePage').then(module => ({ default: module.AnalysePage })));
+const SimulationLabPage = lazyView(() => import('./pages/SimulationLabPage').then(module => ({ default: module.SimulationLabPage })));
+const SimulationWorldPage = lazyView(() => import('./pages/SimulationWorldPage').then(module => ({ default: module.SimulationWorldPage })));
+const AuthPage = lazyView(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));
+const LandingDirectionsPage = lazyView(() => import('./pages/LandingDirectionsPage').then(module => ({ default: module.LandingDirectionsPage })));
+const ScienceLandingPage = lazyView(() => import('./pages/LandingDirectionsPage').then(module => ({ default: module.ScienceLandingPage })));
+const ResearchPage = lazyView(() => import('./pages/ResearchPage').then(module => ({ default: module.ResearchPage })));
+const CustomerHomePage = lazyView(() => import('./pages/CustomerHomePage').then(module => ({ default: module.CustomerHomePage })));
 
 function RoleHome() {
   const { user } = useAuth();

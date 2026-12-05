@@ -357,6 +357,10 @@ while a page is in flight is respected. The memoized message list and
 bubbles keep typing independent of formatting the entire transcript. Native
 `content-visibility` defers offscreen layout as more history is loaded; messages
 remain in the document for navigation and accessibility.
+Opening a chat positions it at the latest message; explicitly reopening the same chat
+from History does so too. Content and viewport
+resizes keep it at the bottom only while the owner is following the latest messages;
+reading older history or jumping to a message retains that reading position.
 
 This is presentation-only: Awareness context, async acceptance, reply generation,
 permissions and persisted history are unchanged. Deploy the backend first; its
