@@ -94,7 +94,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
       </div>
       {error && <p role="alert" className="text-sm text-sp-danger">{error}</p>}
     </div>}
-    {(message.revisions?.length ?? 0) > 1 && <div id={historyId} hidden={!historyOpen} className="rounded-lg border border-sp-line bg-sp-panel p-3 text-sm text-sp-muted">
+    {(message.revisions?.length ?? 0) > 1 && historyOpen && <div id={historyId} className="rounded-lg border border-sp-line bg-sp-panel p-3 text-sm text-sp-muted">
       <p className="pb-2">Earlier replies may refer to an older version.</p>
       <ol className="space-y-3 border-l border-sp-line pl-3">
         {message.revisions!.map((version, index) => <li key={version.id}>

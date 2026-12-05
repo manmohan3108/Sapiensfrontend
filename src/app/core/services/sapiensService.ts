@@ -1,3 +1,4 @@
+import type { ChatPageQuery } from '../../types/sapiensTypes';
 import { apiClient } from '../api/apiClient';
 import { API_ENDPOINTS } from '../config/apiConfig';
 import {
@@ -198,12 +199,20 @@ class SapiensService {
     return response.data;
   }
 
-  async getChatDetail(sapiensId: string, threadId: string, signal?: AbortSignal): Promise<ChatDetail> {
+  async getChatDetail(sapiensId: string, threadId: string, signal?: AbortSignal, page: ChatPageQuery = {}): Promise<ChatDetail> {
+    const query = new URLSearchParams({ limit: '40' });
+    for (const [key, value] of Object.entries(page)) if (value) query.set(key, value);
     const response = await apiClient.get<ChatDetail>(
-      `${API_ENDPOINTS.sapienChats(sapiensId)}/${encodeURIComponent(threadId)}`, { signal }
+      `${API_ENDPOINTS.sapienChats(sapiensId)}/${encodeURIComponent(threadId)}?${query}`, { signal }
     );
     if (String(response.data.sapien_id) !== sapiensId || response.data.thread_id !== threadId) {
       throw new Error('The conversation response did not match the requested Sapien and thread.');
+    }
+    const mode = page.after_message_id ? 'after' : page.before_message_id ? 'before' : page.around_message_id ? 'around' : 'latest';
+    if (response.data.paging && (response.data.paging.mode !== mode
+      || (response.data.paging.has_more_after && (!response.data.paging.after_message_id
+        || response.data.paging.after_message_id === page.after_message_id)))) {
+      throw new Error('The conversation page did not match the requested cursor.');
     }
     return response.data;
   }

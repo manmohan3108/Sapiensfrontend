@@ -331,6 +331,40 @@ Exact activity-record fallbacks are labelled as saved composite activity text,
 not raw tool responses. Existing API fields and old-run views remain supported.
 
 
+### Paged workspace chat history
+
+Chat opens the latest 40 displayed messages. A compact **Load earlier messages**
+control adds history without moving the current reading position. The API keeps
+original messages and full edit families; earlier versions are formatted only
+when the owner opens version history. Memory links can fetch an older message's
+surrounding page without losing the live-update cursor. If that leaves a gap, an
+inline **Load missing messages** control reads that range; hidden edit versions
+do not count as missing messages.
+
+`useChatUpdates` requests appended records after the saved cursor and continues
+reading compact turn statuses even when there is no new text. Catch-up pages are
+read sequentially; ordinary pending/idle polling intervals stay unchanged.
+`sapiensStore.applyChatDetail` and `mergeChatMessages` merge by message identity,
+retain newer edits and preserve unchanged row references. Older-page reads never
+advance the live cursor. They cancel an older poll, pause overlapping polling,
+and restart a fresh status read after the page settles, including on failure.
+History-load errors remain visible independently of polling, with a retry for the
+failed page; a successful history read or chat switch clears them.
+Message-link targets survive failed loads so manual retry can finish navigation;
+switching chats or starting a new chat clears the target.
+The viewport anchor is captured immediately before inserting history, so scrolling
+while a page is in flight is respected. The memoized message list and
+bubbles keep typing independent of formatting the entire transcript. Native
+`content-visibility` defers offscreen layout as more history is loaded; messages
+remain in the document for navigation and accessibility.
+
+This is presentation-only: Awareness context, async acceptance, reply generation,
+permissions and persisted history are unchanged. Deploy the backend first; its
+unpaged API remains compatible with older clients. The frontend can still read a
+full response from an older backend until both are updated. The database still
+stores each transcript as JSON; paging reduces transfer/render work, not SQL
+transcript reads. No new LLM calls, jobs or migrations are required.
+
 ### Workspace chat acceptance and processing
 
 Paused chat shows one subtle, centered amber notice inside the conversation window,

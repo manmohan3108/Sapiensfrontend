@@ -1,8 +1,9 @@
+import { chatMessages, mergeChatMessages } from '../services/chatMessages';
 import { create } from 'zustand';
 import { selectionStorage } from '../auth/selectionStorage';
 import { resourceSession } from '../auth/authSession';
 import {
-  Sapiens, SapienActivity, ChatMessage,
+  Sapiens, SapienActivity, ChatMessage, ChatDetail,
   MemoryUnit, DebugInfo,
 } from '../../types/sapiensTypes';
 
@@ -11,6 +12,8 @@ interface SapiensStore {
   currentSapiens: Sapiens | null;
   chatMessages: ChatMessage[];
   chatSessionId: string | null;
+  chatBefore: string | null;
+  chatAfter: string | null;
   status: 'idle' | 'loading' | 'processing' | 'error';
 
   // ── Observability state ───────────────────────────────────────────────────
@@ -43,6 +46,7 @@ interface SapiensStore {
   updateChatMessage: (id: string, partial: Partial<ChatMessage>) => void;
   clearChatMessages: () => void;
   setChatMessages: (messages: ChatMessage[]) => void;
+  applyChatDetail: (detail: ChatDetail, replace?: boolean) => void;
   setChatSessionId: (id: string | null) => void;
 
   // ── Observability actions ─────────────────────────────────────────────────
@@ -68,7 +72,7 @@ export const useSapiensStore = create<SapiensStore>((set) => ({
   // ── Initial state ─────────────────────────────────────────────────────────
   currentSapiens: null,
   chatMessages: [],
-  chatSessionId: null,
+  chatSessionId: null, chatBefore: null, chatAfter: null,
   status: 'idle',
 
   lastMemoryUnits: [],
@@ -87,7 +91,7 @@ export const useSapiensStore = create<SapiensStore>((set) => ({
     resourceSession.select(sapiens?.id ?? null);
     if (sapiens && accessVerified) resourceSession.confirm(sapiens.id);
     selectionStorage.save(sapiens?.id ?? null);
-    set({ currentSapiens: sapiens, chatMessages: [], chatSessionId: null,
+    set({ currentSapiens: sapiens, chatMessages: [], chatSessionId: null, chatBefore: null, chatAfter: null,
       lastMemoryUnits: [], lastDebugInfo: null, pinnedMemoryIds: [], ignoredMemoryIds: [],
       isOverloaded: false, showDebugPanel: false, showMemoryTimeline: false, jumpToMessageId: null });
   },
@@ -110,11 +114,26 @@ export const useSapiensStore = create<SapiensStore>((set) => ({
     })),
 
   clearChatMessages: () =>
-    set({ chatMessages: [], chatSessionId: null, lastMemoryUnits: [], lastDebugInfo: null }),
+    set({ chatMessages: [], chatSessionId: null, chatBefore: null, chatAfter: null, jumpToMessageId: null, lastMemoryUnits: [], lastDebugInfo: null }),
 
   setChatMessages: (messages) => set({ chatMessages: messages }),
 
-  setChatSessionId: (id) => set({ chatSessionId: id }),
+  applyChatDetail: (detail, replace = false) => set(state => {
+    if (String(detail.sapien_id) !== state.currentSapiens?.id
+      || (!replace && state.chatSessionId !== detail.thread_id)) return state;
+    const mode = detail.paging?.mode ?? 'latest';
+    const history = mode === 'before' || mode === 'around';
+    const messages = replace ? chatMessages(detail) : mergeChatMessages(detail, state.chatMessages, !history);
+    const first = messages.find(message => message.displayPosition !== undefined);
+    return {
+      chatMessages: messages,
+      chatBefore: first ? (first.displayPosition! > 0 ? first.id : null) : detail.paging?.before_message_id ?? null,
+      chatAfter: replace || !history ? detail.paging?.after_message_id ?? null : state.chatAfter,
+    };
+  }),
+
+  setChatSessionId: (id) => set(state => ({ chatSessionId: id,
+    jumpToMessageId: state.chatSessionId === id ? state.jumpToMessageId : null })),
 
   // ── Observability actions ─────────────────────────────────────────────────
   setLastMemoryUnits: (units) => set({ lastMemoryUnits: units }),
@@ -151,7 +170,7 @@ export const useSapiensStore = create<SapiensStore>((set) => ({
     set({
       currentSapiens: null,
       chatMessages: [],
-      chatSessionId: null,
+      chatSessionId: null, chatBefore: null, chatAfter: null,
       status: 'idle',
       lastMemoryUnits: [],
       lastDebugInfo: null,

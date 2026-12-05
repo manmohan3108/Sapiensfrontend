@@ -10,7 +10,6 @@ import {
 } from '../types/sapiensTypes';
 import { logger } from '../utils/logger';
 import type { ApiError } from '../types/apiTypes';
-import { chatMessages } from '../core/services/chatMessages';
 import { resourceSession } from '../core/auth/authSession';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -25,7 +24,7 @@ export function useSapiens() {
     addChatMessage,
     updateChatMessage,
     clearChatMessages,
-    setChatMessages,
+    applyChatDetail,
     setChatSessionId,
     setLastMemoryUnits,
     setLastDebugInfo,
@@ -169,6 +168,7 @@ export function useSapiens() {
       && useSapiensStore.getState().currentSapiens?.id === currentSapiens.id
       && useSapiensStore.getState().chatSessionId === threadId;
     setStatus('processing');
+    let acceptedMessageId: string | undefined;
     try {
       try {
         const receipt = await sapiensService.sendTextInput({ sapiensId: currentSapiens.id,
@@ -176,6 +176,7 @@ export function useSapiens() {
         if (receipt.status !== 'accepted' || receipt.thread_id !== threadId || !receipt.message_id) {
           throw new Error('Edit acceptance was not confirmed.');
         }
+        acceptedMessageId = receipt.message_id;
       } catch (failure) {
         const status = (failure as ApiError).status;
         if (status && status >= 400 && status < 500) throw failure;
@@ -183,14 +184,16 @@ export function useSapiens() {
         if (!accepted?.message_id || accepted.thread_id !== threadId) {
           throw new Error('Could not confirm the edit. Check history before changing it; saving the same edit again is safe.');
         }
+        acceptedMessageId = accepted.message_id;
       }
       if (!current()) return;
-      const detail = await sapiensService.getChatDetail(currentSapiens.id, threadId);
-      if (current()) setChatMessages(chatMessages(detail));
+      const detail = await sapiensService.getChatDetail(currentSapiens.id, threadId, undefined,
+        { around_message_id: acceptedMessageId });
+      if (current()) applyChatDetail(detail);
     } finally {
       if (current()) setStatus('idle');
     }
-  }, [currentSapiens, setStatus, setChatMessages]);
+  }, [currentSapiens, setStatus, applyChatDetail]);
 
   const loadChat = useCallback(async (threadId: string, signal?: AbortSignal) => {
     if (!currentSapiens) return;
@@ -198,12 +201,12 @@ export function useSapiens() {
     const previousThread = useSapiensStore.getState().chatSessionId;
     const detail = await sapiensService.getChatDetail(currentSapiens.id, threadId, signal);
     if (signal?.aborted || resourceSession.version !== version || useSapiensStore.getState().chatSessionId !== previousThread) return;
-    setChatMessages(chatMessages(detail));
+    applyChatDetail(detail, true);
     setChatSessionId(detail.thread_id);
     setLastMemoryUnits([]);
     setLastDebugInfo(null);
     return detail;
-  }, [currentSapiens, setChatMessages, setChatSessionId, setLastMemoryUnits, setLastDebugInfo]);
+  }, [currentSapiens, applyChatDetail, setChatSessionId, setLastMemoryUnits, setLastDebugInfo]);
 
   const startNewChat = useCallback(() => {
     clearChatMessages();

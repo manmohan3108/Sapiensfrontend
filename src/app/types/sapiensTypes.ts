@@ -141,6 +141,9 @@ export interface ChatApiResponse {
 export type ChatTurnStatus = 'queued' | 'processing' | 'replying' | 'waiting' | 'deferred' | 'completed' | 'no_reply' | 'failed' | 'superseded';
 
 export interface ChatMessage {
+  displayPosition?: number;
+  position?: number;
+  latestPosition?: number;
   latestMessageId?: string;
   waitingForMessageId?: string | null;
   editable?: boolean;
@@ -354,6 +357,8 @@ export interface ChatHistoryResponse {
 }
 
 export interface StoredChatMessage {
+  display_position?: number;
+  position?: number;
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -361,7 +366,21 @@ export interface StoredChatMessage {
   source?: Record<string, unknown>;
 }
 
+export interface ChatPageQuery {
+  before_message_id?: string;
+  after_message_id?: string;
+  around_message_id?: string;
+}
+
+export interface ChatPaging {
+  mode: 'latest' | 'before' | 'after' | 'around';
+  before_message_id: string | null;
+  after_message_id: string | null;
+  has_more_after: boolean;
+}
+
 export interface ChatDetail extends ChatHistoryItem {
+  paging?: ChatPaging;
   message_editing_supported?: boolean;
   sapien_id: number;
   messages: StoredChatMessage[];

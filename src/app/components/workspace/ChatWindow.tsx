@@ -5,7 +5,7 @@ import { quotaSummary, quotaReset, quotaRecovery } from '../../utils/quotaPresen
 import { ConversationHistory } from './ConversationHistory';
 import { useRememberedState } from '../navigation/NavigationState';
 import { ScienceDetail } from '../customer/ScienceDetail';
-import { Fragment, useState, useRef, useEffect, useCallback, useId } from 'react';
+import { Fragment, memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useId } from 'react';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
@@ -244,7 +244,7 @@ function TurnStatus({ status, quota, recoveryStatus, rejectionReason }: {
 }
 
 // ─── Message Bubble ───────────────────────────────────────────────────────────
-function MessageBubble({
+const MessageBubble = memo(function MessageBubble({
   msg, sapienName, onSignal, isHighlighted, showTime, onEdit, editDisabled,
 }: {
   msg: ChatMessage;
@@ -263,12 +263,11 @@ function MessageBubble({
   return (
     <div
       data-message-id={msg.id}
-      className={`flex gap-3 group transition-all duration-500 rounded-2xl ${isUser ? 'flex-row-reverse' : ''}`}
-      style={
-        isHighlighted
-          ? { background: 'rgb(var(--sp-accent-rgb, 124 58 237) / 0.08)', padding: '8px', margin: '-8px', boxShadow: '0 0 0 1px rgb(var(--sp-accent-rgb, 124 58 237) / 0.2)' }
-          : undefined
-      }
+      className={`flex gap-3 group rounded-2xl ${isUser ? 'flex-row-reverse' : ''}`}
+      style={{
+        contentVisibility: 'auto', containIntrinsicSize: 'auto 160px',
+        ...(isHighlighted ? { background: 'rgb(var(--sp-accent-rgb, 124 58 237) / 0.08)', padding: '8px', margin: '-8px', boxShadow: '0 0 0 1px rgb(var(--sp-accent-rgb, 124 58 237) / 0.2)' } : {}),
+      }}
     >
       {/* Avatar */}
       <div className="flex-shrink-0 mt-1">
@@ -349,7 +348,7 @@ function MessageBubble({
       </div>
     </div>
   );
-}
+});
 
 // ─── Empty state ──────────────────────────────────────────────────────────────
 function EmptyState({ name, onHint, recent, onResume, loading }: { name: string; onHint: (h: string) => void; recent?: ChatHistoryItem; onResume: () => void; loading: boolean }) {
@@ -392,6 +391,37 @@ function EmptyState({ name, onHint, recent, onResume, loading }: { name: string;
   );
 }
 
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading }: {
+  messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
+  onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
+  editDisabled: boolean; highlightedId: string | null;
+  onLoadBefore: (messageId: string) => void; historyLoading: boolean;
+}) {
+  const dateRows = datedMessages(messages, now === null ? null : new Date(now), simulation);
+  return <>
+    {dateRows.map(({ message, separator, showTime }, index) => {
+      const previous = messages[index - 1]?.displayPosition;
+      const gap = previous !== undefined && message.displayPosition !== undefined && message.displayPosition > previous + 1;
+      return <Fragment key={message.id}>
+        {gap && <div className="flex justify-center">
+          <button type="button" disabled={historyLoading} onClick={() => onLoadBefore(message.id)}
+            className="min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+            Load missing messages
+          </button>
+        </div>}
+        {separator && <div className="flex items-center gap-3 py-1" role="separator" aria-label={separator.exact}>
+          <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
+          <span className="shrink-0 text-sm font-medium text-sp-muted" title={separator.exact}>{separator.label}</span>
+          <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
+        </div>}
+        <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
+          onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
+          isHighlighted={highlightedId === message.id} />
+      </Fragment>;
+    })}
+  </>;
+});
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export function ChatWindow({ personalChat = false }: { personalChat?: boolean }) {
   const retrySeconds = useRateLimitCountdown('api_write');
@@ -420,7 +450,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const msgs = useSapiensStore((s) => s.chatMessages);
   const currentSapiens = useSapiensStore((s) => s.currentSapiens);
   const chatClock = useWorkspaceChatClock(currentSapiens, analysisAccess);
-  const dateRows = datedMessages(msgs, chatClock.now, chatClock.simulation);
+  const chatBefore = useSapiensStore(state => state.chatBefore);
   const chatSessionId = useSapiensStore((s) => s.chatSessionId);
   const status = useSapiensStore((s) => s.status);
   const jumpToMessageId = useSapiensStore((s) => s.jumpToMessageId);
@@ -429,6 +459,8 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const atBottomRef = useRef(true);
+  const scrollAnchor = useRef<{ id: string; top: number } | null>(null);
+  const requestedJump = useRef<string | null>(null);
 
   const isProcessing = status === 'processing';
   const inactive = currentSapiens?.chatAvailable === false;
@@ -539,17 +571,52 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     if (msgs.length === 1) scrollToBottom(false);
   }, [msgs.length, scrollToBottom]);
 
-  // Jump-to-message from Memory Timeline
+  const captureScrollAnchor = useCallback(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const top = container.getBoundingClientRect().top;
+    const anchor = [...container.querySelectorAll<HTMLElement>('[data-message-id]')]
+      .find(element => element.getBoundingClientRect().bottom >= top);
+    if (anchor) scrollAnchor.current = { id: anchor.dataset.messageId!, top: anchor.getBoundingClientRect().top };
+    atBottomRef.current = false;
+  }, []);
+
+  const loadBefore = useCallback((messageId: string) => {
+    // Capture the owner's current position immediately before inserting the page.
+    void chatUpdates.loadBefore(messageId, captureScrollAnchor);
+  }, [chatUpdates.loadBefore, captureScrollAnchor]);
+
+  useLayoutEffect(() => {
+    const saved = scrollAnchor.current;
+    if (!saved || chatUpdates.loadingHistory) return;
+    const element = scrollRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(saved.id)}"]`);
+    if (element && scrollRef.current) scrollRef.current.scrollTop += element.getBoundingClientRect().top - saved.top;
+    scrollAnchor.current = null;
+  }, [msgs, chatBefore, chatUpdates.loadingHistory]);
+
   useEffect(() => {
-    if (!jumpToMessageId) return;
-    const el = scrollRef.current?.querySelector(`[data-message-id="${jumpToMessageId}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setHighlightedId(jumpToMessageId);
+    scrollAnchor.current = null;
+    requestedJump.current = null;
+  }, [chatSessionId]);
+
+  // A memory link can point to an older page or an earlier version of a message.
+  useEffect(() => {
+    if (!jumpToMessageId) { requestedJump.current = null; return; }
+    const message = msgs.find(item => item.id === jumpToMessageId
+      || item.revisions?.some(version => version.id === jumpToMessageId));
+    const element = message && scrollRef.current?.querySelector(`[data-message-id="${CSS.escape(message.id)}"]`);
+    if (message && element) {
+      atBottomRef.current = false;
+      element.scrollIntoView({ behavior: 'instant', block: 'center' });
+      setHighlightedId(message.id);
       setTimeout(() => setHighlightedId(null), 2500);
+      setJumpToMessageId(null);
+    } else if (!chatUpdates.loadingHistory && requestedJump.current !== jumpToMessageId) {
+      requestedJump.current = jumpToMessageId;
+      // Retain the target on failure; the existing retry can finish navigation.
+      void chatUpdates.loadAround(jumpToMessageId);
     }
-    setJumpToMessageId(null);
-  }, [jumpToMessageId, setJumpToMessageId]);
+  }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId]);
 
   const send = async (confirmedPaused = false) => {
     const t = input.trim();
@@ -588,10 +655,10 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   };
 
-  const handleSignal = async (messageId: string, signal: UserSignalType) => {
-    const msg = msgs.find((m) => m.id === messageId);
+  const handleSignal = useCallback(async (messageId: string, signal: UserSignalType) => {
+    const msg = useSapiensStore.getState().chatMessages.find((m) => m.id === messageId);
     await sendUserSignal(messageId, signal, msg?.content);
-  };
+  }, [sendUserSignal]);
 
   const latestChat = [...history].sort((a,b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0))[0];
 
@@ -651,9 +718,18 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
         </div>}
       </div>
 
-      {chatUpdates.error && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-sp-line px-5 py-3 text-sm text-sp-muted">
-        <span>{chatUpdates.error}</span>
-        <button type="button" onClick={chatUpdates.refresh} className="rounded px-2 py-1 text-sp-accent hover:bg-sp-accent/10 focus-visible:outline focus-visible:outline-2">Refresh conversation</button>
+      {(chatUpdates.error || chatUpdates.historyError) && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-sp-line px-5 py-3 text-sm text-sp-muted">
+        {chatUpdates.error && <>
+          <span>{chatUpdates.error}</span>
+          <button type="button" onClick={chatUpdates.refresh} className="rounded px-2 py-1 text-sp-accent hover:bg-sp-accent/10 focus-visible:outline focus-visible:outline-2">Refresh conversation</button>
+        </>}
+        {chatUpdates.historyError && <>
+          <span>{chatUpdates.historyError}</span>
+          <button type="button" onClick={chatUpdates.retryHistory} disabled={chatUpdates.loadingHistory || isProcessing || detailLoading}
+            className="rounded px-2 py-1 text-sp-accent hover:bg-sp-accent/10 focus-visible:outline focus-visible:outline-2 disabled:opacity-50">
+            {chatUpdates.loadingHistory ? 'Loading messages…' : 'Retry loading messages'}
+          </button>
+        </>}
       </div>}
       {paused && <p id={pausedNoticeId} role="status"
         className="mx-3 my-2 max-w-xl self-center rounded-lg border border-sp-warning/20 bg-sp-warning/5 px-3 py-2 text-center text-sm leading-snug text-sp-warning break-words">
@@ -667,28 +743,20 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
           style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />
         <div ref={scrollRef} onScroll={handleScroll}
           className="workspace-scrollbar h-full overflow-y-auto px-4 py-3 space-y-4">
+          {chatBefore && <div className="flex justify-center">
+            <button type="button" onClick={() => chatBefore && void loadBefore(chatBefore)} disabled={chatUpdates.loadingHistory || isProcessing || detailLoading}
+              className="min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+              {chatUpdates.loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}
+            </button>
+          </div>}
           {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
             ? <EmptyState name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
             : (
               <>
-                {dateRows.map(({ message: m, separator, showTime }) => (
-                  <Fragment key={m.id}>
-                  {separator && <div className="flex items-center gap-3 py-1" role="separator" aria-label={separator.exact}>
-                    <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
-                    <span className="shrink-0 text-sm font-medium text-sp-muted" title={separator.exact}>{separator.label}</span>
-                    <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
-                  </div>}
-                  <MessageBubble
-                    msg={m}
-                    showTime={showTime}
-                    sapienName={currentSapiens?.name ?? 'Sapiens'}
-                    onSignal={handleSignal}
-                    onEdit={editMessage}
-                    editDisabled={isProcessing || inactive || retrySeconds > 0}
-                    isHighlighted={highlightedId === m.id}
-                  />
-                  </Fragment>
-                ))}
+                <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
+                  sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
+                  editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
+                  onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} />
                 <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
                   {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
                 </div>
