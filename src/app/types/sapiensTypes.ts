@@ -117,7 +117,13 @@ export interface UserSignalPayload {
 /**
  * Request to POST /api/chat
  */
+export interface ChatAttachment {
+  id: string;
+  name: string;
+}
+
 export interface ChatRequest {
+  attachments?: string[];
   sapien_id: number;
   session_id: string | null;
   message: string;
@@ -141,6 +147,7 @@ export interface ChatApiResponse {
 export type ChatTurnStatus = 'queued' | 'processing' | 'replying' | 'waiting' | 'deferred' | 'completed' | 'no_reply' | 'failed' | 'superseded';
 
 export interface ChatMessage {
+  attachments?: ChatAttachment[];
   displayPosition?: number;
   position?: number;
   latestPosition?: number;

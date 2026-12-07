@@ -108,7 +108,7 @@ class ApiClient {
 
       if (!response.ok) {
         const error: ApiError = {
-          message: `HTTP Error: ${response.statusText}`,
+          message: (await response.clone().json().catch(() => null))?.error ?? `Upload failed (HTTP ${response.status})`,
           status: response.status,
         };
         throw error;

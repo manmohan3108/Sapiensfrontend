@@ -159,13 +159,14 @@ class SapiensService {
    * Turn 2+: session_id = thread_id from previous response → continues thread
    */
   async sendTextInput(
-    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string }
+    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string; attachments?: string[] }
   ): Promise<ChatApiResponse> {
     const body: ChatRequest = {
       sapien_id: parseInt(request.sapiensId, 10),
       session_id: request.sessionId ?? null,
       message: request.text,
       request_id: request.requestId,
+      ...(request.attachments ? { attachments: request.attachments } : {}),
       ...(request.replacesMessageId ? { replaces_message_id: request.replacesMessageId } : {}),
     };
     const endpoint = request.replacesMessageId

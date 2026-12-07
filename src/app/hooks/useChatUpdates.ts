@@ -4,11 +4,13 @@ import { resourceSession } from '../core/auth/authSession';
 import { sapiensService } from '../core/services/sapiensService';
 import { pendingTurn } from '../core/services/chatMessages';
 import { useSapiensStore } from '../core/state/sapiensStore';
+import { useApplyChatDetail } from './useApplyChatDetail';
 
 type HistoryLoadFailure = { page: ChatPageQuery; beforeApply?: () => void };
 
 /** Read-only polling follows saved work; losing a connection never resends a turn. */
 export function useChatUpdates() {
+  const applyChatDetail = useApplyChatDetail();
   const sapienId = useSapiensStore(state => state.currentSapiens?.id);
   const threadId = useSapiensStore(state => state.chatSessionId);
   const posting = useSapiensStore(state => state.status === 'processing');
@@ -41,7 +43,7 @@ export function useChatUpdates() {
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]), page);
       if (!current()) return false;
       beforeApply?.();
-      useSapiensStore.getState().applyChatDetail(detail);
+      applyChatDetail(detail);
       setHistoryFailure(null);
       return true;
     } catch {
@@ -54,7 +56,7 @@ export function useChatUpdates() {
         setRevision(value => value + 1); // Resume with fresh status, including after a failed page read.
       }
     }
-  }, [sapienId, threadId]);
+  }, [sapienId, threadId, applyChatDetail]);
 
   const loadBefore = useCallback((messageId: string, beforeApply?: () => void) =>
     loadPage({ before_message_id: messageId }, beforeApply), [loadPage]);
@@ -88,7 +90,7 @@ export function useChatUpdates() {
           AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
           after ? { after_message_id: after } : {});
         if (!current()) return;
-        useSapiensStore.getState().applyChatDetail(detail);
+        applyChatDetail(detail);
         setError(null);
         if (detail.paging?.has_more_after) delay = 1;
         else if (detail.turns?.some(turn => pendingTurn(turn.status))) delay = 5000;
@@ -116,7 +118,7 @@ export function useChatUpdates() {
       window.removeEventListener('focus', onVisible);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [sapienId, threadId, posting, revision]);
+  }, [sapienId, threadId, posting, revision, applyChatDetail]);
   return { error, refresh, loadingHistory, loadBefore, loadAround, retryHistory,
     historyError: historyFailure ? 'Couldn’t load those messages. Your conversation is unchanged.' : null };
 }

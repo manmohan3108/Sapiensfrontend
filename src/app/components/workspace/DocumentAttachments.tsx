@@ -1,0 +1,42 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
+import type { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
+
+export function DocumentAttachments({ draft, disabled }: {
+  draft: ReturnType<typeof useDocumentAttachments>; disabled: boolean;
+}) {
+  const [consent, setConsent] = useState(false);
+  const helpId = useId();
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { panel.current?.focus(); }, []);
+  const actionClass = 'min-h-10 shrink-0 rounded px-2 text-sm text-sp-accent hover:bg-sp-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
+  return <section ref={panel} tabIndex={-1} aria-label="Message attachments"
+    className="space-y-2 px-3 py-2 text-sm text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
+    <label className="block space-y-1">
+      <span>Attach files</span>
+      <input type="file" multiple accept={DOCUMENT_ACCEPT} disabled={disabled || draft.rows.length >= 8}
+        aria-describedby={helpId} className="block w-full min-w-0 rounded text-sm file:mr-2 file:rounded file:border-0 file:px-3 file:py-2 focus-visible:outline-2"
+        onChange={event => { draft.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+    </label>
+    <p id={helpId} className="text-sp-muted">PDF, Word (.docx), Excel (.xlsx, .xls), CSV, TXT or Markdown. Up to 8 files; the server checks file size.</p>
+    <label className="flex items-start gap-2 py-1">
+      <input type="checkbox" checked={consent} disabled={disabled} className="mt-1"
+        onChange={event => setConsent(event.target.checked)} />
+      <span>Store these files with this Sapien. Read content may remain in its chat history and memory after a file is deleted.</span>
+    </label>
+    {draft.rows.length > 0 && <ul className="max-h-52 space-y-2 overflow-y-auto">
+      {draft.rows.map(row => <li key={row.id} className="rounded border border-sp-line px-2 py-1">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 break-words">{row.file.name}</span>
+          {(row.status === 'selected' || row.status === 'failed') && <button type="button" className={actionClass}
+            disabled={disabled || !consent} onClick={() => void draft.upload(row)}>{row.status === 'failed' ? 'Retry upload' : 'Upload'}</button>}
+          <button type="button" className={actionClass} disabled={disabled || row.status === 'uploading'}
+            aria-label={`Remove ${row.file.name} from message`} onClick={() => draft.remove(row.id)}>Remove</button>
+        </div>
+        <p role="status" className="break-words text-sp-muted">{row.status === 'uploading' ? 'Uploading and reading…' : row.status === 'ready' ? 'Uploaded' : row.status === 'failed' ? 'Upload failed' : 'Waiting for upload'}{row.notice ? ` — ${row.notice}` : ''}</p>
+      </li>)}
+    </ul>}
+    {draft.rows.some(row => row.status === 'ready' || row.status === 'failed') && <p className="text-sp-muted">Removing an attachment only removes it from this message; any stored file remains with this Sapien.</p>}
+    {draft.error && <p role="alert" className="text-sp-danger">{draft.error}</p>}
+  </section>;
+}

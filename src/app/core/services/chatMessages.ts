@@ -1,4 +1,14 @@
-import type { ChatDetail, ChatMessage } from '../../types/sapiensTypes';
+import type { ChatAttachment, ChatDetail, ChatMessage } from '../../types/sapiensTypes';
+
+function documentAttachments(source?: Record<string, unknown>): ChatAttachment[] {
+  const links = source?.origin_references;
+  if (!Array.isArray(links)) return [];
+  return links.flatMap(link => {
+    if (!link || typeof link !== 'object' || link.reference?.memory_source !== 'document_version'
+      || typeof link.reference?.id !== 'string') return [];
+    return [{ id: link.reference.id, name: typeof link.label === 'string' && link.label ? link.label : 'Attached document' }];
+  });
+}
 
 type Turn = NonNullable<ChatDetail['turns']>[number];
 
@@ -24,6 +34,7 @@ export function chatMessages(detail: ChatDetail, previous: ChatMessage[] = []): 
     const version = { id: message.id, content, timestamp: message.occurred_at };
     rows.set(rootId, {
       ...prior.get(rootId), id: rootId, role: message.role, content,
+      attachments: documentAttachments(message.source),
       displayPosition: message.display_position, latestMessageId: message.id, position: root?.position ?? position, latestPosition: position,
       ...turnFields(turns.get(message.id)),
       editable: detail.message_editing_supported === true && message.role === 'user'
@@ -47,7 +58,7 @@ function reuseMessage(previous: ChatMessage, next: ChatMessage): ChatMessage {
         const old = previous.revisions![index];
         return item.id === old.id && item.content === old.content && item.timestamp === old.timestamp;
       });
-    if (key === 'quota') return JSON.stringify(previous.quota) === JSON.stringify(next.quota);
+    if (key === 'quota' || key === 'attachments') return JSON.stringify(previous[key]) === JSON.stringify(next[key]);
     return previous[key] === next[key];
   });
   return same ? previous : next;

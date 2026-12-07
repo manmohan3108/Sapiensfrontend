@@ -1,10 +1,20 @@
-import { createContext, useCallback, useContext, useState, type ReactNode, type SetStateAction } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type SetStateAction } from 'react';
+import { ChatDraftStore } from '../../core/state/chatDraftStore';
 import { useAuth } from '../../contexts/AuthContext';
 
-type NavigationMemory = { views: Map<string, unknown>; destinations: Map<string, string>; scroll: Map<string, number> };
+type NavigationMemory = { views: Map<string, unknown>; destinations: Map<string, string>; scroll: Map<string, number>; chatDrafts: ChatDraftStore };
 const NavigationContext = createContext<NavigationMemory | null>(null);
 function SessionNavigationState({ children }: { children: ReactNode }) {
-  const [memory] = useState<NavigationMemory>(() => ({ views: new Map(), destinations: new Map(), scroll: new Map() }));
+  const [memory] = useState<NavigationMemory>(() => ({ views: new Map(), destinations: new Map(), scroll: new Map(), chatDrafts: new ChatDraftStore() }));
+  useEffect(() => {
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      if (!memory.chatDrafts.hasUnsentWork()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [memory]);
   return <NavigationContext.Provider value={memory}>{children}</NavigationContext.Provider>;
 }
 export function NavigationStateProvider({ children }: { children: ReactNode }) {
