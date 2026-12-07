@@ -175,12 +175,14 @@ export async function authenticatedFetch(input: RequestInfo | URL, init: RateLim
     // Read-only job inspection handles missing jobs/Sapiens locally. A missing
     // parent job must not clear the active Sapien and close the inspector.
     const jobInspection = /\/sapien\/[^/]+\/engine-jobs(?:\/[^/]+)?\/?$/.test(path);
+    const documentResource = /\/sapien\/[^/]+\/documents(?:\/[^/]+)?\/?$/.test(path);
     // A directory action can target a different Sapien from the open workspace.
     const pathSapienId = path.match(/\/api\/sapien\/([^/]+)(?:\/|$)/)?.[1];
     const concernsSelection = !pathSapienId || pathSapienId === selectedId;
     if (response.status === 404 && selectedId && scoped && !jobInspection && concernsSelection) {
-      if (resourceSession.customer) {
-        // A missing thread or other child does not prove loss of the individual.
+      if (resourceSession.customer || documentResource) {
+        // A missing document (or unavailable document collection) does not prove
+        // the Sapien was removed, including for admin accounts.
         // Hide protected content until the authoritative owner-filtered list answers.
         await verifyResourceAccess(selectedId);
         if (version !== sessionVersion || selectionVersion !== resourceSession.version) throw new HttpError('Session changed.', 409, 'context_changed');
