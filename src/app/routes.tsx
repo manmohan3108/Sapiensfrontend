@@ -1,3 +1,5 @@
+// Keep the public homepage eager: its established CSS cascade must load before shared screens.
+import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirectionsPage';
 import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
 import { createBrowserRouter, Navigate } from 'react-router';
@@ -15,8 +17,6 @@ const AnalysePage = lazyView(() => import('./pages/AnalysePage').then(module => 
 const SimulationLabPage = lazyView(() => import('./pages/SimulationLabPage').then(module => ({ default: module.SimulationLabPage })));
 const SimulationWorldPage = lazyView(() => import('./pages/SimulationWorldPage').then(module => ({ default: module.SimulationWorldPage })));
 const AuthPage = lazyView(() => import('./pages/AuthPage').then(module => ({ default: module.AuthPage })));
-const LandingDirectionsPage = lazyView(() => import('./pages/LandingDirectionsPage').then(module => ({ default: module.LandingDirectionsPage })));
-const ScienceLandingPage = lazyView(() => import('./pages/LandingDirectionsPage').then(module => ({ default: module.ScienceLandingPage })));
 const ResearchPage = lazyView(() => import('./pages/ResearchPage').then(module => ({ default: module.ResearchPage })));
 const CustomerHomePage = lazyView(() => import('./pages/CustomerHomePage').then(module => ({ default: module.CustomerHomePage })));
 

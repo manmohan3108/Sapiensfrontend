@@ -45,10 +45,12 @@ const stubs = {
 };
 globalThis.lazyTest.stubs = stubs;
 let routes = await readFile('src/app/routes.tsx', 'utf8');
-assert(!/^import .*from ['"]\.\/pages\//m.test(routes), 'No page is statically imported by the router');
+const eagerPages = routes.match(/^import .*from ['"]\.\/pages\/[^'"]+['"];$/gm) || [];
+assert.equal(eagerPages.length, 1, 'Only the public homepage remains eager to preserve its CSS cascade');
+assert(eagerPages[0].includes('./pages/LandingDirectionsPage'));
 routes = routes.replace(/^import \{([^}]+)\} from '[^']+';\r?\n/gm, (_, names) => names.split(',').map(name => `const ${name.trim()}=globalThis.lazyTest.stubs.${name.trim()} || (()=>null);`).join('\n') + '\n');
 const { router } = await load('const {React}=globalThis.lazyTest;\n' + routes, 'routes.tsx');
-assert.equal(pageLoaders.length, 13);
+assert.equal(pageLoaders.length, 11);
 function guard(path) {
   const parent = router.find(route => route.children?.some(child => child.path === path)); assert(parent, path);
   if (parent.Component === stubs.ProtectedRoute) return {};
