@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { DocumentDownloadLink, documentLinkTarget } from './DocumentDownloadLink';
 import '../../../styles/formatted-text.css';
 
 /** Only explicit web URLs can navigate; HTML and embedded remote images never execute/load. */
@@ -13,9 +14,13 @@ export function safeMessageUrl(value: string): string | undefined {
 }
 
 const components: Components = {
-  a: ({ href, children }) => href
-    ? <a href={href} target="_blank" rel="noopener noreferrer" title="Open link in a new tab">{children}<span className="sr-only"> (opens in a new tab)</span></a>
-    : <span>{children}</span>,
+  a: ({ href, children }) => {
+    const document = href ? documentLinkTarget(href) : undefined;
+    if (document) return <DocumentDownloadLink key={href} {...document}>{children}</DocumentDownloadLink>;
+    return href
+      ? <a href={href} target="_blank" rel="noopener noreferrer" title="Open link in a new tab">{children}<span className="sr-only"> (opens in a new tab)</span></a>
+      : <span>{children}</span>;
+  },
   img: ({ src, alt }) => src
     ? <a href={src} target="_blank" rel="noopener noreferrer">{alt || 'View image'}<span className="sr-only"> (opens in a new tab)</span></a>
     : <span>{alt || 'Image'}</span>,
@@ -25,9 +30,10 @@ const components: Components = {
 };
 const plugins = [remarkGfm];
 
-/** Shared display only: callers retain the original message for copying, editing and storage. */
+/** Preserve original text; document links download only after an explicit click. */
 export const FormattedText = memo(function FormattedText({ text, className = '' }: { text: string; className?: string }) {
   return <div className={`formatted-text ${className}`}>
-    <Markdown remarkPlugins={plugins} components={components} urlTransform={safeMessageUrl}>{text}</Markdown>
+    <Markdown remarkPlugins={plugins} components={components}
+      urlTransform={(value, key) => key === 'href' && documentLinkTarget(value) ? value : safeMessageUrl(value)}>{text}</Markdown>
   </div>;
 });
