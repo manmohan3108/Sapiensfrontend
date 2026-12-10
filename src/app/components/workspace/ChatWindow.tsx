@@ -292,17 +292,22 @@ const MessageBubble = memo(function MessageBubble({
       {/* Bubble + metadata */}
       <div className={`flex min-w-0 flex-col gap-1 max-w-[78%] ${isUser ? 'items-end' : 'items-start'}`}>
         {isUser ? (
-          <div
-            className="min-w-0 max-w-full px-4 py-3 rounded-2xl rounded-tr-sm text-sm leading-relaxed text-sp-ink"
-            style={{ background: 'var(--sp-recessed)', border: '1px solid var(--sp-line)' }}
+          <ChatMessageEditor message={msg} disabled={editDisabled} onSave={onEdit}
+            actions={!msg.isLoading && msg.content && !msg.emptyResponse ? <CopyBtn text={msg.content} /> : null}
+            timestamp={!msg.isLoading && showTime ? <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono whitespace-nowrap">{formatTime(msg.timestamp)}</time> : null}
           >
-            <FormattedText text={msg.content ?? ''} />
-            {!!msg.attachments?.length && <ul className="mt-2 space-y-1">
-              {msg.attachments.map(file => <li key={file.id} className="flex min-w-0 items-start gap-2 break-words">
-                <Paperclip aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span>
-              </li>)}
-            </ul>}
-          </div>
+            <div
+              className="min-w-0 max-w-full px-4 py-3 rounded-2xl rounded-tr-sm text-sm leading-relaxed text-sp-ink"
+              style={{ background: 'var(--sp-recessed)', border: '1px solid var(--sp-line)' }}
+            >
+              <FormattedText text={msg.content ?? ''} />
+              {!!msg.attachments?.length && <ul className="mt-2 space-y-1">
+                {msg.attachments.map(file => <li key={file.id} className="flex min-w-0 items-start gap-2 break-words">
+                  <Paperclip aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span>
+                </li>)}
+              </ul>}
+            </div>
+          </ChatMessageEditor>
         ) : (
           <>
             <div
@@ -342,10 +347,6 @@ const MessageBubble = memo(function MessageBubble({
           </>
         )}
 
-        {isUser && <ChatMessageEditor message={msg} disabled={editDisabled} onSave={onEdit}
-          actions={!msg.isLoading && msg.content && !msg.emptyResponse ? <CopyBtn text={msg.content} /> : null}
-          timestamp={!msg.isLoading && showTime ? <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono whitespace-nowrap">{formatTime(msg.timestamp)}</time> : null}
-        />}
         {isUser && <TurnStatus status={msg.turnStatus} quota={msg.quota} recoveryStatus={msg.recoveryStatus} rejectionReason={msg.rejectionReason} />}
         {!isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
           {showTime && <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono opacity-100 transition-opacity">{formatTime(msg.timestamp)}</time>}
@@ -445,6 +446,8 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const [historyLoading, setHistoryLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [openingError, setOpeningError] = useState<string | null>(null);
+  const [openingAttempt, setOpeningAttempt] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [pausedWarning, setPausedWarning] = useState<{
     key: string; sessionId: string | null; version: number;
@@ -489,16 +492,16 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     setPausedWarning(null);
   }, [paused, pausedWarningKey, chatSessionId]);
 
-  const refreshHistory = useCallback(async () => {
+  const refreshHistory = useCallback(async (signal?: AbortSignal) => {
     if (!currentSapiens) return;
     const request = ++historyRequest.current;
     const version = resourceSession.version;
-    const isCurrent = () => request === historyRequest.current && version === resourceSession.version
+    const isCurrent = () => !signal?.aborted && request === historyRequest.current && version === resourceSession.version
       && useSapiensStore.getState().currentSapiens?.id === currentSapiens.id;
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const result = await sapiensService.getChatHistory(currentSapiens.id);
+      const result = await sapiensService.getChatHistory(currentSapiens.id, 20, signal);
       if (!isCurrent()) return;
       setHistory(result.chats ?? []);
       return result.chats ?? [];
@@ -514,31 +517,34 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     const controller = new AbortController();
     setHistory([]);
     setHistoryOpen(false);
+    setOpeningError(null);
     if (!currentSapiens) {
       setDetailLoading(false);
       setHistoryLoading(false);
       return;
     }
     setDetailLoading(true);
+    setHistoryLoading(true);
+    const version = resourceSession.version;
+    const current = () => !controller.signal.aborted && resourceSession.version === version;
     void (async () => {
       try {
-        const chats = await refreshHistory();
-        if (controller.signal.aborted || !chats) return;
         // Keep an explicitly opened conversation or an in-progress local message.
         const state = useSapiensStore.getState();
         if (state.chatSessionId || state.chatMessages.length) return;
-        const latest = [...chats].sort((a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0))[0];
-        if (latest) {
-          await loadChat(latest.thread_id, controller.signal);
-        }
+        await loadChat(null, controller.signal);
       } catch (error) {
-        if (!controller.signal.aborted) setHistoryError((error as ApiError).message || 'Could not open the latest conversation. Select a conversation to retry.');
+        if (current()) setOpeningError((error as ApiError).message || 'Could not open the latest conversation. Please retry.');
       } finally {
-        if (!controller.signal.aborted) setDetailLoading(false);
+        if (current()) {
+          setDetailLoading(false);
+          // The conversation becomes usable before loading the history sidebar.
+          void refreshHistory(controller.signal);
+        }
       }
     })();
     return () => { controller.abort(); historyRequest.current += 1; };
-  }, [currentSapiens?.id]); // Choose the latest conversation once per Sapien, not on history refresh.
+  }, [currentSapiens?.id, openingAttempt]); // History refresh never reopens the current conversation.
 
   const selectChat = async (threadId: string) => {
     if (detailLoading || isProcessing) return;
@@ -546,6 +552,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     setHistoryError(null);
     try {
       if (!await loadChat(threadId)) return;
+      setOpeningError(null);
       // Explicit reopening goes to the latest message even when the thread is unchanged.
       scrollAnchor.current = null;
       atBottomRef.current = true;
@@ -556,7 +563,10 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     } catch (error) {
       const apiError = error as ApiError;
       if (apiError.status === 404) {
-        if (user?.role === 'admin') startNewChat();
+        if (user?.role === 'admin') {
+          setOpeningError(null);
+          startNewChat();
+        }
         setHistory((items) => items.filter((item) => item.thread_id !== threadId));
         setHistoryError(user?.role === 'admin' ? 'That chat is no longer available. A new chat is ready.' : 'That conversation is unavailable. Your current conversation is unchanged.');
       } else {
@@ -652,7 +662,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
 
   const send = async (confirmedPaused = false) => {
     const t = input.trim();
-    if (!hasContent || attachmentsPending || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
+    if (!hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
     if (pausedWarningOpen && !confirmedPaused) return;
     if (paused && !confirmedPaused && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
@@ -732,13 +742,13 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
             <button onClick={() => setHistoryCollapsed(false)} title="Expand chat history" aria-label="Expand chat history" className="p-2.5 rounded-xl text-sp-accent bg-sp-accent/10 hover:bg-sp-accent/20 border border-sp-accent/20">
               <PanelLeftOpen className="w-4 h-4" />
             </button>
-            <button onClick={startNewChat} disabled={isProcessing || detailLoading} title="New chat" aria-label="New chat" className="p-2.5 rounded-xl text-sp-ink hover:text-sp-ink hover:bg-sp-ink/[0.08]">
+            <button onClick={() => { setOpeningError(null); startNewChat(); }} disabled={isProcessing || detailLoading} title="New chat" aria-label="New chat" className="p-2.5 rounded-xl text-sp-ink hover:text-sp-ink hover:bg-sp-ink/[0.08]">
               <Plus className="w-4 h-4" />
             </button>
           </div>
         ) : <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError}
           detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId}
-          onRefresh={() => void refreshHistory()} onNewChat={startNewChat} onSelectChat={(id) => void selectChat(id)} onCollapse={() => setHistoryCollapsed(true)} />}
+          onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); }} onSelectChat={(id) => void selectChat(id)} onCollapse={() => setHistoryCollapsed(true)} />}
       </aside>}
       <div className="min-w-0 flex-1 flex flex-col relative">
       <div className="workspace-chat-heading">
@@ -748,11 +758,16 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
           <button onClick={() => setHistoryOpen(open => !open)} aria-expanded={historyOpen} className="workspace-history-toggle"><History size={16} />History</button>
         </div>
         {historyOpen && <div className="workspace-history-popover" onKeyDown={e => { if (e.key === 'Escape') { setHistoryOpen(false); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.workspace-history-toggle')?.focus(); } }}>
-          <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError} detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId} onRefresh={() => void refreshHistory()} onNewChat={() => { startNewChat(); setHistoryOpen(false); }} onSelectChat={id => void selectChat(id)} onCollapse={() => setHistoryOpen(false)} />
+          <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError} detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId} onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); setHistoryOpen(false); }} onSelectChat={id => void selectChat(id)} onCollapse={() => setHistoryOpen(false)} />
         </div>}
       </div>
 
-      {(chatUpdates.error || chatUpdates.historyError) && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-sp-line px-5 py-3 text-sm text-sp-muted">
+      {(openingError || chatUpdates.error || chatUpdates.historyError) && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-sp-line px-5 py-3 text-sm text-sp-muted">
+        {openingError && <>
+          <span>{openingError}</span>
+          <button type="button" onClick={() => setOpeningAttempt(value => value + 1)} disabled={detailLoading || isProcessing}
+            className="rounded px-2 py-1 text-sp-accent hover:bg-sp-accent/10 focus-visible:outline focus-visible:outline-2 disabled:opacity-50">Retry opening conversation</button>
+        </>}
         {chatUpdates.error && <>
           <span>{chatUpdates.error}</span>
           <button type="button" onClick={chatUpdates.refresh} className="rounded px-2 py-1 text-sp-accent hover:bg-sp-accent/10 focus-visible:outline focus-visible:outline-2">Refresh conversation</button>
@@ -874,7 +889,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
           {/* Chat button — /api/chat */}
           <button
             onClick={() => send()}
-            disabled={!hasContent || attachmentsPending || detailLoading || isProcessing || inactive || retrySeconds > 0}
+            disabled={!hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
             title="Send message (Enter)" aria-label="Send message"
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"

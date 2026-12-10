@@ -333,7 +333,7 @@ not raw tool responses. Existing API fields and old-run views remain supported.
 
 ### Paged workspace chat history
 
-Chat opens the latest 40 displayed messages. A compact **Load earlier messages**
+Chat opens the latest 20 displayed messages. A compact **Load earlier messages**
 control adds history without moving the current reading position. The API keeps
 original messages and full edit families; earlier versions are formatted only
 when the owner opens version history. Memory links can fetch an older message's
@@ -362,12 +362,22 @@ from History does so too. Content and viewport
 resizes keep it at the bottom only while the owner is following the latest messages;
 reading older history or jumping to a message retains that reading position.
 
+Opening the workspace requests `chats?latest=1&limit=20` to receive the latest
+authorized chat and its newest 20 displayed messages in one response. Opening an
+explicitly selected thread also requests 20; older, around-message and update pages
+remain at 40. Edit families remain complete. The history list loads separately
+after opening and does not keep the conversation disabled. Opening failures have
+their own visible retry; a failed history-list refresh cannot erase that error.
+Sending after an opening failure waits for a successful retry, choosing a saved
+conversation or explicitly starting a new one; the draft remains editable.
+Aborted or outdated responses cannot replace another Sapien's conversation.
+
 This is presentation-only: Awareness context, async acceptance, reply generation,
-permissions and persisted history are unchanged. Deploy the backend first; its
-unpaged API remains compatible with older clients. The frontend can still read a
-full response from an older backend until both are updated. The database still
-stores each transcript as JSON; paging reduces transfer/render work, not SQL
-transcript reads. No new LLM calls, jobs or migrations are required.
+permissions and persisted history are unchanged. Deploy the backend first: this
+frontend requires its latest-chat response. The backend's unpaged detail API stays
+compatible with older clients. It still reads each selected transcript as JSON,
+but discovers fewer complete sessions and skips job lookups for settled turns.
+No new LLM calls, jobs or migrations are required.
 
 ### Workspace chat acceptance and processing
 

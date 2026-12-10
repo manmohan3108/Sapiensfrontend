@@ -193,15 +193,26 @@ class SapiensService {
     return response.data.accepted ?? null;
   }
 
-  async getChatHistory(sapiensId: string, limit = 20): Promise<ChatHistoryResponse> {
+  async getLatestChat(sapiensId: string, signal?: AbortSignal): Promise<ChatDetail | null> {
+    const response = await apiClient.get<{ sapien_id: number; chat: ChatDetail | null }>(
+      `${API_ENDPOINTS.sapienChats(sapiensId)}?latest=1&limit=20`, { signal });
+    const { chat } = response.data;
+    if (String(response.data.sapien_id) !== sapiensId || chat === undefined
+      || (chat !== null && (String(chat.sapien_id) !== sapiensId || !chat.thread_id || chat.paging?.mode !== 'latest'))) {
+      throw new Error('Could not load the latest conversation. Retry or select a conversation from History.');
+    }
+    return chat;
+  }
+
+  async getChatHistory(sapiensId: string, limit = 20, signal?: AbortSignal): Promise<ChatHistoryResponse> {
     const response = await apiClient.get<ChatHistoryResponse>(
-      `${API_ENDPOINTS.sapienChats(sapiensId)}?limit=${limit}`
+      `${API_ENDPOINTS.sapienChats(sapiensId)}?limit=${limit}`, { signal }
     );
     return response.data;
   }
 
   async getChatDetail(sapiensId: string, threadId: string, signal?: AbortSignal, page: ChatPageQuery = {}): Promise<ChatDetail> {
-    const query = new URLSearchParams({ limit: '40' });
+    const query = new URLSearchParams({ limit: Object.keys(page).length ? '40' : '20' });
     for (const [key, value] of Object.entries(page)) if (value) query.set(key, value);
     const response = await apiClient.get<ChatDetail>(
       `${API_ENDPOINTS.sapienChats(sapiensId)}/${encodeURIComponent(threadId)}?${query}`, { signal }

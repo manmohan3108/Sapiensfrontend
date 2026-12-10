@@ -222,12 +222,15 @@ export function useSapiens() {
     }
   }, [currentSapiens, setStatus, applyChatDetail]);
 
-  const loadChat = useCallback(async (threadId: string, signal?: AbortSignal) => {
+  // A null thread opens the latest authorized chat in one request.
+  const loadChat = useCallback(async (threadId: string | null, signal?: AbortSignal) => {
     if (!currentSapiens) return;
     const version = resourceSession.version;
     const previousThread = useSapiensStore.getState().chatSessionId;
-    const detail = await sapiensService.getChatDetail(currentSapiens.id, threadId, signal);
-    if (signal?.aborted || resourceSession.version !== version || useSapiensStore.getState().chatSessionId !== previousThread) return;
+    const detail = threadId === null
+      ? await sapiensService.getLatestChat(currentSapiens.id, signal)
+      : await sapiensService.getChatDetail(currentSapiens.id, threadId, signal);
+    if (!detail || signal?.aborted || resourceSession.version !== version || useSapiensStore.getState().chatSessionId !== previousThread) return;
     applyChatDetail(detail, true);
     setChatSessionId(detail.thread_id);
     setLastMemoryUnits([]);

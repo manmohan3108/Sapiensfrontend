@@ -6,9 +6,9 @@ import type { ChatMessage } from '../../types/sapiensTypes';
 export type EditChatMessage = (messageId: string, text: string, requestId: string) => Promise<void>;
 
 /** Local drafts are separate from the immutable versions returned by chat history. */
-export function ChatMessageEditor({ message, disabled, onSave, actions, timestamp }: {
+export function ChatMessageEditor({ message, disabled, onSave, actions, timestamp, children }: {
   message: ChatMessage; disabled: boolean; onSave: EditChatMessage;
-  actions?: ReactNode; timestamp?: ReactNode;
+  actions?: ReactNode; timestamp?: ReactNode; children: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -55,9 +55,10 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
     }
   }
 
-  return <div className="w-full min-w-0 space-y-2">
+  return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
+    {!editing && children}
     {message.waitingForMessageId && <p role="status" className="text-sm text-sp-muted">Edit saved. Waiting for earlier work to finish or recover before continuing.</p>}
-    <div className="flex flex-wrap items-center justify-end gap-x-2">
+    {!editing && <div className="flex flex-wrap items-center justify-end gap-x-1">
       <div className="flex items-center gap-1">
         {message.editable && <button ref={trigger} type="button"
           className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
@@ -72,13 +73,14 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
       {(message.revisions?.length ?? 0) > 1 && <button type="button"
         className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-sm text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2"
         aria-expanded={historyOpen} aria-controls={historyId}
+        aria-label={`Edited message: ${message.revisions!.length} versions`}
         onClick={() => setHistoryOpen(value => !value)}>
         {historyOpen ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
-        Edited · {message.revisions!.length} versions
+        Edited
       </button>}
       {timestamp}
-    </div>
-    {editing && <div className="space-y-2 rounded-lg border border-sp-line bg-sp-panel p-3">
+    </div>}
+    {editing && <div className="w-full min-w-0 space-y-2 rounded-lg border border-sp-line bg-sp-panel p-3">
       <label htmlFor={inputId} className="block text-sm text-sp-ink">Edit your message</label>
       <textarea ref={input} id={inputId} name="message_edit" autoComplete="off" value={draft} disabled={saving} rows={4}
         aria-describedby={`${inputId}-help`} onChange={event => setDraft(event.target.value)}
@@ -94,7 +96,8 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
       </div>
       {error && <p role="alert" className="text-sm text-sp-danger">{error}</p>}
     </div>}
-    {(message.revisions?.length ?? 0) > 1 && historyOpen && <div id={historyId} className="rounded-lg border border-sp-line bg-sp-panel p-3 text-sm text-sp-muted">
+    {!editing && (message.revisions?.length ?? 0) > 1 && historyOpen && <div id={historyId} role="region" aria-label="Message versions" tabIndex={0}
+      className="max-h-80 w-full min-w-0 overflow-y-auto rounded-lg border border-sp-line bg-sp-panel p-3 text-sm text-sp-muted focus-visible:outline-2 focus-visible:outline-offset-2">
       <p className="pb-2">Earlier replies may refer to an older version.</p>
       <ol className="space-y-3 border-l border-sp-line pl-3">
         {message.revisions!.map((version, index) => <li key={version.id}>
