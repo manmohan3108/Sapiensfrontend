@@ -1,10 +1,15 @@
 import { apiClient } from '../api/apiClient';
 
 export type MotorStatus = 'success' | 'error' | 'uncertain' | 'unknown';
+export interface MotorFailure {
+  error_code: string; failure_category: string; diagnostic_id: string;
+  user_message: string; retryable: boolean | null;
+}
 export interface MotorActivity {
   id: string; occurred_at: string | null; observed_at: string | null;
   scope: string | null; server: string | null; tool: string | null;
   status: MotorStatus; caller: string | null; execution_id: string | null;
+  failure?: MotorFailure | null;
 }
 export interface MotorResultPreview {
   kind: 'structured' | 'text' | 'unparsed' | 'missing';

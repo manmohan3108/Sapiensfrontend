@@ -2,6 +2,7 @@ import type { MotorDetail, MotorResultPreview } from '../../core/services/motorS
 import { DiagnosticDisclosure } from './DiagnosticPrimitives';
 import { toolEvidence } from './feedbackEvidence';
 import { MotorResult } from './MotorResult';
+import { MotorFailureDetails } from './MotorFailureDetails';
 import { StoredValue } from './StoredValue';
 
 /** Compatibility for an older API; never repair an incomplete saved response. */
@@ -33,6 +34,7 @@ export function MotorEvidence({ item }: { item: MotorDetail }) {
   });
   const args = item.arguments ?? tool?.args;
   return <>
+    <MotorFailureDetails failure={item.failure} status={item.status} />
     <div className="motor-evidence-flow" aria-label="Tool request and recorded outcome">
       <section className="motor-evidence-step" aria-label="What Sapiens requested">
         <h3>What Sapiens requested</h3><StoredValue value={args} />
