@@ -1,12 +1,12 @@
 /* Admin Analyse only. Portalled diagnostics inherit the same tokens while this
    shell is mounted; no palette changes escape to the customer workspace. */
 body:has(.analyse-shell) {
-  --an-bg:#191918; --an-panel:#242321; --an-raised:#2e2b27; --an-ink:#eee9e0;
+  --an-bg:#12100e; --an-panel:#1d1915; --an-raised:#27211b; --an-ink:#eee9e0;
   --an-muted:#bab3a8; --an-line:#403c36; --an-accent:#d4a16d; --an-soft:#d4a16d12;
-  --an-control-line:#827a6e; --an-selected:#3a3026; --an-table-head:#2b2925;
+  --an-control-line:#827a6e; --an-selected:#30261d; --an-table-head:#231e18;
   --an-success:#a9d0b3; --an-warning:#edca86; --an-danger:#ffaaa0; --an-grid:#d4a16d05;
-  --an-figure:#a88d70; --an-edge:#151514; --an-grid-major:#d4a16d09;
-  --an-accent-rgb:212 161 109; --an-ink-rgb:238 233 224; --an-panel-rgb:36 35 33;
+  --an-figure:#a88d70; --an-edge:#0d0b09; --an-grid-major:#d4a16d09;
+  --an-accent-rgb:212 161 109; --an-ink-rgb:238 233 224; --an-panel-rgb:29 25 21;
   color-scheme:dark;
 }
 html.light body:has(.analyse-shell) {

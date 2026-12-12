@@ -76,8 +76,8 @@
   font-family:'Source Sans 3',ui-sans-serif,system-ui,sans-serif;
 }
 .dark .customer-surface.auth-science {
-  --cx-bg:#112c2c; --cx-panel:#1b3937; --cx-ink:#f1eedc;
-  --cx-muted:#baccc0; --cx-line:#466459; --cx-violet:#f5af8f; --cx-soft:#294d45;
+  --cx-bg:#0b1c1a; --cx-panel:#122925; --cx-ink:#f1eedc;
+  --cx-muted:#baccc0; --cx-line:#466459; --cx-violet:#f5af8f; --cx-soft:#1c382f;
   --auth-action:#e9b08b; --auth-action-hover:#f5c5a5; --auth-on-action:#263c32;
   --auth-art-line:#9dc8ae; --auth-grid:#c4deba12; --auth-grid-major:#c4deba26; color-scheme:dark;
 }

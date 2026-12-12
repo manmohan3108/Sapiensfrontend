@@ -10,13 +10,13 @@
   position:relative; isolation:isolate;
 }
 .dark .direction-page.direction-world.direction-science {
-  --paper:#112c2c; --ink:#f1eedc; --muted:#baccc0; --quiet:#a9bdb0;
-  --panel:#1b3937; --soft:#294d45; --raised:#21423d; --line:#466459;
+  --paper:#0b1c1a; --ink:#f1eedc; --muted:#baccc0; --quiet:#a9bdb0;
+  --panel:#122925; --soft:#1c382f; --raised:#18332b; --line:#466459;
   --accent:#f5af8f; --button:#e6cd7f; --button-hover:#f3dda1; --on-button:#183531;
-  --contact:#1c3c36; --individual:#1d3a33; --science-line:#9dc8ae;
+  --contact:#142c24; --individual:#162b22; --science-line:#9dc8ae;
   --science-grid-major:#b7dbb536; --science-grid-minor:#b7dbb51a; --science-amber:#e5bf6e;
-  /* A white-washed green surface, without a blur or overlay compositing layer. */
-  --scene-paper:#365653; --scene-ink:#f1eedc; --scene-line:#b7ceb0; --scene-signal:#f4d478;
+  /* Keep the illustration surface distinct within the deep green palette. */
+  --scene-paper:#203e35; --scene-ink:#f1eedc; --scene-line:#b7ceb0; --scene-signal:#f4d478;
   --scene-grid-major:#bddbc127; --scene-grid-minor:#bddbc110; --scene-shadow:#092d2b55;
 }
 .direction-science .science-environment { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0; contain:strict; }
@@ -68,14 +68,14 @@
 .direction-science .world-heading .experience-kicker { color:#315f51; }
 .direction-page.direction-science .world-heading p { color:#315f51; margin:0; }
 .direction-page.direction-science :is(.world-individual,.world-node) { border-radius:8px; }
-.dark .direction-science .world-heading { background:#254c43; color:#f4edd4; }
+.dark .direction-science .world-heading { background:#1c382f; color:#f4edd4; }
 .dark .direction-science .world-heading .experience-kicker,.dark .direction-page.direction-science .world-heading p { color:#c5dcc2; }
 .direction-page.direction-science .spectrum-contact { width:88%; max-width:1240px; margin:auto; border:0; border-radius:12px; background:#efd7c8; padding:40px 36px; color:#4a3026; }
 .direction-science .spectrum-contact>.direction-wrap { width:100%; gap:25px; }
 .direction-page.direction-science .spectrum-contact p { color:#6c4e40; }
 .direction-science .spectrum-contact address a { font-size:20px; border-color:#c3a38d; }
 .direction-science .spectrum-footer { width:88%; }
-.dark .direction-page.direction-science .spectrum-contact { background:#51372e; color:#ffe9d2; }
+.dark .direction-page.direction-science .spectrum-contact { background:#35231c; color:#ffe9d2; }
 .dark .direction-page.direction-science .spectrum-contact p { color:#e3c4ab; }
 @media(max-width:1100px) {
   .direction-science .experience-opening { gap:28px; }

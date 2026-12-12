@@ -17,8 +17,8 @@
   background-size:32px 32px; font-family:'Source Sans 3',ui-sans-serif,system-ui,sans-serif;
 }
 .dark .sapiens-home-screen:is(.product-surface, .customer-surface) {
-  --home-bg:#112c2c; --home-panel:#1b3937; --home-ink:#f1eedc; --home-muted:#baccc0;
-  --home-line:#466459; --home-soft:#294d45; --home-action:#e6cd7f; --home-action-ink:#183531;
+  --home-bg:#0b1c1a; --home-panel:#122925; --home-ink:#f1eedc; --home-muted:#baccc0;
+  --home-line:#466459; --home-soft:#1c382f; --home-action:#e6cd7f; --home-action-ink:#183531;
   --home-accent:#f5af8f; --home-grid:#b7dbb510;
   color-scheme:dark;
 }

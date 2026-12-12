@@ -14,9 +14,9 @@
 
 }
 .dark .product-surface:is(.workspace-shell,.science-product-theme) {
-  --sp-bg:#112c2c; --sp-panel:#1b3937; --sp-panel-rgb:27 57 55;
+  --sp-bg:#0b1c1a; --sp-panel:#122925; --sp-panel-rgb:18 41 37;
   --sp-ink:#f1eedc; --sp-ink-rgb:241 238 220; --sp-muted:#baccc0; --sp-line:#466459;
-  --sp-recessed:#173330; --sp-accent:#f5af8f; --sp-accent-rgb:245 175 143;
+  --sp-recessed:#0e221e; --sp-accent:#f5af8f; --sp-accent-rgb:245 175 143;
   --sp-action:#e6cd7f; --sp-on-action:#183531; --sp-success:#a2d4ad; --sp-warning:#f3d28a; --sp-danger:#ffb4a7;
   --sp-shadow-opacity:.12; --workspace-grid:#b7dbb508; color-scheme:dark;
 }
