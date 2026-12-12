@@ -95,6 +95,11 @@ export function ConnectionSubscriptions({ connection, busy, onSave }: {
     try { await onSave(requested); }
     catch (problem) { setError(problem instanceof Error ? problem.message : 'Could not save notification settings. Try again.'); }
   };
+  if (connection.provider === 'gmail') return <div className="mt-4 border-t border-sp-line pt-3">
+    <p className="text-sm">Incoming notifications: {status}</p>
+    <p className="mt-2 text-sm text-sp-muted">Use Edit connection to turn Receive new inbox messages on or off. New inbox mail is checked about every two minutes while this Sapien is active.</p>
+    {Boolean(connection.metadata.notification_gap_detected_at) && <p role="status" className="mt-2 text-sm text-sp-warning">Mail history expired and some messages may have been missed. Review missed mail, then disable and re-enable receiving to start a new baseline.</p>}
+  </div>;
   return <details className="mt-4 border-t border-sp-line pt-3">
     <summary className="cursor-pointer text-sm">Incoming notifications: {status}</summary>
     <p className="mt-2 text-sm text-sp-muted">Only the resources you choose are subscribed. This setting does not grant permission to send replies.</p>

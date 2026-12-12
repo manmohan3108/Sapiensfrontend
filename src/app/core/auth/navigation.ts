@@ -8,7 +8,7 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   if (typeof requested !== 'string' || !requested.startsWith('/') || /[\\\s]/.test(requested) || requested.startsWith('//')) return fallback;
   const [path, query = ''] = requested.split('?');
   if (path.includes('%') || path.includes('#')) return fallback;
-  if (['/', '/workspace', '/connections'].includes(path) && !query) return path;
+  if (['/', '/workspace', '/connections', '/integrations'].includes(path) && !query) return path;
   if (user.role === 'admin' && path === '/admin') return requested;
   if (canAnalyzeAndSimulate(user)) {
     if (/^\/analyse(?:\/[^/?#]+)?$/.test(path)) return requested;

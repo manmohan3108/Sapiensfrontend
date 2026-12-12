@@ -10,6 +10,7 @@ import { YourSapiensLink } from './components/navigation/YourSapiensLink';
 
 const LandingPage = lazyView(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const WorkspacePage = lazyView(() => import('./pages/WorkspacePage').then(module => ({ default: module.WorkspacePage })));
+const IntegrationsPage = lazyView(() => import('./pages/IntegrationsPage').then(module => ({ default: module.IntegrationsPage })));
 const ConnectionsPage = lazyView(() => import('./pages/ConnectionsPage').then(module => ({ default: module.ConnectionsPage })));
 const ProfilePage = lazyView(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
 const ConnectionAuthorizationReturn = lazyView(() => import('./pages/ConnectionAuthorizationReturn').then(module => ({ default: module.ConnectionAuthorizationReturn })));
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/workspace', Component: WorkspacePage, ErrorBoundary },
       { path: '/connections', Component: ConnectionsPage, ErrorBoundary },
+      { path: '/integrations', Component: IntegrationsPage, ErrorBoundary },
     ],
   },
   {
