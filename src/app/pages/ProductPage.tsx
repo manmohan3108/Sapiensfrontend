@@ -64,7 +64,7 @@ export function ProductPage() {
   return <div className="product-surface science-product-theme product-story"><a className="product-skip" href="#product-main">Skip to story</a><div className="product-story-wrap">
     <header className="product-story-nav"><Link className="product-wordmark" to="/"><SapiensBrandMark /><span>Sapiens</span></Link><nav aria-label="Product navigation"><Link to="/research">Research</Link><Link to={user ? '/home' : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}</Link><ThemeToggle /></nav></header>
     <main id="product-main" tabIndex={-1}>
-      <div className="story-heading"><h1>One question. A clearer product.</h1><p>A Sapien investigates a feature for you. <span>Illustrative story.</span></p></div>
+      <div className="story-heading"><h1>An AI teammate that learns your product.</h1><p>Sapiens reads your docs and code, asks your team, and follows up—so you can understand how your product works, with help managing it along the way.</p><p><span>Illustrative story.</span></p></div>
       <RefundStory />
       <section className="story-outcome" aria-labelledby="outcome-title"><MessageSquare size={28} aria-hidden="true" /><div><h2 id="outcome-title">Understand the feature. Skip the chasing.</h2><p>Use the guide to onboard, answer questions and plan changes.</p></div></section>
       <div className="story-availability"><p>Use connected documents, repositories and conversations within your account permissions.</p><p>This is the intended experience; proactive follow-through is being validated.</p></div>
