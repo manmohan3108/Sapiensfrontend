@@ -7,34 +7,39 @@ import { useAuth } from '../contexts/AuthContext';
 import '../../styles/product-story.css';
 
 const stages = [
-  { id: 'read', label: 'Connect the evidence', Icon: Search, title: 'The docs explain the rule. The code reveals an exception.',
-    action: 'Compare the policy with the implementation.', from: 'Sapien finds a gap', message: 'Enterprise refunds go to manual review. Who approves them?', result: 'A specific question to investigate' },
-  { id: 'ask', label: 'Ask & follow up', Icon: MessageSquare, title: 'Find the person who knows the missing piece.',
-    action: 'Ask Ravi, then follow his introduction to Finance.', from: 'Mira · Finance · example reply', message: 'Finance approves enterprise refunds before Support submits them.', result: 'An owner and an approval step, with a source' },
-  { id: 'explain', label: 'Build the feature guide', Icon: BookOpen, title: 'Give the team an explanation they can check.',
-    action: 'Bring the flow, rules, owners and sources together.', from: 'Sapien flags what is still unknown', message: 'Legacy invoices are not covered by these sources. I’m waiting for Finance to clarify.', result: 'A usable guide with the remaining gap visible' },
+  { id: 'read', label: 'I checked', Icon: Search, title: 'I checked the docs and code.', message: 'The policy says 30 days. The code has an enterprise exception.' },
+  { id: 'gap', label: 'I found a gap', Icon: CircleHelp, title: 'I found something missing.', message: 'Enterprise refunds need approval. Neither source says who gives it.' },
+  { id: 'ask', label: 'I asked', Icon: MessageSquare, title: 'I asked the right people.', message: 'Ravi introduced Finance. I followed up to clarify the approval step.' },
+  { id: 'explain', label: 'The answer', Icon: BookOpen, title: 'Here’s how your refund feature works.', message: 'One flow, with rules, owners and supporting sources.' },
+  { id: 'open', label: 'Still checking', Icon: CircleHelp, title: 'Here’s what I’m still checking.', message: 'Legacy invoices aren’t covered. I’ve kept the question open with Finance.' },
 ] as const;
 
-function Evidence() {
-  return <div className="refund-evidence"><h3><span>01</span>Knowledge is scattered</h3>
-    <details className="refund-source"><summary><FileText size={20} aria-hidden="true" /><span>Policy document<small>“Refunds within 30 days”</small></span></summary><p id="refund-policy">Example policy: standard refunds are eligible within 30 days. Enterprise approval is not explained.</p></details>
-    <details className="refund-source"><summary><Code2 size={20} aria-hidden="true" /><span>Repository<small>Enterprise → manual review</small></span></summary><p id="refund-code">Example code path: enterprise accounts are routed to manual review before a refund is submitted.</p></details>
-    <details className="refund-source"><summary><MessageSquare size={20} aria-hidden="true" /><span>Ravi · Engineering<small>“Finance owns the exception”</small></span></summary><p id="refund-ravi">Example conversation: Ravi identifies Finance as the owner of enterprise refund approvals.</p></details>
-    <div className="refund-gap"><CircleHelp size={20} aria-hidden="true" /><span>But who approves it?<br /><strong>The document doesn’t say.</strong></span></div>
+function SourceGraphic({ gap = false }: { gap?: boolean }) {
+  return <div><div className="refund-source-pair">
+    <div><FileText size={36} aria-hidden="true" /><strong>Refund policy</strong><span>Within 30 days</span><small>Document</small></div>
+    <div><Code2 size={36} aria-hidden="true" /><strong>Enterprise account?</strong><span>Manual approval</span><small>Code path</small></div>
+  </div><div className="refund-discovery-join" aria-hidden="true"><ArrowDown /></div>
+    <div className={`refund-question${gap ? ' is-gap' : ''}`}><CircleHelp size={28} aria-hidden="true" /><div><strong>Who approves enterprise refunds?</strong><span>{gap ? 'Not in the docs. Not in the code.' : 'A missing piece to investigate.'}</span></div></div>
   </div>;
 }
 
-function Investigation({ stage }: { stage: (typeof stages)[number] }) {
-  return <div className="refund-investigation"><h3><span>02</span>Sapien investigates</h3>
-    <div className="refund-core" aria-hidden="true"><span /><span /><SapiensBrandMark /></div>
-    <div className="refund-action"><stage.Icon size={21} aria-hidden="true" /><p>{stage.action}</p></div>
-    <div className="refund-chat"><span>{stage.from}</span><p>“{stage.message}”</p></div>
-    <p className="refund-result"><Check size={16} aria-hidden="true" />{stage.result}</p>
-  </div>;
+function PeopleGraphic() {
+  return <ol className="refund-conversation" aria-label="Illustrative conversation">
+    <li><span className="refund-avatar"><SapiensBrandMark /></span><div><strong>Sapien → Ravi</strong><p>“Who owns enterprise refund approvals?”</p></div></li>
+    <li><span className="refund-avatar">R</span><div><strong>Ravi · Engineering</strong><p>“Ask Mira in Finance.”</p></div></li>
+    <li><span className="refund-avatar"><SapiensBrandMark /></span><div><strong>Sapien → Mira · follow-up</strong><p>“Who approves and who submits?”</p></div></li>
+    <li><span className="refund-avatar">M</span><div><strong>Mira · Finance</strong><p>“Finance approves. Support submits.”</p></div></li>
+  </ol>;
 }
 
+function OpenQuestionGraphic() {
+  return <div className="refund-unfinished"><div className="refund-confirmed"><Check size={25} aria-hidden="true" /><div><strong>Explained</strong><span>Rules · approval steps · owners</span></div></div>
+    <div className="refund-question is-gap"><CircleHelp size={30} aria-hidden="true" /><div><strong>What about legacy invoices?</strong><span>Waiting for Finance</span></div></div>
+    <div className="refund-open-trail"><MessageSquare size={20} aria-hidden="true" /><span>Question sent</span><ArrowRight size={18} aria-hidden="true" /><span>Answer pending</span></div><p>I’ll keep the uncertainty visible in the guide.</p>
+  </div>;
+}
 function FeatureGuide() {
-  return <div className="refund-guide"><h3><span>03</span>Your team gets clarity</h3>
+  return <div className="refund-guide">
     <article className="refund-document" aria-label="Example refund feature guide">
       <div className="refund-document-title"><BookOpen size={23} aria-hidden="true" /><div><h4>How refunds work</h4><span>Illustrative feature guide</span></div></div>
       <div className="refund-flow" aria-label="Example refund workflow">
@@ -50,7 +55,8 @@ function FeatureGuide() {
 
 function RefundExample() {
   const [params, setParams] = useSearchParams();
-  const stage = stages.find(item => item.id === params.get('stage')) ?? stages[0];
+  const index = Math.max(0, stages.findIndex(item => item.id === params.get('stage')));
+  const stage = stages[index];
   function selectStage(id: (typeof stages)[number]['id']) {
     setParams(previous => {
       const next = new URLSearchParams(previous);
@@ -59,16 +65,21 @@ function RefundExample() {
     }, { preventScrollReset: true });
   }
   return <section id="example" className="refund-example" aria-labelledby="example-title">
-    <div className="product-section-heading"><div><p className="product-eyebrow">Start with a real kind of question</p><h2 id="example-title">“How does our refund feature actually work?”</h2></div><span className="product-example-label">Illustrative example</span></div>
-    <div className="refund-stage-picker" role="group" aria-label="Explore how Sapien investigates">{stages.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={stage.id === id} aria-controls="refund-stage-content" onClick={() => selectStage(id)}><Icon size={18} aria-hidden="true" />{label}</button>)}</div>
-    <div id="refund-stage-content"><p className="refund-stage-caption" role="status">{stage.title}</p>
-      <div className="refund-board"><Evidence /><div className="refund-board-arrow" aria-hidden="true"><ArrowRight /></div><Investigation stage={stage} /><div className="refund-board-arrow" aria-hidden="true"><ArrowRight /></div><FeatureGuide /></div>
+    <div className="product-section-heading"><h2 id="example-title">Follow my investigation</h2><span className="product-example-label">Illustrative story · fictional sources</span></div>
+    <div className="refund-stage-picker" role="group" aria-label="Choose a step in Sapien’s story">{stages.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={stage.id === id} aria-controls="refund-stage-content" onClick={() => selectStage(id)}><Icon size={18} aria-hidden="true" />{label}</button>)}</div>
+    <div id="refund-stage-content" className="refund-story-scene">
+      <div className="refund-narrator"><div className="refund-core" aria-hidden="true"><span /><span /><SapiensBrandMark /></div><span className="refund-speaker">Sapien · step {index + 1} of 5</span>
+        <div aria-live="polite" aria-atomic="true"><h3>{stage.title}</h3><p>{stage.message}</p></div>
+        <div className="refund-story-controls"><button type="button" disabled={index === 0} onClick={() => selectStage(stages[Math.max(0, index - 1)].id)}>Previous</button><button type="button" onClick={() => selectStage(stages[(index + 1) % stages.length].id)}>{index === stages.length - 1 ? 'Start again' : 'Next step'}<ArrowRight size={16} aria-hidden="true" /></button></div>
+      </div>
+      <div className="refund-story-graphic">
+        {stage.id === 'read' && <SourceGraphic />}{stage.id === 'gap' && <SourceGraphic gap />}{stage.id === 'ask' && <PeopleGraphic />}{stage.id === 'explain' && <FeatureGuide />}{stage.id === 'open' && <OpenQuestionGraphic />}
+      </div>
     </div>
-    <div className="refund-follow-through"><MessageSquare size={20} aria-hidden="true" /><p><strong>When the answer isn’t in a document:</strong> identify the owner → ask a focused question → follow up → preserve the answer and its source.</p></div>
-    <p className="product-example-note">This example shows the intended workflow, not live account activity. Proactive follow-through is being validated; automatic guide maintenance is a next capability.</p>
+    <div className="refund-benefit"><Check size={23} aria-hidden="true" /><p><strong>Your team understands the feature.</strong> You didn’t have to chase every answer.</p></div>
+    <p className="product-example-note">Intended workflow; proactive follow-through is being validated. Automatic guide maintenance is a next capability.</p>
   </section>;
 }
-
 export function ProductPage() {
   const { user } = useAuth();
   useEffect(() => {
@@ -79,7 +90,7 @@ export function ProductPage() {
   return <div className="product-surface science-product-theme product-story"><a className="product-skip" href="#product-main">Skip to content</a><div className="product-story-wrap">
     <header className="product-story-nav"><Link className="product-wordmark" to="/"><SapiensBrandMark /><span>Sapiens</span></Link><nav aria-label="Product navigation"><a href="#example">See the example</a><Link to="/research">Research</Link><Link to={user ? '/home' : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}</Link><ThemeToggle /></nav></header>
     <main id="product-main" tabIndex={-1}>
-      <section className="product-story-hero" aria-labelledby="product-title"><div><p className="product-eyebrow">Your AI teammate for product knowledge</p><h1 id="product-title">Understand how your product actually works.</h1></div><div className="product-hero-action"><p>The answer is split across people, documents and code. Bring it into one sourced explanation—without chasing every person yourself.</p><div className="product-story-actions"><a className="product-story-button is-primary" href="#example">See the refund example<ArrowUpRight size={18} aria-hidden="true" /></a></div></div></section>
+      <section className="product-story-hero" aria-labelledby="product-title"><div><p className="product-eyebrow">Meet Sapien · an illustrative walkthrough</p><h1 id="product-title">“I’ll find out how your refund feature works.”</h1></div><div className="product-hero-action"><p>I check the sources, ask the people who know, and bring you an explanation you can verify.</p><div className="product-story-actions"><a className="product-story-button is-primary" href="#example">Follow my investigation<ArrowUpRight size={18} aria-hidden="true" /></a></div></div></section>
       <RefundExample />
       <section className="product-use-cases" aria-labelledby="benefits-title"><h2 id="benefits-title" className="sr-only">What your team gains</h2>
         <div><Users size={30} aria-hidden="true" /><h3>Onboard with context</h3><p>Give a new teammate the flow, rules and owners.</p></div>
