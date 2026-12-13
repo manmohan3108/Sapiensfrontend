@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { ArrowDown, ArrowUpRight, BookOpen, Check, CircleHelp, Code2, FileText, MessageSquare, UserRound } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, CircleHelp, Code2, FileText, MessageSquare, UserRound } from 'lucide-react';
 import { SapiensBrandMark } from '../components/customer/SapiensBrandMark';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,7 +8,7 @@ import '../../styles/product-story.css';
 
 function RequestGraphic() {
   return <div className="story-request">
-    <div className="story-message"><span className="story-avatar" aria-hidden="true"><UserRound size={20} /></span><div><strong>You → Sapien</strong><p>“I’m new to this product. Explain how refunds work, including exceptions and who approves them.”</p></div></div>
+    <div className="story-request-label"><MessageSquare size={15} aria-hidden="true" />A question for your Sapien</div><div className="story-message"><span className="story-avatar" aria-hidden="true"><UserRound size={20} /></span><div><strong>You → Sapien</strong><p>“I’m new to this product. Explain how refunds work, including exceptions and who approves them.”</p></div></div>
     <div className="story-acceptance"><SapiensBrandMark /><p>“I’ll check the sources and ask the people who know.”</p></div>
   </div>;
 }
@@ -16,29 +16,29 @@ function RequestGraphic() {
 function EvidenceGraphic() {
   return <div className="story-evidence">
     <div className="story-source-pair">
-      <div><FileText size={27} aria-hidden="true" /><strong>Refund policy</strong><span>Standard: within 30 days</span></div>
-      <div><Code2 size={27} aria-hidden="true" /><strong>Code path</strong><span>Enterprise: manual approval</span></div>
+      <div className="story-policy-sheet"><header><FileText size={18} aria-hidden="true" /><span>Policy document</span></header><strong>Refund eligibility</strong><div className="story-paper-lines" aria-hidden="true"><i /><i /></div><mark>Standard: within 30 days</mark><div className="story-paper-lines" aria-hidden="true"><i /><i /></div></div>
+      <div className="story-code-window"><header><Code2 size={18} aria-hidden="true" /><span>Code path</span></header><div className="story-code-line"><span aria-hidden="true">01</span><code>Enterprise account?</code></div><div className="story-code-line is-highlighted"><span aria-hidden="true">02</span><code>→ Manual approval</code></div><div className="story-code-line"><span aria-hidden="true">03</span><code>Approver: not defined</code></div><small>Simplified example</small></div>
     </div>
+    <div className="story-evidence-join" aria-hidden="true"><svg viewBox="0 0 500 32" preserveAspectRatio="none"><path d="M125 0 V14 H375 V0 M250 14 V32" /></svg></div>
     <div className="story-question"><CircleHelp size={20} aria-hidden="true" /><p><strong>Who approves enterprise refunds?</strong><span>The sources don’t say.</span></p></div>
   </div>;
 }
-
 function PeopleGraphic() {
   return <ol className="story-conversation" aria-label="Example conversation, in order">
-    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Ravi · Engineering</strong><p>“Who owns enterprise approvals?”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true">R</span><div><strong>Ravi → Sapien</strong><p>“Mira in Finance can confirm.”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Mira · later follow-up</strong><p>“Can you confirm who approves and who submits?”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true">M</span><div><strong>Mira → Sapien</strong><p>“Finance approves. Support submits.”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Ravi <span className="story-channel">Engineering</span></strong><p>“Who owns enterprise approvals?”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true">R</span><div><strong>Ravi → Sapien <span className="story-channel">Introduction</span></strong><p>“Mira in Finance can confirm.”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Mira <span className="story-channel">Follow-up</span></strong><p>“Can you confirm who approves and who submits?”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true">M</span><div><strong>Mira → Sapien <span className="story-channel">Finance</span></strong><p>“Finance approves. Support submits.”</p></div></li>
   </ol>;
 }
 
 function FeatureGuide() {
   return <article className="story-guide" aria-label="Illustrative refund feature guide">
-    <header><BookOpen size={24} aria-hidden="true" /><h3>How refunds work</h3><span>Example output</span></header>
+    <header><span className="story-guide-emblem"><BookOpen size={25} aria-hidden="true" /></span><div><span className="story-guide-kicker">Your feature guide</span><h3>How refunds work</h3></div><span className="story-example-tag">Example</span></header>
     <div className="story-refund-flow" aria-label="Example refund workflow">
-      <div className="story-flow-node">Refund requested</div><ArrowDown size={18} aria-hidden="true" />
-      <div className="story-branches"><div><strong>Standard</strong><span>Within 30 days</span><small>Policy document</small></div><div><strong>Enterprise</strong><span>Finance approval</span><small>Code + Mira’s reply</small></div></div>
-      <ArrowDown size={18} aria-hidden="true" /><div className="story-flow-node">Support submits the refund</div>
+      <div className="story-flow-node"><MessageSquare size={16} aria-hidden="true" />Refund requested</div><svg className="story-branch-connector" viewBox="0 0 500 24" preserveAspectRatio="none" aria-hidden="true"><path d="M250 0 V10 M125 24 V10 H375 V24" /></svg>
+      <div className="story-branches"><div><FileText size={22} aria-hidden="true" /><strong>Standard</strong><span>Within 30 days</span><small>Policy document</small></div><div><UserRound size={22} aria-hidden="true" /><strong>Enterprise</strong><span>Finance approval</span><small>Code + Mira’s reply</small></div></div>
+      <svg className="story-branch-connector" viewBox="0 0 500 24" preserveAspectRatio="none" aria-hidden="true"><path d="M125 0 V14 H375 V0 M250 14 V24" /></svg><div className="story-flow-node is-result"><Check size={17} aria-hidden="true" />Support submits the refund</div>
     </div>
     <div className="story-guide-open"><CircleHelp size={18} aria-hidden="true" /><p><strong>Still checking: legacy invoices</strong><span>Awaiting Finance clarification.</span></p></div>
     <details className="story-sources"><summary>Sources behind this explanation</summary><ul><li>Policy document: standard refunds within 30 days.</li><li>Code path: enterprise refunds require manual approval.</li><li>Ravi: Mira in Finance owns the approval question.</li><li>Mira: Finance approves; Support submits.</li></ul><p>These sources and people are fictional examples.</p></details>
