@@ -8,6 +8,7 @@ import { AccessDeniedPage, GuestRoute, ProtectedRoute } from './components/auth/
 import { useAuth } from './contexts/AuthContext';
 import { YourSapiensLink } from './components/navigation/YourSapiensLink';
 
+const ProductPage = lazyView(() => import('./pages/ProductPage').then(module => ({ default: module.ProductPage })));
 const LandingPage = lazyView(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
 const WorkspacePage = lazyView(() => import('./pages/WorkspacePage').then(module => ({ default: module.WorkspacePage })));
 const IntegrationsPage = lazyView(() => import('./pages/IntegrationsPage').then(module => ({ default: module.IntegrationsPage })));
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },
+  { path: '/product', Component: ProductPage, ErrorBoundary },
   { path: '/research', Component: ResearchPage, ErrorBoundary },
   { path: '/research/:slug', Component: ResearchPage, ErrorBoundary },
   { path: '/design-directions', Component: LandingDirectionsPage, ErrorBoundary },
