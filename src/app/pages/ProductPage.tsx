@@ -24,33 +24,30 @@ function EvidenceGraphic() {
   </div>;
 }
 function PeopleGraphic() {
-  return <ol className="story-conversation" aria-label="Example conversation, in order">
-    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Ravi <span className="story-channel">Engineering</span></strong><p>“Who owns enterprise approvals?”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true">R</span><div><strong>Ravi → Sapien <span className="story-channel">Introduction</span></strong><p>“Mira in Finance can confirm.”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Mira <span className="story-channel">Follow-up</span></strong><p>“Can you confirm who approves and who submits?”</p></div></li>
-    <li><span className="story-avatar" aria-hidden="true">M</span><div><strong>Mira → Sapien <span className="story-channel">Finance</span></strong><p>“Finance approves. Support submits.”</p></div></li>
-  </ol>;
+  return <div className="story-team-exchange"><p className="story-exchange-label"><MessageSquare size={16} aria-hidden="true" />Across your connected tools</p><ol className="story-conversation" aria-label="Example conversation, in order">
+    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Ravi <span className="story-channel">Asks · Teams</span></strong><p>“Who owns enterprise approvals?”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true">R</span><div><strong>Ravi → Sapien <span className="story-channel">Reply · Teams</span></strong><p>“Mira in Finance can confirm.”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true"><SapiensBrandMark /></span><div><strong>Sapien → Mira <span className="story-channel">Follows up · Email</span></strong><p>“Can you confirm who approves and who submits?”</p></div></li>
+    <li><span className="story-avatar" aria-hidden="true">M</span><div><strong>Mira → Sapien <span className="story-channel">Reply · Email</span></strong><p>“Finance approves. Support submits.”</p></div></li>
+  </ol><div className="story-exchange-result"><SapiensBrandMark /><p><strong>Sapien updates your summary</strong><span>The answer is added. The legacy-invoice question stays open.</span></p></div></div>;
 }
 
 function FeatureGuide() {
-  return <article className="story-guide" aria-label="Illustrative refund feature guide">
-    <header><span className="story-guide-emblem"><BookOpen size={25} aria-hidden="true" /></span><div><span className="story-guide-kicker">Your feature guide</span><h3>How refunds work</h3></div><span className="story-example-tag">Example</span></header>
-    <div className="story-refund-flow" aria-label="Example refund workflow">
-      <div className="story-flow-node"><MessageSquare size={16} aria-hidden="true" />Refund requested</div><svg className="story-branch-connector" viewBox="0 0 500 24" preserveAspectRatio="none" aria-hidden="true"><path d="M250 0 V10 M125 24 V10 H375 V24" /></svg>
-      <div className="story-branches"><div><FileText size={22} aria-hidden="true" /><strong>Standard</strong><span>Within 30 days</span><small>Policy document</small></div><div><UserRound size={22} aria-hidden="true" /><strong>Enterprise</strong><span>Finance approval</span><small>Code + Mira’s reply</small></div></div>
-      <svg className="story-branch-connector" viewBox="0 0 500 24" preserveAspectRatio="none" aria-hidden="true"><path d="M125 0 V14 H375 V0 M250 14 V24" /></svg><div className="story-flow-node is-result"><Check size={17} aria-hidden="true" />Support submits the refund</div>
-    </div>
-    <div className="story-guide-open"><CircleHelp size={18} aria-hidden="true" /><p><strong>Still checking: legacy invoices</strong><span>Awaiting Finance clarification.</span></p></div>
-    <details className="story-sources"><summary>Sources behind this explanation</summary><ul><li>Policy document: standard refunds within 30 days.</li><li>Code path: enterprise refunds require manual approval.</li><li>Ravi: Mira in Finance owns the approval question.</li><li>Mira: Finance approves; Support submits.</li></ul><p>These sources and people are fictional examples.</p></details>
+  return <article className="story-guide" aria-label="Illustrative refund summary">
+    <header><span className="story-guide-emblem"><BookOpen size={25} aria-hidden="true" /></span><div><span className="story-guide-kicker">Refunds, explained</span><h3>Here’s what I found</h3></div><span className="story-example-tag">Example</span></header>
+    <div className="story-findings">
+      <section className="story-finding"><FileText size={23} aria-hidden="true" /><div><h4>Rules</h4><p><strong>Standard refunds:</strong> within 30 days.</p><p><strong>Enterprise refunds:</strong> Finance approval required.</p><details className="story-sources"><summary>From the policy and code</summary><p>The policy gives the 30-day rule. The code requires manual approval for enterprise accounts; Mira confirms Finance owns it.</p></details></div></section>
+      <section className="story-finding"><UserRound size={23} aria-hidden="true" /><div><h4>Who handles it</h4><p><strong>Finance approves.</strong> Support submits the refund.</p><details className="story-sources"><summary>From Mira’s reply</summary><p>“Finance approves. Support submits.” Ravi directed Sapien to Mira in Finance.</p></details></div></section>
+      <section className="story-finding is-open"><CircleHelp size={23} aria-hidden="true" /><div><h4>Still unanswered</h4><p>Do the same rules apply to legacy invoices?</p><span className="story-pending">Waiting for Finance</span></div></section>
+    </div><p className="story-guide-note">Illustrative sources and people.</p>
   </article>;
 }
-
 function RefundStory() {
   return <ol className="product-storyline" aria-label="From your question to a sourced answer">
     <li id="example"><span className="story-step" aria-hidden="true">1</span><div className="story-caption"><span>Start here · you ask</span><h2>“Help me understand refunds.”</h2></div><RequestGraphic /></li>
     <li><span className="story-step" aria-hidden="true">2</span><div className="story-caption"><span>Sapien checks</span><h2>“I found a rule—and a gap.”</h2><p>I compare the docs with the code.</p></div><EvidenceGraphic /></li>
     <li><span className="story-step" aria-hidden="true">3</span><div className="story-caption"><span>Sapien follows up</span><h2>“I’ll ask the right people.”</h2><p>I follow Ravi’s introduction and clarify the missing step.</p></div><PeopleGraphic /></li>
-    <li><span className="story-step is-complete" aria-hidden="true"><Check size={19} /></span><div className="story-caption"><span>You receive</span><h2>“Here’s how it works.”</h2><p>The flow, rules, owners and sources. Open questions stay visible.</p></div><FeatureGuide /></li>
+    <li><span className="story-step is-complete" aria-hidden="true"><Check size={19} /></span><div className="story-caption"><span>You receive</span><h2>“Here’s how it works.”</h2><p>Clear rules, named owners and sources. Open questions stay visible.</p></div><FeatureGuide /></li>
   </ol>;
 }
 

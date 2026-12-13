@@ -1,3 +1,5 @@
+import { useVoiceInput } from '../../hooks/useVoiceInput';
+import { VoiceInputButton, VoiceInputStatus } from './VoiceInput';
 import { ChatMessageEditor, type EditChatMessage } from './ChatMessageEditor';
 import { FormattedText } from '../shared/FormattedText';
 import { useRateLimitCountdown } from '../../core/api/rateLimits';
@@ -478,8 +480,18 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const scrollAnchor = useRef<{ id: string; top: number } | null>(null);
   const requestedJump = useRef<string | null>(null);
 
+  useLayoutEffect(() => {
+    const element = textareaRef.current;
+    if (!element) return;
+    element.style.height = 'auto';
+    element.style.height = Math.min(element.scrollHeight, 140) + 'px';
+  }, [input]);
   const isProcessing = status === 'processing';
   const inactive = currentSapiens?.chatAvailable === false;
+  const voice = useVoiceInput(currentSapiens?.id,
+    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, resourceSession.version]),
+    !inactive && !detailLoading && !isProcessing && !openingError,
+    text => setInput(previous => previous + (previous && !/\s$/.test(previous) ? ' ' : '') + text));
   const paused = currentSapiens?.activityState === 'paused' && !inactive
     && currentSapiens.activityUnavailableReason !== 'simulation_owned';
   const pausedWarningKey = `sapiens.paused-chat-warning.v1:${user?.user_id}:${currentSapiens?.id}`;
@@ -662,7 +674,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
 
   const send = async (confirmedPaused = false) => {
     const t = input.trim();
-    if (!hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
+    if (voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
     if (pausedWarningOpen && !confirmedPaused) return;
     if (paused && !confirmedPaused && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
@@ -694,9 +706,6 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
 
   const onInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
-    const el = e.target;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   };
 
   const handleSignal = useCallback(async (messageId: string, signal: UserSignalType) => {
@@ -880,27 +889,30 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
             disabled={detailLoading || isProcessing || inactive} rows={1}
-            className="flex-1 resize-none overflow-y-auto bg-transparent border-none outline-none
+            className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent border-none outline-none
               min-h-[36px] max-h-[140px] px-2 py-2 text-sm text-sp-ink placeholder:text-sp-muted
               leading-relaxed disabled:opacity-40"
             style={{ height: 'auto' }}
           />
 
+          <VoiceInputButton voice={voice} disabled={detailLoading || isProcessing || inactive || !!openingError} />
+
           {/* Chat button — /api/chat */}
           <button
             onClick={() => send()}
-            disabled={!hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
+            disabled={voice.busy || !hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
             title="Send message (Enter)" aria-label="Send message"
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             style={{
-              background: hasContent && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
-              opacity: !hasContent || attachmentsPending || isProcessing || inactive || retrySeconds > 0 ? 0.3 : 1,
+              background: hasContent && !voice.busy && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
+              opacity: voice.busy || !hasContent || attachmentsPending || isProcessing || inactive || retrySeconds > 0 ? 0.3 : 1,
             }}
           >
             {isProcessing ? <Loader2 aria-hidden="true" className="w-4 h-4 text-sp-muted animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className={hasContent ? 'w-4 h-4 text-sp-on-action' : 'w-4 h-4 text-sp-muted'} />}
           </button>
         </div>
+        <VoiceInputStatus voice={voice} />
         {retrySeconds > 0 && <p id="chat-rate-limit" role="timer" aria-live="off" className="px-3 py-2 text-sm text-sp-ink tabular-nums">Try again in {retrySeconds} seconds. Your next message will not be sent automatically.</p>}
       </div>
       </div>

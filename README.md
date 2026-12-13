@@ -3,6 +3,34 @@
 
 This is a code bundle for Sapiens. The original project is available at https://www.figma.com/design/O5Q4HuU26a2H8wr74xniqJ/Sapiens.
 
+## Voice input
+
+The shared mobile/desktop chat composer offers a microphone when the backend is
+configured and the browser supports secure microphone capture. Tap to record,
+tap Stop (or reach 30 seconds), review the text added to your existing draft, then
+Send. Voice input never sends automatically. English and Indian languages use
+the backend's automatic language detection; review names and mixed-language text.
+
+useVoiceInput owns recording/request state and cancellation. VoiceRecorder
+captures bounded PCM audio with an AudioWorklet and encodes WAV in the browser.
+speechService uses the existing authenticated API client and rate-limit handling.
+The backend chooses Sarvam or OpenAI; no provider keys or provider-selection UI
+belong in this app. A separate voice cooldown does not block typed chat.
+
+Recordings are temporary. Cancel, leaving the chat, switching account/Sapien, or
+hiding the page discards pending voice work and stops the microphone. A cancelled
+server request can still finish at the provider; its late text is never added to
+another draft. Microphone or transcription errors leave existing draft text intact.
+Audio interruptions release the microphone and offer a fresh attempt. Stop uses
+a five-second timeout while waiting for the recorder; it never retries
+or uploads automatically after that failure.
+Once text is sent, the existing Chat API and paused-chat rules apply unchanged.
+
+Deploy the backend speech endpoint and Infra v0.6.55 first, with SARVAM_API_KEY in
+its environment. Use HTTPS and allow microphone access. Check recording, cancel,
+permission denial and language recognition manually on the intended phones and
+desktop browsers. No frontend API key or extra package is needed.
+
 ## Scheduled pauses
 
 Workspace and Your Sapiens offer 1, 2, 4 or 8 real-hour pause timers for active

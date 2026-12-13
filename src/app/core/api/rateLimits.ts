@@ -1,11 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { apiConfig } from '../config/apiConfig';
 
-export type RateLimitBucket = 'login' | 'register' | 'refresh' | 'create_sapien' | 'api_write' | 'control';
+export type RateLimitBucket = 'login' | 'register' | 'refresh' | 'create_sapien' | 'api_write' | 'control' | 'speech';
 export type RateLimitedRequestInit = RequestInit & { rateLimitBucket?: RateLimitBucket };
 export const rateLimitLabels: Record<RateLimitBucket, string> = {
   login: 'Sign-in', register: 'Registration', refresh: 'Session renewal',
-  create_sapien: 'Sapien creation', api_write: 'Actions', control: 'Stop and pause controls',
+  create_sapien: 'Sapien creation', api_write: 'Actions', control: 'Stop and pause controls', speech: 'Voice input',
 };
 const deadlines = new Map<RateLimitBucket, number>();
 const listeners = new Set<() => void>();
@@ -40,13 +40,13 @@ export const rateLimits = {
   get accountVersion() { return accountVersion; },
   clearAccount() {
     accountVersion += 1;
-    deadlines.delete('api_write'); deadlines.delete('create_sapien'); deadlines.delete('control'); publish();
+    deadlines.delete('api_write'); deadlines.delete('create_sapien'); deadlines.delete('control'); deadlines.delete('speech'); publish();
   },
   observe(response: Response, bucket: RateLimitBucket | undefined, version: number) {
     if (response.status !== 429 || !bucket) return;
     const serverBucket = response.headers.get('X-RateLimit-Bucket');
     if (serverBucket && Object.prototype.hasOwnProperty.call(rateLimitLabels, serverBucket)) bucket = serverBucket as RateLimitBucket;
-    if (['api_write', 'create_sapien', 'control'].includes(bucket) && version !== accountVersion) return;
+    if (['api_write', 'create_sapien', 'control', 'speech'].includes(bucket) && version !== accountVersion) return;
     const header = response.headers.get('Retry-After')?.trim();
     if (!header) return;
     const now = Date.now();

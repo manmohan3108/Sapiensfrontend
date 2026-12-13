@@ -56,7 +56,7 @@
 .story-code-window > small { display:block; padding:10px 12px; color:#b9cdb6; font-size:12px; }
 .story-evidence-join { height:26px; color:var(--sp-accent); }
 .story-evidence-join svg { display:block; width:100%; height:100%; }
-.story-evidence-join path,.story-branch-connector path { stroke:currentColor; stroke-width:1.5; fill:none; vector-effect:non-scaling-stroke; }.story-question { display:flex; align-items:center; gap:12px; padding:14px; margin-top:0; border:1px dashed var(--sp-warning); border-radius:8px; background:var(--sp-recessed); }
+.story-evidence-join path { stroke:currentColor; stroke-width:1.5; fill:none; vector-effect:non-scaling-stroke; }.story-question { display:flex; align-items:center; gap:12px; padding:14px; margin-top:0; border:1px dashed var(--sp-warning); border-radius:8px; background:var(--sp-recessed); }
 .story-question svg { flex-shrink:0; color:var(--sp-warning); }
 .story-question strong { font-size:15px; font-weight:500; }
 .story-question span { display:block; font-size:14px; color:var(--sp-muted); margin-top:3px; }
@@ -77,19 +77,20 @@
 .story-guide-emblem { display:grid; place-items:center; width:46px; height:46px; background:var(--sp-recessed); border-radius:10px; }
 .story-guide-kicker { display:block; color:var(--sp-success); font-size:12px; margin-bottom:4px; }
 .story-example-tag { margin-left:auto; color:var(--sp-muted); font-size:12px; border:1px solid var(--sp-line); border-radius:4px; padding:3px 7px; }
-.story-refund-flow { display:flex; flex-direction:column; align-items:center; gap:0; padding-block:20px; }
-.story-refund-flow > .story-branch-connector { color:var(--sp-success); width:100%; height:24px; }
-.story-flow-node { display:flex; align-items:center; justify-content:center; gap:8px; padding:7px 12px; background:var(--sp-recessed); border:1px solid var(--sp-line); border-radius:5px; font-size:14px; text-align:center; }
-.story-branches { display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; }
-.story-branches > div { display:flex; flex-direction:column; gap:5px; padding:10px; border:1px solid var(--sp-line); border-radius:6px; text-align:center; font-size:14px; }
-.story-branches > div:last-child { border-color:var(--sp-accent); }
-.story-branches svg { align-self:center; color:var(--sp-accent); margin-bottom:4px; }
-.story-flow-node.is-result { border-color:var(--sp-success); }
-.story-branches small { color:var(--sp-muted); font-size:12px; }
-.story-guide-open { background:var(--sp-recessed); border-radius:6px; padding:12px; display:flex; gap:10px; align-items:flex-start; padding-top:12px; border-top:1px solid var(--sp-line); }
-.story-guide-open svg { color:var(--sp-warning); flex-shrink:0; margin-top:2px; }
-.story-guide-open strong { font-size:14px; font-weight:500; }
-.story-guide-open span { display:block; color:var(--sp-muted); font-size:13px; }
+.story-findings { display:grid; }
+.story-finding { display:grid; grid-template-columns:26px minmax(0,1fr); gap:12px; padding-block:18px; border-bottom:1px solid var(--sp-line); }
+.story-finding > svg { color:var(--sp-success); margin-top:2px; }
+.story-finding h4 { margin:0 0 8px; font-size:17px; font-weight:600; }
+.story-finding p { font-size:15px; }
+.story-finding p + p { margin-top:6px; }
+.story-finding.is-open > svg { color:var(--sp-warning); }
+.story-pending { display:inline-block; margin-top:10px; padding:4px 8px; border:1px dashed var(--sp-warning); border-radius:4px; font-size:13px; color:var(--sp-ink); }
+.story-guide-note { color:var(--sp-muted); font-size:13px; padding-top:12px; }
+.story-exchange-label { display:flex; align-items:center; gap:8px; color:var(--sp-muted); font-size:14px; padding-bottom:10px; }
+.story-exchange-result { display:flex; align-items:center; gap:10px; margin-top:12px; padding:12px; border-left:2px solid var(--sp-success); background:var(--sp-recessed); }
+.story-exchange-result .sapiens-brand-mark { width:32px; flex-shrink:0; }
+.story-exchange-result strong { display:block; font-size:14px; color:var(--sp-success); }
+.story-exchange-result span { display:block; margin-top:4px; font-size:14px; color:var(--sp-muted); }
 .story-sources { font-size:14px; margin-top:12px; }
 .story-sources summary { cursor:pointer; color:var(--sp-muted); padding-block:5px; }
 .story-sources summary:hover { color:var(--sp-ink); }

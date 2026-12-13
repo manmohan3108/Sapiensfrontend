@@ -86,6 +86,17 @@ class ApiClient {
     });
   }
 
+  async postBinary<T>(
+    endpoint: string,
+    data: Blob,
+    options: RateLimitedRequestInit = {}
+  ): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, {
+      ...options, method: 'POST', body: data,
+      headers: { ...options.headers, 'Content-Type': data.type },
+    });
+  }
+
   async postFormData<T>(
     endpoint: string,
     formData: FormData

@@ -28,6 +28,7 @@ export const API_ENDPOINTS = {
   loadSapiens: '/load-sapien',
   learnFolder: '/sapiens/learn-folder',
   chat: '/chat',
+  sapienSpeech: (sapienId: string) => '/sapien/' + encodeURIComponent(sapienId) + '/speech',
   chatSignal: '/chat/signal',
   sapienChats: (sapienId: string | number) => `/sapien/${sapienId}/chats`,
   sapienAwareness: (sapienId: string | number) => `/sapien/${sapienId}/awareness`,
