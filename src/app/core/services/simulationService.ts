@@ -1,3 +1,4 @@
+import type { LongMemEvalDataset, LongMemEvalReport } from '../../types/simulationTypes';
 import type { InspectionStory, InspectionOverviewDetails } from '../../types/simulationTypes';
 import { authenticatedFetch, HttpError } from '../auth/authSession';
 import { apiConfig } from '../config/apiConfig';
@@ -19,6 +20,9 @@ async function request<T>(path: string, init: RateLimitedRequestInit = {}, accep
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 export const simulationService = {
+  longMemEvalDataset: (dataset: string, signal: AbortSignal) => request<LongMemEvalDataset>(`benchmarks/longmemeval/datasets/?dataset=${encodeURIComponent(dataset)}`, { signal }),
+  benchmark: (id: string, signal?: AbortSignal) => request<LongMemEvalReport>(`${runPath(id)}benchmark/`, { signal, cache: 'no-store' }),
+  gradeBenchmark: (id: string) => request<LongMemEvalReport>(`${runPath(id)}benchmark/`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(120_000) }),
   inspectionStory: (id: string, sequence: number, signal?: AbortSignal) => request<InspectionStory>(`${runPath(id)}inspection/story/${sequence}/`, { signal }),
   cases: (signal?: AbortSignal) => request<CaseCatalog>('cases/', { signal }),
   list: (signal?: AbortSignal) => request<SimulationList>('runs/', { signal, cache: 'no-store' }),

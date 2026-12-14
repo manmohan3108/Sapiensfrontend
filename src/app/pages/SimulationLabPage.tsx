@@ -1,3 +1,4 @@
+import { LongMemEvalSetup, LongMemEvalProgress, type LongMemEvalSelection } from '../components/simulation/LongMemEval';
 import { PauseScheduleControl } from '../components/shared/PauseScheduleControl';
 import { secondsRemaining, type RateLimitBucket } from '../core/api/rateLimits';
 import { SimulationPauseNotice } from '../components/simulation/SimulationPauseNotice';
@@ -375,6 +376,7 @@ export function SimulationLabPage() {
   });
   const [selectedSapienId, setSelectedSapienId] = useState(shortcutId ?? "");
   const [caseIndex, setCaseIndex] = useState(0);
+  const [memoryCase, setMemoryCase] = useState<LongMemEvalSelection | null>(null);
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [historyLimit, setHistoryLimit] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -384,6 +386,11 @@ export function SimulationLabPage() {
     setParams(next, { replace: true });
   };
   const chooseRun = (id: string) => {
+    // Only a confirmed matching run resolves an uncertain creation request.
+    if (pendingCreate.current?.config.run_id === id && runs.some(item => item.run_id === id)) {
+      pendingCreate.current = null;
+      setError("");
+    }
     setSelectedId(id);
     const next = new URLSearchParams(params);
     next.set("runId", id);
@@ -473,6 +480,7 @@ export function SimulationLabPage() {
   const acknowledgedDeletes = useRef(new Set<string>());
 
   const selectedCase = catalog?.cases[caseIndex];
+  const isMemoryCase = selectedCase?.case_id === "longmemeval";
   const purposeSapienId = shortcutId || selectedSapienId;
   const verifiedShortcutName = shortcutId
     ? (currentSapiens?.id === shortcutId ? currentSapiens.name : null) ||
@@ -693,7 +701,8 @@ export function SimulationLabPage() {
         if (next.status === "recovery_required") return;
         if (
           terminal.has(next.status) &&
-          (!next.delete_requested || next.cleanup_required)
+          (!next.delete_requested || next.cleanup_required) &&
+          (next.case_id !== "longmemeval" || !next.cleanup_required)
         )
           return;
         failed = 0;
@@ -778,9 +787,9 @@ export function SimulationLabPage() {
     if (secondsRemaining('api_write') > 0) return;
     let request = pendingCreate.current;
     if (!request) {
-      const speedNumber = speed.trim() ? Number(speed) : undefined,
-        wallNumber = wall.trim() ? Number(wall) : undefined,
-        recordNumber = records.trim() ? Number(records) : undefined;
+      const speedNumber = isMemoryCase ? 1 : speed.trim() ? Number(speed) : undefined,
+        wallNumber = isMemoryCase ? memoryCase?.wallSeconds : wall.trim() ? Number(wall) : undefined,
+        recordNumber = isMemoryCase ? undefined : records.trim() ? Number(records) : undefined;
       const selectedSapien = sapiens.find(
         (item) => item.id === selectedSapienId,
       );
@@ -794,10 +803,11 @@ export function SimulationLabPage() {
         );
         return;
       }
-      if (
+      if (isMemoryCase && !memoryCase) { setError("Load and select a benchmark question within the server duration limit."); return; }
+      if (!isMemoryCase && (
         !participantId.match(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/) ||
         !participantName.trim()
-      ) {
+      )) {
         setError("Provide a valid simulated participant ID and name.");
         return;
       }
@@ -823,17 +833,18 @@ export function SimulationLabPage() {
           case_id: selectedCase.case_id,
           version: selectedCase.version,
           start_at: selectedCase.suggested_start_at,
-          participant_id: participantId,
-          participant_name: participantName.trim(),
+          participant_id: isMemoryCase ? "assistant" : participantId,
+          participant_name: isMemoryCase ? selectedSapien.name : participantName.trim(),
+          ...(isMemoryCase && memoryCase ? memoryCase.fields : {}),
         },
         config: {
           run_id: `run-${newId()}`,
           ...(speedNumber !== undefined &&
-          speedNumber !== catalog?.defaults.speed
+          (isMemoryCase || speedNumber !== catalog?.defaults.speed)
             ? { speed: speedNumber }
             : {}),
           ...(wallNumber !== undefined &&
-          wallNumber !== catalog?.defaults.max_wall_seconds
+          (isMemoryCase || wallNumber !== catalog?.defaults.max_wall_seconds)
             ? { max_wall_seconds: wallNumber }
             : {}),
           ...(recordNumber !== undefined &&
@@ -854,6 +865,7 @@ export function SimulationLabPage() {
       setRun(created);
       await refresh();
     } catch (problem) {
+      if (problem instanceof HttpError && problem.status === 400) pendingCreate.current = null;
       const detail = `Simulation creation failed: ${message(problem)}`;
       if (problem instanceof HttpError && problem.status === 409 && problem.code !== "context_changed")
         await Promise.all([
@@ -862,7 +874,7 @@ export function SimulationLabPage() {
         ]);
       else await refresh(undefined, false).catch(() => undefined);
       setError(
-        `${detail} Retry creation to reuse the same run ID, or select the run from Retained runs if it appears there.`,
+        pendingCreate.current ? `${detail} Retry creation to reuse the same run ID, or select the run from Retained runs if it appears there.` : `${detail} Correct the selection and try again.`,
       );
     } finally {
       setBusy("");
@@ -983,6 +995,7 @@ export function SimulationLabPage() {
       ? null
       : allSapiens.find((sapien) => Number(sapien.id) === item.sapien_id);
   const worldOverviewPath = (item: SimulationRun) => {
+    if (item.case_id === "longmemeval") return `${window.location.pathname}?${new URLSearchParams({ runId: item.run_id, ...(shortcutId ? { sapienId: shortcutId } : {}) })}#longmemeval-progress`;
     const name = sapienForRun(item)?.name ||
       (String(item.sapien_id) === shortcutId ? verifiedShortcutName : null);
     const query = name && item.sapien_id != null
@@ -1047,7 +1060,7 @@ export function SimulationLabPage() {
             <div>
               <h1 className="font-semibold">Simulation Lab</h1>
               <p className="text-xs text-muted-foreground">
-                Authored cases · simulated workplace
+                Workplace simulations · memory benchmarks
               </p>
             </div>
           </div>
@@ -1070,7 +1083,7 @@ export function SimulationLabPage() {
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
         <div className="space-y-3">
-          <SimulationPurpose sapienName={purposeSapienName} />
+          {(run ? run.case_id === "longmemeval" : isMemoryCase) ? <p className="max-w-prose text-lg">See how a Sapien remembers conversations over time. One recorded history and one question per run.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
           {shortcutId && (
             <div className="min-w-0 text-sm">
               <strong>{verifiedShortcutName || `Sapiens ${shortcutId}`} simulations</strong>
@@ -1152,7 +1165,7 @@ export function SimulationLabPage() {
                 <Link
                   to={worldOverviewPath(run)}
                 >
-                  Open Simulation World
+                  {run.case_id === "longmemeval" ? "View benchmark progress" : "Open Simulation World"}
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
@@ -1315,7 +1328,7 @@ export function SimulationLabPage() {
                           <Link
                             to={worldOverviewPath(item)}
                           >
-                            Open world <ArrowRight className="size-3.5" />
+                            {item.case_id === "longmemeval" ? "Benchmark progress" : "Open world"} <ArrowRight className="size-3.5" />
                           </Link>
                         </Button>
                       </div>
@@ -1334,13 +1347,14 @@ export function SimulationLabPage() {
             </span>
           </summary>
           <div className="grid gap-5 border-t p-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <Card className={run ? "hidden" : undefined}>
+          <Card>
             <CardHeader>
               <CardTitle>
-                {shortcutId ? "1. Selected Sapiens" : "1. Select a Sapiens"}
+                Choose a simulation and Sapien
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {pendingCreate.current && <p role="status" className="text-sm">Pending request: {pendingCreate.current.case.case_id} for Sapien {pendingCreate.current.sapien_id}{pendingCreate.current.case.question_id ? ` · question ${pendingCreate.current.case.question_id}` : ""}. Retry keeps its original settings; check retained runs before starting another.</p>}
               {!catalog && (
                 <p className="text-sm text-muted-foreground">
                   Loading case defaults and server limits…
@@ -1351,6 +1365,21 @@ export function SimulationLabPage() {
               )}
               {selectedCase && (
                 <>
+                  <Field label="Simulation">
+                    <select
+                      name="simulation-case"
+                      className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                      value={caseIndex}
+                      disabled={!!busy || Boolean(pendingCreate.current)}
+                      onChange={event => { setCaseIndex(Number(event.target.value)); setMemoryCase(null); }}
+                    >
+                      {catalog?.cases.map((item, index) => (
+                        <option key={`${item.case_id}:${item.version}`} value={index}>
+                          {item.title}{item.case_id === "longmemeval" ? " — memory benchmark" : " — workplace"}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   <div className="rounded-lg bg-muted/50 p-3">
                     <p className="font-medium">{selectedCase.title}</p>
                     <p className="text-sm text-muted-foreground">
@@ -1408,7 +1437,7 @@ export function SimulationLabPage() {
                             role="radio"
                             aria-checked={selectedSapienId === item.id}
                             key={item.id}
-                            disabled={!available}
+                            disabled={!available || !!busy || Boolean(pendingCreate.current)}
                             onClick={() => setSelectedSapienId(item.id)}
                             className={`rounded-lg border p-3 text-left disabled:cursor-not-allowed disabled:opacity-55 ${selectedSapienId === item.id ? "border-violet-500 bg-violet-500/5" : ""}`}
                           >
@@ -1426,27 +1455,12 @@ export function SimulationLabPage() {
                       This page cannot change eligibility.
                     </p>
                   </div>
-                  <details className="rounded-lg border p-3">
+                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={catalog?.limits.max_wall_seconds ?? 0} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {!isMemoryCase && <details className="rounded-lg border p-3">
                     <summary className="cursor-pointer text-sm font-medium">
                       Advanced settings
                     </summary>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <Field label="Authored case">
-                        <select
-                          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-                          value={caseIndex}
-                          onChange={(e) => setCaseIndex(Number(e.target.value))}
-                        >
-                          {catalog?.cases.map((item, index) => (
-                            <option
-                              key={`${item.case_id}:${item.version}`}
-                              value={index}
-                            >
-                              {item.title} v{item.version}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
                       <Field label="Case participant identity">
                         <Input
                           value={participantId}
@@ -1513,17 +1527,17 @@ export function SimulationLabPage() {
                       ), and {catalog?.defaults.max_records ?? "—"} evidence
                       records. Speed advances the workplace clock, not the Sapien’s thinking.
                     </p>
-                  </details>
+                  </details>}
                   <div className="flex items-center gap-3">
                     <Button
-                      rateLimitBucket="api_write" disabled={!!busy || !selectedSapienId}
+                      rateLimitBucket="api_write" disabled={!!busy || (!pendingCreate.current && (!selectedSapienId || (isMemoryCase && !memoryCase)))}
                       onClick={() => void create()}
                     >
                       {busy === "schedule"
                         ? "Creating…"
                         : pendingCreate.current
                           ? "Retry creation"
-                          : "Start simulation"}
+                          : "Start run"}
                     </Button>
                     <span className="text-xs text-muted-foreground">
                       Preparation starts immediately. Execution starts automatically
@@ -1605,6 +1619,7 @@ export function SimulationLabPage() {
           </Card>
           </div>
         </details>
+        {run?.case_id === "longmemeval" && <LongMemEvalProgress key={run.run_id} run={run} onExport={saveJson} />}
         {run && (
           <>
             <details className="group overflow-hidden rounded-xl border bg-card">
@@ -1898,7 +1913,7 @@ export function SimulationLabPage() {
                       )
                     }
                   >
-                    Open Simulation World
+                    {run.case_id === "longmemeval" ? "View benchmark progress" : "Open Simulation World"}
                   </Button>
                 </CardContent>
               </Card>

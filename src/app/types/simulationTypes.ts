@@ -8,7 +8,7 @@ export interface EventPage { events: SimulationEvent[]; next_after: number; has_
 export interface SimulationMetric { expectation_id: string; verdict: 'pass' | 'fail' | 'insufficient_evidence'; explanation: string; evidence_ids: string[] }
 export interface SimulationResult { run_id: string; status: SimulationStatus; detail: string; report: { metrics: SimulationMetric[]; diagnostics: SimulationEvent[] }; pass_rate: number | null }
 export interface SimulationList { worker_id: number; history_limit: number; runs: SimulationRun[] }
-export interface CaseCreateRequest { case: { case_id: string; version: string; start_at: string; participant_id: string; participant_name: string }; config: { run_id: string; speed?: number; max_wall_seconds?: number; max_records?: number }; sapien_id: number }
+export interface CaseCreateRequest { case: { case_id: string; version: string; start_at: string; participant_id: string; participant_name: string } & Partial<LongMemEvalCaseFields>; config: { run_id: string; speed?: number; max_wall_seconds?: number; max_records?: number }; sapien_id: number }
 export interface ParticipantOutcome { participant_id: string; operation_id: string; outcome: { success?: boolean; is_error?: boolean; content?: string; reason?: string; [key: string]: unknown } }
 export interface DebugGuide { run_id: string; visibility: 'admin_only'; people: { person_id: string; name: string }[]; channels: unknown[]; connections: string[]; expectations: unknown[]; rules: unknown[]; employee_commands: { person_id: string; options: { command: string; description: string }[] }[] }
 
@@ -61,4 +61,21 @@ export interface InspectionOverviewDetails extends InspectionOverview {
   run_state?: { status: string; detail: string | null; simulated_time: string };
   evaluation?: { available: boolean; reason: string };
   participant_summary?: { available: boolean; counts: Record<string, number>; direct_contact_person_ids: string[]; recent_activity: InspectionActivity[] };
+}
+
+export interface LongMemEvalCaseFields {
+  dataset: 's_cleaned' | 'm_cleaned'; question_id: string; dataset_sha256: string;
+  dataset_timezone: 'UTC'; answer_timeout_seconds: number;
+}
+export interface LongMemEvalDataset {
+  dataset: 's_cleaned' | 'm_cleaned'; sha256: string;
+  cases: { question_id: string; question_type: string; session_count: number;
+    first_session_date: string; question_date: string; history_seconds: number }[];
+}
+export interface LongMemEvalReport {
+  run_id: string; dataset: string; dataset_sha256: string; dataset_timezone: string; question_type: string;
+  progress: { status: string; sessions_delivered: number; sessions_total: number; next_delivery_at: string | null;
+    question_at: string; answer_deadline: string; answer: { text: string; occurred_at: string } | null };
+  hypothesis: { question_id: string; hypothesis: string };
+  score: { correct: boolean; model: string; unanswered: boolean; evaluated_at: string } | null;
 }

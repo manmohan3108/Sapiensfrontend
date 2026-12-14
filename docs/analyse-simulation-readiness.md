@@ -158,3 +158,21 @@ previous run without clearing the selected Sapien or list filters. Sources & det
 shows the retained starting-context snapshot when available; it is not live history.
 Older traces keep their recorded labels. Missing links or context are not inferred.
 The change reuses the existing layout and theme; no new polling or runtime action.
+## Memory benchmark runs
+
+Simulation Lab's main case selector offers Sentinel Desk and LongMemEval. Both
+reuse the eligible Sapien picker, retained runs and lifecycle controls. LongMemEval
+uses LongMemEvalSetup and LongMemEvalProgress in components/simulation/LongMemEval.tsx;
+simulationService owns the typed dataset, progress and grading requests.
+
+Dataset preparation is explicit and can take minutes on first use. Search exposes
+question IDs/categories, never expected answers. Setup uses UTC interpretation,
+1x speed and a 30-minute answer allowance, showing the total duration before starting.
+The backend publishes history_seconds for this preview and independently validates
+the full run. Unknown timing or an exceeded server limit blocks creation.
+
+LongMemEval run links lead to the benchmark panel instead of Teams/Jira screens.
+Progress and answer export are read-only. Grade answer explicitly calls the paid
+judge after completion and cleanup; failures remain visible and are not converted
+into incorrect-answer scores. The backend owns eligibility, captured answers,
+scoring and retry identity. A creation timeout retains the original request ID.
