@@ -120,7 +120,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {!companion && <AdminPreviewControls />}
     </header>
     {mobile || companion ? <PersonalAssistantMenu
-      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={links} accountName={accountName} pickerOpen={picker} /> :
+      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{companion && <Link to="/companion?history=1" onClick={() => setMenu(false)}>Chat history</Link>}{links}</>} accountName={accountName} pickerOpen={picker} /> :
       <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
         <nav aria-label="Main navigation">{links}</nav>

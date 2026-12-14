@@ -1,3 +1,6 @@
+import { useSearchParams } from 'react-router';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/dialog';
+import { MessageOptions } from './MessageOptions';
 import { useSpokenReplies } from '../../hooks/useSpokenReplies';
 import { SpokenReplyPlayer } from './SpokenReplyPlayer';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
@@ -250,7 +253,7 @@ function TurnStatus({ status, quota, recoveryStatus, rejectionReason }: {
 
 // ─── Message Bubble ───────────────────────────────────────────────────────────
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, isHighlighted, showTime, onEdit, editDisabled,
+  msg, sapienName, onSignal, isHighlighted, showTime, onEdit, editDisabled, companion = false, playback, playbackDisabled = false,
 }: {
   msg: ChatMessage;
   onEdit: EditChatMessage;
@@ -258,12 +261,24 @@ const MessageBubble = memo(function MessageBubble({
   sapienName: string;
   onSignal: (id: string, s: UserSignalType) => void;
   isHighlighted: boolean;
-  showTime: boolean;
+  showTime: boolean; companion?: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled?: boolean;
 }) {
   const { user } = useAuth();
   const { adminView } = usePresentation();
   const isUser = msg.role === 'user';
   const isError = !msg.isLoading && msg.role === 'assistant' && (msg.isError || (msg.content ?? '').startsWith('An error occurred'));
+
+  const messageOptions = companion && !msg.isLoading ? <MessageOptions>
+    <time dateTime={msg.timestamp}>{new Date(msg.timestamp).toLocaleString()}</time>
+    {msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}
+    {adminView && !isError && <div className="companion-feedback">
+      {SIGNALS.map(signal => <button type="button" key={signal.id} aria-pressed={msg.userSignal === signal.id}
+        onClick={() => onSignal(msg.id, signal.id)}>{signal.icon}<span>{signal.label}</span></button>)}
+    </div>}
+    <TransparencyStrip msg={msg} />
+  </MessageOptions> : null;
+  const canListen = companion && playback?.available && msg.recordedTimestamp && !msg.isLoading
+    && !isError && !msg.emptyResponse && !!msg.content.trim();
 
   return (
     <div
@@ -296,7 +311,7 @@ const MessageBubble = memo(function MessageBubble({
       {/* Bubble + metadata */}
       <div className={`flex min-w-0 flex-col gap-1 max-w-[78%] ${isUser ? 'items-end' : 'items-start'}`}>
         {isUser ? (
-          <ChatMessageEditor message={msg} disabled={editDisabled} onSave={onEdit}
+          <ChatMessageEditor compact={companion} message={msg} disabled={editDisabled} onSave={onEdit}
             actions={!msg.isLoading && msg.content && !msg.emptyResponse ? <CopyBtn text={msg.content} /> : null}
             timestamp={!msg.isLoading && showTime ? <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono whitespace-nowrap">{formatTime(msg.timestamp)}</time> : null}
           >
@@ -328,7 +343,7 @@ const MessageBubble = memo(function MessageBubble({
               }
             </div>
 
-            {!msg.isLoading && <TransparencyStrip msg={msg} />}
+            {!companion && !msg.isLoading && <TransparencyStrip msg={msg} />}
 
             {/* Overloaded inline hint */}
             {!msg.isLoading && !isUser && msg.overloaded && (
@@ -345,14 +360,17 @@ const MessageBubble = memo(function MessageBubble({
               </div>
             )}
 
-            {adminView && !msg.isLoading && !isError && (
+            {!companion && adminView && !msg.isLoading && !isError && (
               <SignalControls msg={msg} onSignal={(s) => onSignal(msg.id, s)} />
             )}
           </>
         )}
 
+        {!isUser && companion && !msg.isLoading && (canListen && playback
+          ? <SpokenReplyPlayer playback={playback} message={msg} disabled={playbackDisabled} actions={messageOptions} />
+          : messageOptions)}
         {isUser && <TurnStatus status={msg.turnStatus} quota={msg.quota} recoveryStatus={msg.recoveryStatus} rejectionReason={msg.rejectionReason} />}
-        {!isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
+        {!companion && !isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
           {showTime && <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono opacity-100 transition-opacity">{formatTime(msg.timestamp)}</time>}
           {msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}
         </div>}
@@ -411,11 +429,11 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled }: {
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   editDisabled: boolean; highlightedId: string | null;
-  onLoadBefore: (messageId: string) => void; historyLoading: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled: boolean;
+  onLoadBefore: (messageId: string) => void; historyLoading: boolean; companion: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled: boolean;
 }) {
   const dateRows = datedMessages(messages, now === null ? null : new Date(now), simulation);
   return <>
@@ -436,10 +454,8 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
-          isHighlighted={highlightedId === message.id} />
-        {playback?.available && message.role === 'assistant' && message.recordedTimestamp && !message.isLoading && !message.isError && !message.emptyResponse && message.content.trim() && (
-          <SpokenReplyPlayer playback={playback} message={message} disabled={playbackDisabled} />
-        )}
+          isHighlighted={highlightedId === message.id} companion={companion}
+          playback={playback} playbackDisabled={playbackDisabled} />
       </Fragment>;
     })}
   </>;
@@ -449,6 +465,7 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
 export function ChatWindow({ personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied }: {
   personalChat?: boolean; companion?: boolean; draftSuggestion?: string | null; onDraftSuggestionApplied?: () => void;
 }) {
+  const [searchParams, setSearchParams] = useSearchParams();
   const retrySeconds = useRateLimitCountdown('api_write');
   const { user } = useAuth();
   const { analysisAccess } = usePresentation();
@@ -459,6 +476,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const [showScroll, setShowScroll] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+
   const [historyCollapsed, setHistoryCollapsed] = useRememberedState(`conversation:${draftSapienId}:collapsed`, false);
   const [history, setHistory] = useState<ChatHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -582,6 +600,12 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     })();
     return () => { controller.abort(); historyRequest.current += 1; };
   }, [currentSapiens?.id, openingAttempt]); // History refresh never reopens the current conversation.
+
+  useEffect(() => {
+    if (!companion || searchParams.get('history') !== '1') return;
+    setHistoryOpen(true);
+    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('history'); return next; }, { replace: true });
+  }, [companion, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!draftSuggestion) { appliedSuggestion.current = null; return; }
@@ -794,8 +818,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); }} onSelectChat={(id) => void selectChat(id)} onCollapse={() => setHistoryCollapsed(true)} />}
       </aside>}
       <div className="min-w-0 flex-1 flex flex-col relative">
-      <div className="workspace-chat-heading">
-        <div className="workspace-chat-title"><h2>{companion ? 'Talk' : personalChat ? 'Chat' : 'Conversation'}</h2>{!personalChat && <p>With {currentSapiens?.name ?? 'Sapiens'}</p>}</div>
+      {!companion && <div className="workspace-chat-heading">
+        <div className="workspace-chat-title"><h2>{personalChat ? 'Chat' : 'Conversation'}</h2>{!personalChat && <p>With {currentSapiens?.name ?? 'Sapiens'}</p>}</div>
         <div className="flex items-center gap-2">
           {isProcessing && <span role="status" className="text-sm text-sp-muted">Sending…</span>}
           <button onClick={() => setHistoryOpen(open => !open)} aria-expanded={historyOpen} className="workspace-history-toggle"><History size={16} />History</button>
@@ -803,7 +827,18 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
         {historyOpen && <div className="workspace-history-popover" onKeyDown={e => { if (e.key === 'Escape') { setHistoryOpen(false); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('.workspace-history-toggle')?.focus(); } }}>
           <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError} detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId} onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); setHistoryOpen(false); }} onSelectChat={id => void selectChat(id)} onCollapse={() => setHistoryOpen(false)} />
         </div>}
-      </div>
+      </div>}
+      {companion && <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="product-surface science-product-theme product-dialog companion-history-dialog"
+          onCloseAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLButtonElement>(".app-menu-button")?.focus(); }}>
+          <DialogTitle>Chat history</DialogTitle>
+          <DialogDescription className="sr-only">Open an earlier conversation or start a new chat.</DialogDescription>
+          <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError}
+            detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId}
+            onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); setHistoryOpen(false); }}
+            onSelectChat={id => void selectChat(id)} onCollapse={() => setHistoryOpen(false)} />
+        </DialogContent>
+      </Dialog>}
 
       {(openingError || chatUpdates.error || chatUpdates.historyError) && <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-sp-line px-5 py-3 text-sm text-sp-muted">
         {openingError && <>
@@ -846,7 +881,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
               ? <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
               : (
                 <>
-                  <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
+                  <MessageList companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory}
@@ -931,7 +966,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             style={{ height: 'auto' }}
           />
 
-          {!companion && <VoiceInputButton voice={voice} disabled={detailLoading || isProcessing || inactive || !!openingError} />}
+          <VoiceInputButton voice={voice} onStart={companion ? playback.stop : undefined} disabled={detailLoading || isProcessing || inactive || !!openingError} />
 
           {/* Chat button — /api/chat */}
           <button
@@ -948,11 +983,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             {isProcessing ? <Loader2 aria-hidden="true" className="w-4 h-4 text-sp-muted animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className={hasContent ? 'w-4 h-4 text-sp-on-action' : 'w-4 h-4 text-sp-muted'} />}
           </button>
         </div>
-        {companion && <div className="companion-voice-actions">
-          <VoiceInputButton voice={voice} prominent onStart={playback.stop}
-            disabled={detailLoading || isProcessing || inactive || !!openingError} />
-          <span>Speak, review, then send</span>
-        </div>}
+
         <VoiceInputStatus voice={voice} />
 
         {retrySeconds > 0 && <p id="chat-rate-limit" role="timer" aria-live="off" className="px-3 py-2 text-sm text-sp-ink tabular-nums">Try again in {retrySeconds} seconds. Your next message will not be sent automatically.</p>}

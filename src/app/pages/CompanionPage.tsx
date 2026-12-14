@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, MessageCircle, RefreshCw, Search } from 'lucide-react';
 import { useSapienActivity } from '../hooks/useSapienActivity';
@@ -84,6 +85,8 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
     return () => document.removeEventListener('visibilitychange', visible);
   }, [refresh]);
   const [view, setView] = useState<'talk' | 'memories'>('talk');
+  const [searchParams] = useSearchParams();
+  useEffect(() => { if (searchParams.get('history') === '1') setView('talk'); }, [searchParams]);
   const [draftSuggestion, setDraftSuggestion] = useState<string | null>(null);
   const clearSuggestion = useCallback(() => setDraftSuggestion(null), []);
 
@@ -102,7 +105,7 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
         : <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} />}
     </div>
     <nav className="companion-tabs" aria-label="Companion views">
-      <button type="button" aria-current={view === 'talk' ? 'page' : undefined} onClick={() => setView('talk')}><MessageCircle size={22} aria-hidden="true" /><span>Talk</span></button>
+      <button type="button" aria-current={view === 'talk' ? 'page' : undefined} onClick={() => setView('talk')}><MessageCircle size={22} aria-hidden="true" /><span>Chat</span></button>
       <button type="button" aria-current={view === 'memories' ? 'page' : undefined} onClick={() => setView('memories')}><BookOpen size={22} aria-hidden="true" /><span>Memories</span></button>
     </nav>
   </main>;

@@ -493,12 +493,16 @@ No LLM call, runtime command or new background job is made by this UI.
 
 ### Companion voice controls
 
-Companion keeps text visible and uses the existing record → editable draft → Send
-flow, with a prominent Talk button. Saved assistant replies offer Listen when the
-backend advertises playback support. Preparation status, errors and Play/Stop/Replay
-stay beneath the selected reply; only Talk stays beside the composer. The existing
-language selection is under Voice settings beside that reply. Select the language of the reply text; this
-controls pronunciation, not translation. No audio is generated automatically.
+Companion shows the conversation and one composer with typing, microphone and Send.
+The existing record → editable draft → Send flow is unchanged. Chat history is in
+the main menu; bottom navigation offers Chat and Memories. Message options retain
+Copy, timestamps, editing/version history and existing admin feedback without
+showing all those controls by default. Errors and delivery status stay visible.
+
+A small labelled speaker control beside saved replies offers playback when the
+backend supports it. Preparation, errors and Play/Stop stay with the selected
+reply. Existing language selection is under Voice settings; it controls
+pronunciation, not translation. No audio is generated automatically.
 
 `useSpokenReplies` owns one audio player, cancellation and two temporary cached
 clips per open chat. The native player supports replay without another paid call.
