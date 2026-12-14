@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, HeartHandshake, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, BookOpen, RefreshCw, Search } from 'lucide-react';
 import { useSapienActivity } from '../hooks/useSapienActivity';
 import { useRememberedState } from '../components/navigation/NavigationState';
 import type { Sapiens } from '../types/sapiensTypes';
@@ -15,8 +15,8 @@ import '../../styles/companion.css';
 type MemoryRequest = 'correct' | 'forget';
 const PAGE_SIZE = 20;
 
-function CompanionMemories({ sapienId, onRequest }: {
-  sapienId: string; onRequest: (memory: EngramUnit, action: MemoryRequest) => void;
+function CompanionMemories({ sapienId, onRequest, onClose }: {
+  sapienId: string; onRequest: (memory: EngramUnit, action: MemoryRequest) => void; onClose: () => void;
 }) {
   const [page, setPage] = useRememberedState('companion:' + sapienId + ':memory-page', 1);
   const section = useRef<HTMLElement>(null);
@@ -51,6 +51,7 @@ function CompanionMemories({ sapienId, onRequest }: {
   }
 
   return <section ref={section} className="companion-memories" aria-labelledby="companion-memory-title">
+    <button type="button" className="companion-back" onClick={onClose}><ArrowLeft size={18} aria-hidden="true" />Back to conversation</button>
     <header className="companion-memory-heading">
       <div><h2 id="companion-memory-title" tabIndex={-1}>Memories</h2><p>Things saved over time. A memory may be an interpretation, not a confirmed fact.</p></div>
       <button type="button" className="companion-icon-button" disabled={loading} onClick={() => setAttempt(value => value + 1)} aria-label="Refresh memories"><RefreshCw size={20} aria-hidden="true" /></button>
@@ -84,30 +85,30 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
     document.addEventListener('visibilitychange', visible);
     return () => document.removeEventListener('visibilitychange', visible);
   }, [refresh]);
-  const [view, setView] = useState<'talk' | 'memories'>('talk');
-  const [searchParams] = useSearchParams();
-  useEffect(() => { if (searchParams.get('history') === '1') setView('talk'); }, [searchParams]);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const showingMemories = searchParams.get('view') === 'memories' && searchParams.get('history') !== '1';
   const [draftSuggestion, setDraftSuggestion] = useState<string | null>(null);
   const clearSuggestion = useCallback(() => setDraftSuggestion(null), []);
+
+  function closeMemories() {
+    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('view'); return next; });
+    document.querySelector<HTMLButtonElement>('.app-menu-button')?.focus();
+  }
 
   function requestMemoryChange(memory: EngramUnit, action: MemoryRequest) {
     const request = action === 'correct'
       ? 'I’d like to correct this saved memory. Please help me clarify what should change:'
       : 'I’d like you to forget this saved memory. Please explain what you can actually remove or update:';
     setDraftSuggestion(`${request}\n\n${memory.content}\n\nSaved memory reference: ${memory.id}`);
-    setView('talk');
+    closeMemories();
   }
 
   return <main className="product-surface workspace-shell personal-chat companion-shell">
     <h1 className="sr-only">Your companion, {name}</h1>
     <div className="companion-content">
-      {view === 'talk' ? <ChatWindow personalChat companion draftSuggestion={draftSuggestion} onDraftSuggestionApplied={clearSuggestion} />
-        : <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} />}
+      {showingMemories ? <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} onClose={closeMemories} />
+        : <ChatWindow personalChat companion draftSuggestion={draftSuggestion} onDraftSuggestionApplied={clearSuggestion} />}
     </div>
-    <nav className="companion-tabs" aria-label="Companion views">
-      <button type="button" aria-current={view === 'talk' ? 'page' : undefined} onClick={() => setView('talk')}><HeartHandshake size={22} aria-hidden="true" /><span>Together</span></button>
-      <button type="button" aria-current={view === 'memories' ? 'page' : undefined} onClick={() => setView('memories')}><BookOpen size={22} aria-hidden="true" /><span>Memories</span></button>
-    </nav>
   </main>;
 }
 

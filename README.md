@@ -10,14 +10,14 @@ Open **Companion** from application navigation after choosing a Sapien, or visit
 selection flow, chat history, draft storage, voice input and queued Chat API.
 It does not change the Sapien's reasoning, autonomous work or paused behaviour.
 
-Together opens a companion home: the existing identity artwork, actual chat/activity
-status, and a dated preview of a recorded assistant message in the current
-conversation. Previews are excerpts, not new thoughts or summaries. Opening the
-conversation shows the original messages and their existing controls. The home
-and conversation keep one ChatWindow mounted; no extra engine or message calls
-are introduced. Typing or starting voice input opens the conversation.
+Companion opens directly into the current conversation, with a small identity
+presence in the header and one always-visible composer. Messages remain complete,
+with their existing editing, playback and status controls. History and Memories
+open from the existing menu; Memories also has a Back to conversation control.
+The memories view is linked at /companion?view=memories. There is no separate
+home screen, message preview or bottom tab bar.
 
-Together and Memories share the selected Sapien. Leaving Together cancels recording;
+Conversation and Memories share the selected Sapien. Opening Memories cancels recording;
 existing text drafts remain in the signed-in navigation session. Memories reads
 the existing owner-scoped saved-memory API, 20 records per page; search covers
 only that page. Saved dates are not presented as original event dates, and

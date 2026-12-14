@@ -19,6 +19,7 @@ import { useIsMobile } from '../ui/use-mobile';
 import { PersonalAssistantMenu } from './PersonalAssistantMenu';
 import { ThemeToggle } from '../ThemeToggle';
 import { SapiensBrandMark } from '../customer/SapiensBrandMark';
+import { SapiensPresence } from '../customer/SapiensPresence';
 import '../../../styles/app-navigation.css';
 
 export function AppNavigationFrame({ children, requiresSelection = false }: { children: ReactNode; requiresSelection?: boolean }) {
@@ -109,6 +110,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {!mobile && !companion && <Link to="/" className="app-brand" aria-label="Sapiens website"><SapiensBrandMark /></Link>}
       {!companion && <nav className="app-destinations" aria-label="Main navigation">{links}</nav>}
       <button ref={pickerTrigger} className="app-sapien-picker" onClick={() => openPicker(destinationAfterSwitch(location.pathname), true)} aria-haspopup="dialog" aria-expanded={picker}>
+        {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
         <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span><ChevronDown size={16} aria-hidden="true" />
       </button>
       {area === 'workspace' && selected && <WorkspaceHeaderControls key={selected.id} sapien={selected} />}
@@ -120,7 +122,10 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {!companion && <AdminPreviewControls />}
     </header>
     {mobile || companion ? <PersonalAssistantMenu
-      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{companion && <Link to="/companion?history=1" onClick={() => setMenu(false)}>Chat history</Link>}{links}</>} accountName={accountName} pickerOpen={picker} /> :
+      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{companion && <>
+        <Link to="/companion?history=1" onClick={() => setMenu(false)}>History</Link>
+        <Link to="/companion?view=memories" onClick={() => setMenu(false)}>Memories</Link>
+      </>}{links}</>} accountName={accountName} pickerOpen={picker} /> :
       <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
         <nav aria-label="Main navigation">{links}</nav>
