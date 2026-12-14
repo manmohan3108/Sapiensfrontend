@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CreationFeatures, type FeatureOverrides } from '../features/FeatureSettings';
 import { secondsRemaining } from '../../core/api/rateLimits';
 import { ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -20,6 +21,7 @@ export function CreateSapiensForm({ onNameChange }: CreateSapiensFormProps) {
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [simulationEnabled, setSimulationEnabled] = useState(false);
+  const [features, setFeatures] = useState<FeatureOverrides>({});
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { createSapiens } = useSapiens();
@@ -40,6 +42,7 @@ export function CreateSapiensForm({ onNameChange }: CreateSapiensFormProps) {
       setError(null);
       await createSapiens({
         name: name.trim(),
+        feature_overrides: features,
         ...(role.trim() ? { role: role.trim() } : {}),
         ...(analysisAccess ? { simulation_enabled: simulationEnabled } : {}),
       });
@@ -48,6 +51,7 @@ export function CreateSapiensForm({ onNameChange }: CreateSapiensFormProps) {
       setName('');
       setRole('');
       setSimulationEnabled(false);
+      setFeatures({});
       onNameChange?.('');
     } catch (error) {
       console.error('Failed to create Sapiens:', error);
@@ -107,6 +111,8 @@ export function CreateSapiensForm({ onNameChange }: CreateSapiensFormProps) {
             />
             <p id="admin-focus-help" className="text-xs leading-5 text-muted-foreground">Descriptive context that may inform conversations. It does not add skills or access. Leave it blank to use the default, “generalist.”</p>
           </div>
+
+          <CreationFeatures value={features} onChange={setFeatures} disabled={isCreating} />
 
           {analysisAccess && (
             <div className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">

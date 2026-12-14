@@ -20,6 +20,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
   const request = useRef<{ text: string; baseId: string; id: string } | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const optionsTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const historyId = useId();
   const restoreFocus = useRef(false);
@@ -27,10 +28,10 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
   useEffect(() => {
     if (editing && !saving) input.current?.focus();
     else if (!editing && !saving && !disabled && restoreFocus.current) {
-      trigger.current?.focus();
+      (compact ? optionsTrigger : trigger).current?.focus();
       restoreFocus.current = false;
     }
-  }, [editing, saving, disabled]);
+  }, [editing, saving, disabled, compact]);
 
   function close() {
     restoreFocus.current = true;
@@ -82,7 +83,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
   return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
     {!editing && children}
     {message.waitingForMessageId && <p role="status" className="text-sm text-sp-muted">Edit saved. Waiting for earlier work to finish or recover before continuing.</p>}
-    {compact ? <MessageOptions hidden={editing}>{controls}</MessageOptions> : !editing && controls}
+    {compact ? <MessageOptions hidden={editing} triggerRef={optionsTrigger} align="end">{controls}</MessageOptions> : !editing && controls}
     {editing && <div className="w-full min-w-0 space-y-2 rounded-lg border border-sp-line bg-sp-panel p-3">
       <label htmlFor={inputId} className="block text-sm text-sp-ink">Edit your message</label>
       <textarea ref={input} id={inputId} name="message_edit" autoComplete="off" value={draft} disabled={saving} rows={4}

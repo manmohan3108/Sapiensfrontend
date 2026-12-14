@@ -107,6 +107,7 @@ class SapiensService {
       API_ENDPOINTS.createSapiens,
       {
         name: request.name,
+        ...(request.feature_overrides ? { feature_overrides: request.feature_overrides } : {}),
         ...(request.role ? { role: request.role } : {}),
         ...(request.simulation_enabled !== undefined
           ? { simulation_enabled: request.simulation_enabled }

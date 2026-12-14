@@ -21,8 +21,8 @@
 .app-destinations { display:flex; align-items:center; gap:3px; }
 .app-connection-label { position:relative; padding-right:12px; }
 .app-request-badge { position:absolute; top:-9px; right:-7px; display:flex; align-items:center; justify-content:center; min-width:19px; height:19px; padding:0 4px; border-radius:999px; background:#b42318; color:#fff; font:700 11px/1 'Source Sans 3',sans-serif; font-variant-numeric:tabular-nums; }
-.app-destinations a,.app-menu-dialog nav a { display:flex; align-items:center; gap:6px; padding:9px 10px; min-height:40px; border-radius:6px; font-size:14px; white-space:nowrap; color:var(--sp-muted); }
-.app-destinations a:hover,.app-menu-dialog nav a:hover { color:var(--sp-ink); background:var(--sp-recessed); }
+.app-destinations a,.app-menu-dialog nav a,.app-menu-dialog nav .app-feature-settings-link { display:flex; align-items:center; gap:6px; padding:9px 10px; min-height:40px; border-radius:6px; font-size:14px; white-space:nowrap; color:var(--sp-muted); }
+.app-destinations a:hover,.app-menu-dialog nav a:hover,.app-menu-dialog nav .app-feature-settings-link:hover { color:var(--sp-ink); background:var(--sp-recessed); }
 .app-destinations a[aria-current=page],.app-menu-dialog nav a[aria-current=page] { background:var(--sp-recessed); color:var(--sp-ink); box-shadow:inset 0 -2px var(--sp-action); font-weight:600; }
 .app-sapien-picker { display:flex; align-items:center; gap:10px; min-height:44px; min-width:130px; max-width:240px; margin-left:auto; padding:4px 10px; border:1px solid var(--sp-line); border-radius:6px; text-align:left; }
 .app-sapien-picker>span { min-width:0; }

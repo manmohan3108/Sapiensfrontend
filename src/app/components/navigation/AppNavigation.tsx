@@ -1,3 +1,4 @@
+import { FeatureSettings } from '../features/FeatureSettings';
 import { usePresentation } from '../../contexts/PresentationContext';
 import { AdminPreviewControls } from './AdminPreviewControls';
 import { useConnectionRequestCount } from './useConnectionRequestCount';
@@ -32,6 +33,9 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const personalChat = companion || (mobile && location.pathname === '/workspace');
   const memory = useNavigationMemory();
   const [menu, setMenu] = useState(false);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { setFeaturesOpen(false); }, [selected?.id, user?.user_id]);
   const [picker, setPicker] = useState(false);
   const [target, setTarget] = useState<{ path: string; followsCurrentPage: boolean }>({ path: '/workspace', followsCurrentPage: false });
   const [query, setQuery] = useState('');
@@ -114,21 +118,21 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
         <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span><ChevronDown size={16} aria-hidden="true" />
       </button>
       {area === 'workspace' && selected && <WorkspaceHeaderControls key={selected.id} sapien={selected} />}
-      {!mobile && !companion && <div className="app-account-controls"><ThemeToggle /><details className="app-account" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
+      {!mobile && !companion && <div className="app-account-controls"><ThemeToggle /><details ref={accountMenu} className="app-account" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
         <summary aria-label="Account menu"><span className="app-account-name" title={accountName}>{accountName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
-        <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link><button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>
+        <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link>{selected && <button type="button" onClick={() => { if (accountMenu.current) accountMenu.current.open = false; setFeaturesOpen(true); }}>Features for {selected.name}</button>}<button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>
       </details></div>}
       <button ref={menuTrigger} className="app-menu-button" aria-label="Open main navigation" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={20} /></button>
       {!companion && <AdminPreviewControls />}
     </header>
     {mobile || companion ? <PersonalAssistantMenu
-      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{companion && <>
+      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>Features for {selected.name}</button>}{companion && <>
         <Link to="/companion?history=1" onClick={() => setMenu(false)}>History</Link>
         <Link to="/companion?view=memories" onClick={() => setMenu(false)}>Memories</Link>
-      </>}{links}</>} accountName={accountName} pickerOpen={picker} /> :
-      <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker) menuTrigger.current?.focus(); }}>
+      </>}{links}</>} accountName={accountName} pickerOpen={picker || featuresOpen} /> :
+      <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker && !featuresOpen) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
-        <nav aria-label="Main navigation">{links}</nav>
+        <nav aria-label="Main navigation">{links}{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>Features for {selected.name}</button>}</nav>
       </Dialog.Content></Dialog.Portal></Dialog.Root>}
     <Dialog.Root open={picker} onOpenChange={open => { if (!busy) setPicker(open); }}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-picker-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); pickerTrigger.current?.focus(); }}>
       <Dialog.Title>{selected ? 'Switch Sapiens' : 'Choose a Sapiens'}</Dialog.Title>
@@ -143,6 +147,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {error && <p className="app-picker-error" role="alert">{error}</p>}
       <Link className="app-picker-directory" to={admin ? '/admin' : '/home'} onClick={() => setPicker(false)}>View all / create a Sapiens</Link>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
+    {selected && featuresOpen && <FeatureSettings key={selected.id} sapienId={selected.id} name={selected.name} open={featuresOpen} onOpenChange={setFeaturesOpen} onCloseFocus={() => { if (!mobile && !companion) accountMenu.current?.querySelector('summary')?.focus(); else menuTrigger.current?.focus(); }} />}
     <div ref={page} className="app-page">{children}</div>
   </div>;
 }

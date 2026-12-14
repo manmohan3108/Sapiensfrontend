@@ -52,14 +52,16 @@
 .companion-voice-settings summary { cursor:pointer; min-height:44px; display:list-item; align-content:center; }
 .companion-voice-settings summary:focus-visible { outline:2px solid var(--sp-action); outline-offset:3px; }
 
-.companion-message-options { min-width:44px; color:var(--sp-muted); }
-.companion-message-options[open] { flex:1 1 100%; width:100%; }
-.companion-message-options>summary { display:flex; align-items:center; justify-content:center; width:44px; min-height:44px; border-radius:8px; cursor:pointer; list-style:none; }
-.companion-message-options>summary::-webkit-details-marker { display:none; }
-.companion-message-options>summary:hover { background:var(--sp-recessed); }
-.companion-message-options>summary:focus-visible { outline:2px solid var(--sp-action); outline-offset:2px; }
-.companion-message-options-body { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--sp-line); border-radius:10px; background:var(--sp-panel); }
-.companion-message-options-body time { width:100%; font-size:13px; }
+.companion-message-options { min-width:44px; min-height:44px; border-radius:8px; color:var(--sp-muted); touch-action:manipulation; }
+.companion-message-options:not([hidden]) { display:flex; align-items:center; justify-content:center; }
+.companion-message-options:hover { background:var(--sp-recessed); }
+.companion-message-options:focus-visible { outline:2px solid var(--sp-action); outline-offset:2px; }
+.product-surface.science-product-theme.companion-message-options-body { display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:248px; max-width:calc(100vw - 24px); max-height:var(--radix-popover-content-available-height); overflow-y:auto; overscroll-behavior:contain; padding:10px; border:1px solid var(--sp-line); border-radius:12px; background:var(--sp-panel); color:var(--sp-ink); font-size:16px; animation:none!important; }
+.companion-message-options-body>div { min-width:0; max-width:100%; justify-content:flex-start; }
+.companion-message-options-body .text-sm { font-size:16px; }
+.companion-message-options-body button { min-height:44px; touch-action:manipulation; }
+.companion-message-options-body button:hover { background:var(--sp-recessed); }
+.companion-message-options-body time { width:100%; font-size:13px; color:var(--sp-muted); }
 .companion-feedback { display:flex; flex-wrap:wrap; gap:4px; }
 .companion-feedback button { display:flex; align-items:center; gap:6px; min-height:44px; padding:6px 8px; border-radius:8px; font-size:14px; }
 .companion-feedback button[aria-pressed=true] { background:var(--sp-recessed); color:var(--sp-ink); }
