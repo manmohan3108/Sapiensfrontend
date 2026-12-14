@@ -3,22 +3,25 @@ import type { useVoiceInput } from '../../hooks/useVoiceInput';
 
 type VoiceInput = ReturnType<typeof useVoiceInput>;
 
-export function VoiceInputButton({ voice, disabled }: { voice: VoiceInput; disabled: boolean }) {
+export function VoiceInputButton({ voice, disabled, prominent = false, onStart }: {
+  voice: VoiceInput; disabled: boolean; prominent?: boolean; onStart?: () => void;
+}) {
   const recording = voice.phase === 'recording';
   const waiting = voice.phase === 'starting' || voice.phase === 'transcribing';
-  const label = recording ? 'Stop recording and transcribe'
-    : voice.retrySeconds ? 'Voice input is temporarily limited' : 'Use voice input';
+  const label = recording ? (prominent ? 'Done: stop recording and transcribe' : 'Stop recording and transcribe')
+    : voice.retrySeconds ? 'Voice input is temporarily limited' : prominent ? 'Talk: use voice input' : 'Use voice input';
   return (
     <button type="button"
-      onClick={() => { if (recording) voice.stop(); else void voice.start(); }}
+      onClick={() => { if (recording) voice.stop(); else { onStart?.(); void voice.start(); } }}
       disabled={waiting || (!recording && (disabled || voice.retrySeconds > 0))}
       title={label} aria-label={label} aria-pressed={recording}
-      className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-35"
+      className={prominent ? "companion-talk-button" : "shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-35"}
       style={recording ? { background: 'var(--sp-action)', color: 'var(--sp-on-action)' } : undefined}
     >
       {waiting ? <Loader2 aria-hidden="true" className="w-4 h-4 animate-spin motion-reduce:animate-none" />
         : recording ? <Square aria-hidden="true" className="w-4 h-4" />
         : <Mic aria-hidden="true" className="w-4 h-4" />}
+      {prominent && <span>{recording ? 'Done' : waiting ? 'Please wait…' : 'Talk'}</span>}
     </button>
   );
 }

@@ -490,3 +490,25 @@ links to the existing Analyse records. Entries stay stable while being read.
 These are saved observations, not live execution status. Raw commands and queries
 are excluded by the backend; structured targets are shown where available.
 No LLM call, runtime command or new background job is made by this UI.
+
+### Companion voice controls
+
+Companion keeps text visible and uses the existing record → editable draft → Send
+flow, with a prominent Talk button. Saved assistant replies offer Listen when the
+backend advertises playback support. Select the language of the reply text; this
+controls pronunciation, not translation. No audio is generated automatically.
+
+`useSpokenReplies` owns one audio player, cancellation and two temporary cached
+clips per open chat. The native player supports replay without another paid call.
+Starting a recording, hiding the page, changing chats or losing access stops audio;
+changing chats/accounts or leaving Companion also clears cached clips. Listen
+fetches only the selected saved reply through the authenticated speech endpoint.
+The backend enforces ownership and the 2,500-character limit; longer replies stay
+readable and are not silently shortened. Old backends keep voice typing available
+and omit Listen. Keys never reach the browser. Desktop Workspace is unchanged.
+
+The matching Sapiens backend and a published Infra synthesis release are required
+before deployment. Read-back currently uses Sarvam; recording remains separately
+configurable. Phones may require pressing Play once audio is ready. Manual device
+checks should cover Stop, replay, microphone interruption and navigation; a source
+review does not verify audio quality or browser playback restrictions.

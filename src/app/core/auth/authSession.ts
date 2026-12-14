@@ -175,7 +175,7 @@ export async function authenticatedFetch(input: RequestInfo | URL, init: RateLim
     // Read-only job inspection handles missing jobs/Sapiens locally. A missing
     // parent job must not clear the active Sapien and close the inspector.
     const jobInspection = /\/sapien\/[^/]+\/engine-jobs(?:\/[^/]+)?\/?$/.test(path);
-    const childResource = /\/sapien\/[^/]+\/(?:documents(?:\/[^/]+)?|speech)\/?$/.test(path);
+    const childResource = /\/sapien\/[^/]+\/(?:documents(?:\/[^/]+)?|speech(?:\/[^/]+\/[^/]+)?)\/?$/.test(path);
     // A directory action can target a different Sapien from the open workspace.
     const pathSapienId = path.match(/\/api\/sapien\/([^/]+)(?:\/|$)/)?.[1];
     const concernsSelection = !pathSapienId || pathSapienId === selectedId;

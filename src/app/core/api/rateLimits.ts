@@ -5,7 +5,7 @@ export type RateLimitBucket = 'login' | 'register' | 'refresh' | 'create_sapien'
 export type RateLimitedRequestInit = RequestInit & { rateLimitBucket?: RateLimitBucket };
 export const rateLimitLabels: Record<RateLimitBucket, string> = {
   login: 'Sign-in', register: 'Registration', refresh: 'Session renewal',
-  create_sapien: 'Sapien creation', api_write: 'Actions', control: 'Stop and pause controls', speech: 'Voice input',
+  create_sapien: 'Sapien creation', api_write: 'Actions', control: 'Stop and pause controls', speech: 'Voice',
 };
 const deadlines = new Map<RateLimitBucket, number>();
 const listeners = new Set<() => void>();

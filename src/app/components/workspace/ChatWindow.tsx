@@ -1,3 +1,5 @@
+import { useSpokenReplies } from '../../hooks/useSpokenReplies';
+import { SpokenReplyPlayer } from './SpokenReplyPlayer';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { VoiceInputButton, VoiceInputStatus } from './VoiceInput';
 import { ChatMessageEditor, type EditChatMessage } from './ChatMessageEditor';
@@ -409,11 +411,11 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading }: {
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, onListen }: {
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   editDisabled: boolean; highlightedId: string | null;
-  onLoadBefore: (messageId: string) => void; historyLoading: boolean;
+  onLoadBefore: (messageId: string) => void; historyLoading: boolean; onListen?: (message: ChatMessage) => void;
 }) {
   const dateRows = datedMessages(messages, now === null ? null : new Date(now), simulation);
   return <>
@@ -435,6 +437,9 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
           isHighlighted={highlightedId === message.id} />
+        {onListen && message.role === 'assistant' && message.recordedTimestamp && !message.isLoading && !message.isError && !message.emptyResponse && message.content.trim() && (
+          <button type="button" className="companion-listen" onClick={() => onListen(message)}>Listen to reply</button>
+        )}
       </Fragment>;
     })}
   </>;
@@ -505,6 +510,11 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, resourceSession.version]),
     !inactive && !detailLoading && !isProcessing && !openingError,
     text => setInput(previous => previous + (previous && !/\s$/.test(previous) ? ' ' : '') + text));
+  const playback = useSpokenReplies(currentSapiens?.id, chatSessionId,
+    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, resourceSession.version]), companion);
+  useEffect(() => {
+    if (voice.busy || detailLoading || openingError) playback.stop();
+  }, [voice.busy, detailLoading, openingError, playback.stop]);
   const paused = currentSapiens?.activityState === 'paused' && !inactive
     && currentSapiens.activityUnavailableReason !== 'simulation_owned';
   const pausedWarningKey = `sapiens.paused-chat-warning.v1:${user?.user_id}:${currentSapiens?.id}`;
@@ -839,7 +849,9 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
                   <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
-                    onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} />
+                    onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory}
+                    onListen={companion && playback.available && !voice.busy && !detailLoading && !openingError
+                      ? message => { void playback.listen(message); } : undefined} />
                   <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
                     {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
                   </div>
@@ -919,7 +931,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             style={{ height: 'auto' }}
           />
 
-          <VoiceInputButton voice={voice} disabled={detailLoading || isProcessing || inactive || !!openingError} />
+          {!companion && <VoiceInputButton voice={voice} disabled={detailLoading || isProcessing || inactive || !!openingError} />}
 
           {/* Chat button — /api/chat */}
           <button
@@ -936,7 +948,13 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             {isProcessing ? <Loader2 aria-hidden="true" className="w-4 h-4 text-sp-muted animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className={hasContent ? 'w-4 h-4 text-sp-on-action' : 'w-4 h-4 text-sp-muted'} />}
           </button>
         </div>
+        {companion && <div className="companion-voice-actions">
+          <VoiceInputButton voice={voice} prominent onStart={playback.stop}
+            disabled={detailLoading || isProcessing || inactive || !!openingError} />
+          <span>Speak, review, then send</span>
+        </div>}
         <VoiceInputStatus voice={voice} />
+        {companion && <SpokenReplyPlayer playback={playback} disabled={voice.busy || detailLoading || !!openingError} />}
         {retrySeconds > 0 && <p id="chat-rate-limit" role="timer" aria-live="off" className="px-3 py-2 text-sm text-sp-ink tabular-nums">Try again in {retrySeconds} seconds. Your next message will not be sent automatically.</p>}
       </div>
       </div>
