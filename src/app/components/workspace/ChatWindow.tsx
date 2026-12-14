@@ -22,7 +22,7 @@ import {
   Loader2, ChevronDown, Sparkles, Copy, Check,
   ThumbsUp, ThumbsDown, Star, BookMarked, MinusCircle,
   Database, ChevronRight,
-  History, Plus, PanelLeftOpen,
+  History, House, Plus, PanelLeftOpen,
   Paperclip, X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,6 +40,7 @@ import { ApiError } from '../../types/apiTypes';
 import { DocumentAttachments } from './DocumentAttachments';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
 import { SapiensPresence } from '../customer/SapiensPresence';
+import { CompanionHome } from '../customer/CompanionHome';
 
 // Tab-local fallback also avoids repeat warnings when browser storage is blocked.
 const seenPausedChatWarnings = new Set<string>();
@@ -476,6 +477,10 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const [showScroll, setShowScroll] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [conversationOpen, setConversationOpen] = useState(false);
+  const showCompanionHome = companion && !conversationOpen;
+  const companionHomeButton = useRef<HTMLButtonElement>(null);
+  const companionHistoryButton = useRef<HTMLButtonElement>(null);
 
   const [historyCollapsed, setHistoryCollapsed] = useRememberedState(`conversation:${draftSapienId}:collapsed`, false);
   const [history, setHistory] = useState<ChatHistoryItem[]>([]);
@@ -603,6 +608,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
 
   useEffect(() => {
     if (!companion || searchParams.get('history') !== '1') return;
+    setConversationOpen(true);
     setHistoryOpen(true);
     setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('history'); return next; }, { replace: true });
   }, [companion, searchParams, setSearchParams]);
@@ -611,10 +617,11 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     if (!draftSuggestion) { appliedSuggestion.current = null; return; }
     if (!chatReady || detailLoading || openingError || appliedSuggestion.current === draftSuggestion) return;
     appliedSuggestion.current = draftSuggestion;
+    if (companion) setConversationOpen(true);
     setInput(previous => previous + (previous ? '\n\n' : '') + draftSuggestion);
     onDraftSuggestionApplied?.();
     textareaRef.current?.focus();
-  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied]);
+  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied, companion]);
 
   const selectChat = async (threadId: string) => {
     if (detailLoading || isProcessing) return;
@@ -666,14 +673,15 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
       atBottomRef.current = true;
       setShowScroll(false);
     }
+    if (showCompanionHome) return;
     if (atBottomRef.current) scrollToBottom();
     else setShowScroll(true);
-  }, [chatSessionId, msgs, scrollToBottom]);
+  }, [chatSessionId, msgs, scrollToBottom, showCompanionHome]);
 
   useLayoutEffect(() => {
     const content = contentRef.current;
     const viewport = scrollRef.current;
-    if (!content || !viewport) return;
+    if (!content || !viewport || showCompanionHome) return;
     // Deferred message layout can change height after the initial scroll.
     const observer = new ResizeObserver(() => {
       if (atBottomRef.current && !scrollAnchor.current) scrollToBottom();
@@ -681,7 +689,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     observer.observe(content);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [scrollToBottom]);
+  }, [scrollToBottom, showCompanionHome]);
 
   const captureScrollAnchor = useCallback(() => {
     const container = scrollRef.current;
@@ -714,6 +722,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   // A memory link can point to an older page or an earlier version of a message.
   useEffect(() => {
     if (!jumpToMessageId) { requestedJump.current = null; return; }
+    if (showCompanionHome) { setConversationOpen(true); return; }
     const message = msgs.find(item => item.id === jumpToMessageId
       || item.revisions?.some(version => version.id === jumpToMessageId));
     const element = message && scrollRef.current?.querySelector(`[data-message-id="${CSS.escape(message.id)}"]`);
@@ -728,7 +737,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
       // Retain the target on failure; the existing retry can finish navigation.
       void chatUpdates.loadAround(jumpToMessageId);
     }
-  }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId]);
+  }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId, showCompanionHome]);
 
   const send = async (confirmedPaused = false) => {
     const t = input.trim();
@@ -772,6 +781,21 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   }, [sendUserSignal]);
 
   const latestChat = [...history].sort((a,b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0))[0];
+  const companionMessage = companion ? [...msgs].reverse().find(message =>
+    message.role === 'assistant' && !message.isLoading && !message.isError
+    && !message.emptyResponse && message.recordedTimestamp && message.content.trim()) : undefined;
+  const companionStatus = voice.phase === 'recording' ? 'Listening…'
+    : voice.phase === 'starting' ? 'Opening microphone…'
+    : voice.phase === 'transcribing' ? 'Turning your voice into text…'
+    : isProcessing ? 'Sending your message…' : replying ? 'A reply is being written…'
+    : paused ? 'Chat only' : inactive ? 'Chat unavailable'
+    : currentSapiens?.activityState === 'active' ? 'Active' : 'Your companion';
+
+  function openCompanionConversation(focusComposer = false) {
+    setConversationOpen(true);
+    if (focusComposer) textareaRef.current?.focus();
+    else companionHomeButton.current?.focus({ preventScroll: true });
+  }
 
   return (
     <div className="workspace-conversation h-full flex rounded-2xl overflow-hidden relative"
@@ -828,9 +852,15 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError} detailLoading={detailLoading} isProcessing={isProcessing} chatSessionId={chatSessionId} onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); setHistoryOpen(false); }} onSelectChat={id => void selectChat(id)} onCollapse={() => setHistoryOpen(false)} />
         </div>}
       </div>}
+      {companion && <nav className="companion-conversation-nav" aria-label="Conversation navigation">
+        <button ref={companionHomeButton} type="button" aria-pressed={showCompanionHome}
+          onClick={() => setConversationOpen(false)}><House size={17} aria-hidden="true" />Your space</button>
+        <button ref={companionHistoryButton} type="button" aria-haspopup="dialog" aria-expanded={historyOpen}
+          onClick={() => { setConversationOpen(true); setHistoryOpen(true); }}><History size={17} aria-hidden="true" />History</button>
+      </nav>}
       {companion && <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
         <DialogContent className="product-surface science-product-theme product-dialog companion-history-dialog"
-          onCloseAutoFocus={event => { event.preventDefault(); document.querySelector<HTMLButtonElement>(".app-menu-button")?.focus(); }}>
+          onCloseAutoFocus={event => { event.preventDefault(); companionHistoryButton.current?.focus(); }}>
           <DialogTitle>Chat history</DialogTitle>
           <DialogDescription className="sr-only">Open an earlier conversation or start a new chat.</DialogDescription>
           <ConversationHistory history={history} historyLoading={historyLoading} historyError={historyError}
@@ -866,9 +896,17 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
       </p>}
       {/* ── Messages ── */}
       <div className="flex-1 min-h-0 relative">
-        <div className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
+        {showCompanionHome && <CompanionHome
+          name={currentSapiens?.name ?? 'Sapiens'} status={companionStatus}
+          busy={voice.busy || isProcessing || replying}
+          loading={detailLoading} unavailable={!!openingError || !!chatUpdates.error}
+          message={companionMessage} hasMessages={msgs.length > 0}
+          onTalk={() => openCompanionConversation(true)}
+          onOpenConversation={() => openCompanionConversation()}
+          disabled={inactive || detailLoading || isProcessing || !!openingError} />}
+        <div hidden={showCompanionHome} className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
           style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />
-        <div ref={scrollRef} onScroll={handleScroll}
+        <div ref={scrollRef} onScroll={handleScroll} hidden={showCompanionHome}
           className="workspace-scrollbar h-full overflow-y-auto px-4 py-3">
           <div ref={contentRef} className="space-y-4">
             {chatBefore && <div className="flex justify-center">
@@ -895,7 +933,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             }
           </div>
         </div>
-        {showScroll && (
+        {!showCompanionHome && showScroll && (
           <button onClick={() => { atBottomRef.current = true; setShowScroll(false); scrollToBottom(); }}
             className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all hover:scale-105"
             style={{ background: 'rgb(var(--sp-panel-rgb, 8 12 22) / 0.9)', border: '1px solid rgb(var(--sp-accent-rgb, 124 58 237) / 0.3)', color: 'var(--sp-accent, #c4b5fd)', backdropFilter: 'blur(12px)', boxShadow: '0 4px 20px rgb(var(--sp-shadow-rgb, 0 0 0) / var(--sp-shadow-opacity, 0.4))' }}>
@@ -955,7 +993,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           </button>
 
           <textarea ref={textareaRef} value={input} onChange={onInputChange} onKeyDown={onKey}
-            onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+            onFocus={() => { setFocused(true); if (companion) setConversationOpen(true); }} onBlur={() => setFocused(false)}
             placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
@@ -966,11 +1004,11 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             style={{ height: 'auto' }}
           />
 
-          <VoiceInputButton voice={voice} onStart={companion ? playback.stop : undefined} disabled={detailLoading || isProcessing || inactive || !!openingError} />
+          <VoiceInputButton voice={voice} onStart={companion ? () => { setConversationOpen(true); playback.stop(); } : undefined} disabled={detailLoading || isProcessing || inactive || !!openingError} />
 
           {/* Chat button — /api/chat */}
           <button
-            onClick={() => send()}
+            onClick={() => { if (companion) setConversationOpen(true); void send(); }}
             disabled={voice.busy || !hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
             title="Send message (Enter)" aria-label="Send message"

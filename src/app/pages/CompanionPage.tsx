@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, MessageCircle, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, HeartHandshake, RefreshCw, Search } from 'lucide-react';
 import { useSapienActivity } from '../hooks/useSapienActivity';
 import { useRememberedState } from '../components/navigation/NavigationState';
 import type { Sapiens } from '../types/sapiensTypes';
@@ -105,7 +105,7 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
         : <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} />}
     </div>
     <nav className="companion-tabs" aria-label="Companion views">
-      <button type="button" aria-current={view === 'talk' ? 'page' : undefined} onClick={() => setView('talk')}><MessageCircle size={22} aria-hidden="true" /><span>Chat</span></button>
+      <button type="button" aria-current={view === 'talk' ? 'page' : undefined} onClick={() => setView('talk')}><HeartHandshake size={22} aria-hidden="true" /><span>Together</span></button>
       <button type="button" aria-current={view === 'memories' ? 'page' : undefined} onClick={() => setView('memories')}><BookOpen size={22} aria-hidden="true" /><span>Memories</span></button>
     </nav>
   </main>;
