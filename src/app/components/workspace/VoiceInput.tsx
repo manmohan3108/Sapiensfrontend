@@ -4,7 +4,6 @@ import type { useVoiceInput } from '../../hooks/useVoiceInput';
 type VoiceInput = ReturnType<typeof useVoiceInput>;
 
 export function VoiceInputButton({ voice, disabled }: { voice: VoiceInput; disabled: boolean }) {
-  if (!voice.available) return null;
   const recording = voice.phase === 'recording';
   const waiting = voice.phase === 'starting' || voice.phase === 'transcribing';
   const label = recording ? 'Stop recording and transcribe'
@@ -33,7 +32,7 @@ export function VoiceInputStatus({ voice }: { voice: VoiceInput }) {
     : voice.notice;
   return (
     <div className="flex items-center gap-2 px-2 pt-1 text-sm text-sp-muted">
-      <span className="min-w-0 flex-1" role="status">{status}</span>
+      <span className="min-w-0 flex-1 break-words" role="status">{status}</span>
       {voice.phase === 'recording' && (
         <span className="shrink-0 tabular-nums" aria-hidden="true">{voice.seconds}/{voice.maxSeconds}s</span>
       )}

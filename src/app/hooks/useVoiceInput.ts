@@ -6,11 +6,34 @@ import { getSpeechAvailability, transcribeSpeech } from '../core/services/speech
 import type { ApiError } from '../types/apiTypes';
 
 type Phase = 'idle' | 'starting' | 'recording' | 'transcribing';
+const CHECKING_AVAILABILITY = 'Checking voice input…';
+
+function browserVoiceIssue(): string | null {
+  if (!window.isSecureContext) return 'Voice input needs HTTPS. Open this site using a secure address.';
+  const missing = [
+    ['microphone access', !!navigator.mediaDevices?.getUserMedia],
+    ['AudioContext', !!window.AudioContext],
+    ['AudioWorkletNode', !!window.AudioWorkletNode],
+    ['OfflineAudioContext', !!window.OfflineAudioContext],
+    ['AbortSignal.any', typeof AbortSignal.any === 'function'],
+    ['AbortSignal.timeout', typeof AbortSignal.timeout === 'function'],
+  ].filter(([, supported]) => !supported).map(([name]) => name);
+  return missing.length
+    ? `This browser is missing voice input support (${missing.join(', ')}). Check browser restrictions or update your device software.`
+    : null;
+}
+
+function availabilityFailure(error: unknown): string {
+  const status = (error as ApiError | null)?.status;
+  const detail = typeof status === 'number' ? ` (HTTP ${status})` : '';
+  return `Could not check voice availability${detail}. Reload the page to retry.`;
+}
 
 export function useVoiceInput(
   sapienId: string | undefined, scope: string, enabled: boolean, onTranscript: (text: string) => void,
 ) {
-  const [available, setAvailable] = useState(false);
+  const [availabilityIssue, setAvailabilityIssue] = useState<string | null>(CHECKING_AVAILABILITY);
+  const [showAvailabilityIssue, setShowAvailabilityIssue] = useState(false);
   const [maxSeconds, setMaxSeconds] = useState(30);
   const [phase, setPhase] = useState<Phase>('idle');
   const [seconds, setSeconds] = useState(0);
@@ -35,12 +58,13 @@ export function useVoiceInput(
     dispose();
     setPhase('idle');
     setNotice('');
+    setShowAvailabilityIssue(false);
     setSeconds(0);
   }, [dispose]);
 
   useLayoutEffect(() => {
     cancel();
-    setAvailable(false);
+    setAvailabilityIssue(CHECKING_AVAILABILITY);
     const version = resourceSession.version;
     const onAccess = () => {
       if (version !== resourceSession.version || resourceSession.accessState !== 'verified') cancel();
@@ -60,16 +84,23 @@ export function useVoiceInput(
   }, [scope, enabled, cancel, dispose]);
 
   useEffect(() => {
-    if (!sapienId || !enabled || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia
-        || !window.AudioContext || !window.AudioWorkletNode || !window.OfflineAudioContext) return;
+    if (!sapienId || !enabled) return;
+    const browserIssue = browserVoiceIssue();
+    if (browserIssue) { setAvailabilityIssue(browserIssue); return; }
     const controller = new AbortController();
     void getSpeechAvailability(sapienId, controller.signal).then(config => {
       if (controller.signal.aborted) return;
-      if (config.available && Number.isFinite(config.max_duration_seconds) && config.max_duration_seconds > 0) {
+      if (config.available === true && Number.isFinite(config.max_duration_seconds) && config.max_duration_seconds > 0) {
         setMaxSeconds(Math.min(30, config.max_duration_seconds));
-        setAvailable(true);
+        setAvailabilityIssue(null);
+      } else {
+        setAvailabilityIssue(config.available === false
+          ? 'Voice input is not enabled on the server. Ask your administrator to check speech configuration.'
+          : 'The server returned unreadable voice settings. Reload the page to retry.');
       }
-    }).catch(() => { /* Typed chat remains available if voice configuration cannot be read. */ });
+    }).catch(error => {
+      if (!controller.signal.aborted) setAvailabilityIssue(availabilityFailure(error));
+    });
     return () => controller.abort();
   }, [sapienId, scope, enabled]);
 
@@ -126,7 +157,9 @@ export function useVoiceInput(
   }
 
   async function start() {
-    if (!sapienId || !available || !enabled || retrySeconds || busy.current) return;
+    if (!sapienId || !enabled || retrySeconds || busy.current) return;
+    if (availabilityIssue !== null) { setShowAvailabilityIssue(true); return; }
+    setShowAvailabilityIssue(false);
     busy.current = true;
     const token = ++attempt.current;
     const version = resourceSession.version;
@@ -149,6 +182,7 @@ export function useVoiceInput(
     }
   }
 
-  return { available, phase, seconds, maxSeconds, retrySeconds, notice,
+  return { phase, seconds, maxSeconds, retrySeconds,
+    notice: showAvailabilityIssue ? (availabilityIssue ?? 'Voice input is ready. Tap the microphone to record.') : notice,
     busy: phase !== 'idle', start, stop, cancel };
 }

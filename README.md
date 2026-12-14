@@ -5,8 +5,11 @@ This is a code bundle for Sapiens. The original project is available at https://
 
 ## Voice input
 
-The shared mobile/desktop chat composer offers a microphone when the backend is
-configured and the browser supports secure microphone capture. Tap to record,
+The shared mobile/desktop chat composer keeps its microphone visible. If voice
+input is unavailable, tapping it shows a dismissible reason below the composer:
+missing browser support, server configuration, or a failed availability check.
+No recording starts until availability is confirmed; typed chat stays usable.
+When voice input is ready, tap to record,
 tap Stop (or reach 30 seconds), review the text added to your existing draft, then
 Send. Voice input never sends automatically. English and Indian languages use
 the backend's automatic language detection; review names and mixed-language text.
