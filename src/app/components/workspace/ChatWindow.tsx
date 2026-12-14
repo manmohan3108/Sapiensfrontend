@@ -411,11 +411,11 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, onListen }: {
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled }: {
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   editDisabled: boolean; highlightedId: string | null;
-  onLoadBefore: (messageId: string) => void; historyLoading: boolean; onListen?: (message: ChatMessage) => void;
+  onLoadBefore: (messageId: string) => void; historyLoading: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled: boolean;
 }) {
   const dateRows = datedMessages(messages, now === null ? null : new Date(now), simulation);
   return <>
@@ -437,8 +437,8 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
           isHighlighted={highlightedId === message.id} />
-        {onListen && message.role === 'assistant' && message.recordedTimestamp && !message.isLoading && !message.isError && !message.emptyResponse && message.content.trim() && (
-          <button type="button" className="companion-listen" onClick={() => onListen(message)}>Listen to reply</button>
+        {playback?.available && message.role === 'assistant' && message.recordedTimestamp && !message.isLoading && !message.isError && !message.emptyResponse && message.content.trim() && (
+          <SpokenReplyPlayer playback={playback} message={message} disabled={playbackDisabled} />
         )}
       </Fragment>;
     })}
@@ -850,8 +850,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory}
-                    onListen={companion && playback.available && !voice.busy && !detailLoading && !openingError
-                      ? message => { void playback.listen(message); } : undefined} />
+                    playback={companion ? playback : undefined}
+                    playbackDisabled={voice.busy || detailLoading || !!openingError} />
                   <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
                     {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
                   </div>
@@ -954,7 +954,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           <span>Speak, review, then send</span>
         </div>}
         <VoiceInputStatus voice={voice} />
-        {companion && <SpokenReplyPlayer playback={playback} disabled={voice.busy || detailLoading || !!openingError} />}
+
         {retrySeconds > 0 && <p id="chat-rate-limit" role="timer" aria-live="off" className="px-3 py-2 text-sm text-sp-ink tabular-nums">Try again in {retrySeconds} seconds. Your next message will not be sent automatically.</p>}
       </div>
       </div>

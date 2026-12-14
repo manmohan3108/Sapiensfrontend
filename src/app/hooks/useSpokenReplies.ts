@@ -14,7 +14,8 @@ export function useSpokenReplies(sapienId: string | undefined, chatId: string | 
   const [language, setLanguage] = useState('en-IN');
   const [limit, setLimit] = useState(2500);
   const [loading, setLoading] = useState(false);
-  const [hasAudio, setHasAudio] = useState(false);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [clip, setClip] = useState<{ url: string; attempt: number; version: number } | null>(null);
   const [notice, setNotice] = useState('');
 
   const stop = useCallback(() => {
@@ -31,13 +32,14 @@ export function useSpokenReplies(sapienId: string | undefined, chatId: string | 
     if (audio.current) { audio.current.removeAttribute('src'); audio.current.load(); }
     for (const url of cache.current.values()) URL.revokeObjectURL(url);
     cache.current.clear();
-    setHasAudio(false);
+    setClip(null);
     setNotice('');
   }, [stop]);
 
   useLayoutEffect(() => {
     clear();
     setAvailable(false);
+    setSelectedMessageId(null);
     setLanguage('en-IN');
     return clear;
   }, [scope, enabled, clear]);
@@ -74,8 +76,11 @@ export function useSpokenReplies(sapienId: string | undefined, chatId: string | 
   }
 
   async function listen(message: ChatMessage) {
-    if (!enabled || !available || !sapienId || !chatId || request.current || document.hidden) return;
+    if (!enabled || !available || !sapienId || !chatId || document.hidden) return;
+    if (request.current && selectedMessageId === message.id) return;
     stop();
+    setSelectedMessageId(message.id);
+    setClip(null);
     setNotice('');
     if (Array.from(message.content).length > limit) {
       setNotice('This reply is too long for voice playback. You can read the full text in chat.');
@@ -102,12 +107,8 @@ export function useSpokenReplies(sapienId: string | undefined, chatId: string | 
         url = URL.createObjectURL(clip);
         cache.current.set(key, url);
       }
-      if (!current() || !audio.current) return;
-      audio.current.src = url;
-      setHasAudio(true);
-      setLoading(false);
-      try { await audio.current.play(); }
-      catch { if (current()) setNotice('Audio is ready. Press Play to listen.'); }
+      if (!current()) return;
+      setClip({ url, attempt: token, version });
     } catch (error) {
       if (current()) setNotice(error instanceof Error ? error.message : 'Could not create audio. Try again or read the reply.');
     } finally {
@@ -115,10 +116,23 @@ export function useSpokenReplies(sapienId: string | undefined, chatId: string | 
     }
   }
 
+  // The player moves with the selected reply. Start only after its element mounts,
+  // including an immediate cache hit; cancellation still invalidates this attempt.
+  useEffect(() => {
+    if (!clip || !audio.current) return;
+    let disposed = false;
+    const current = () => !disposed && clip.attempt === attempt.current
+      && clip.version === resourceSession.version && !document.hidden;
+    if (current()) void audio.current.play().catch(() => {
+      if (current()) setNotice('Audio is ready. Press Play to listen.');
+    });
+    return () => { disposed = true; };
+  }, [clip]);
+
   function playbackFailed() {
     stop();
     setNotice('This browser could not play the audio. You can still read the reply.');
   }
 
-  return { audio, available, languages, language, selectLanguage, loading, hasAudio, notice, stop, listen, playbackFailed };
+  return { audio, available, languages, language, selectLanguage, loading, selectedMessageId, clip, notice, stop, listen, playbackFailed };
 }

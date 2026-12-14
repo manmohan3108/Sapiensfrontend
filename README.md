@@ -495,7 +495,9 @@ No LLM call, runtime command or new background job is made by this UI.
 
 Companion keeps text visible and uses the existing record → editable draft → Send
 flow, with a prominent Talk button. Saved assistant replies offer Listen when the
-backend advertises playback support. Select the language of the reply text; this
+backend advertises playback support. Preparation status, errors and Play/Stop/Replay
+stay beneath the selected reply; only Talk stays beside the composer. The existing
+language selection is under Voice settings beside that reply. Select the language of the reply text; this
 controls pronunciation, not translation. No audio is generated automatically.
 
 `useSpokenReplies` owns one audio player, cancellation and two temporary cached

@@ -46,7 +46,7 @@
 .companion-shell .companion-talk-button { display:flex; align-items:center; justify-content:center; gap:10px; min-width:128px; min-height:52px; padding:10px 20px; border-radius:28px; background:var(--sp-action); color:var(--sp-on-action); font-size:19px; font-weight:600; }
 .companion-talk-button svg { width:24px; height:24px; }
 .companion-talk-button:disabled { opacity:.4; }
-.companion-shell .companion-listen { min-height:44px; padding:6px 14px; border:1px solid var(--sp-line); border-radius:22px; color:var(--sp-ink); font-size:16px; margin-left:46px; }
+.companion-shell .companion-listen { min-height:44px; padding:6px 14px; border:1px solid var(--sp-line); border-radius:22px; color:var(--sp-ink); font-size:16px; display:flex; align-items:center; gap:8px; }
 .companion-playback { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding-top:8px; color:var(--sp-muted); font-size:14px; }
 .companion-voice-language { display:flex; align-items:center; gap:8px; }
 .companion-voice-language select { min-height:40px; max-width:145px; padding:4px 8px; color:var(--sp-ink); background:var(--sp-panel); border:1px solid var(--sp-line); border-radius:8px; }
@@ -54,3 +54,10 @@
 .companion-playback audio { width:100%; height:40px; }
 .companion-playback :is(p,small) { width:100%; overflow-wrap:anywhere; }
 .companion-shell :is(.companion-talk-button,.companion-listen,.companion-audio-stop,.companion-voice-language select):focus-visible { outline:2px solid var(--sp-action); outline-offset:3px; }
+
+.companion-reply-voice { margin-left:46px; max-width:480px; min-width:0; }
+.companion-reply-voice-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.companion-reply-voice button:disabled { opacity:.45; cursor:not-allowed; }
+.companion-voice-settings { width:100%; }
+.companion-voice-settings summary { cursor:pointer; min-height:44px; display:list-item; align-content:center; }
+.companion-voice-settings summary:focus-visible { outline:2px solid var(--sp-action); outline-offset:3px; }
