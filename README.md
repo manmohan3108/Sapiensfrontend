@@ -3,6 +3,24 @@
 
 This is a code bundle for Sapiens. The original project is available at https://www.figma.com/design/O5Q4HuU26a2H8wr74xniqJ/Sapiens.
 
+## Companion page
+
+Open **Companion** from application navigation after choosing a Sapien, or visit
+`/companion`. This separate mobile-focused page reuses the authenticated
+selection flow, chat history, draft storage, voice input and queued Chat API.
+It does not change the Sapien's reasoning, autonomous work or paused behaviour.
+
+Talk and Memories share the selected Sapien. Leaving Talk cancels recording;
+existing text drafts remain in the signed-in navigation session. Memories reads
+the existing owner-scoped saved-memory API, 20 records per page; search covers
+only that page. Saved dates are not presented as original event dates, and
+stored interpretations are not labelled verified facts.
+
+Correction and forgetting buttons prepare an editable chat request, preserving
+any current draft. Nothing sends automatically. These actions do not directly
+edit or permanently delete stored memories; that would need a separate backend
+capability. Existing workspace and analysis pages remain available.
+
 ## Voice input
 
 The shared mobile/desktop chat composer keeps its microphone visible. If voice

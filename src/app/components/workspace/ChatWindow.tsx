@@ -360,7 +360,16 @@ const MessageBubble = memo(function MessageBubble({
 });
 
 // ─── Empty state ──────────────────────────────────────────────────────────────
-function EmptyState({ name, onHint, recent, onResume, loading }: { name: string; onHint: (h: string) => void; recent?: ChatHistoryItem; onResume: () => void; loading: boolean }) {
+function EmptyState({ name, onHint, recent, onResume, loading, companion = false }: { name: string; onHint: (h: string) => void; recent?: ChatHistoryItem; onResume: () => void; loading: boolean; companion?: boolean }) {
+  if (companion) return <div className="companion-welcome">
+    <SapiensPresence tone="orange" size={64} className="mx-auto" />
+    <h2>What’s on your mind?</h2>
+    <p>Talk with {name} about your day, or something you’d like to remember. Type or use the microphone below.</p>
+    <div>{recent && <button type="button" onClick={onResume} disabled={loading}>Continue your last conversation</button>}
+      <button type="button" onClick={() => onHint('Something I’d like you to remember: ')}>Share something to remember</button>
+      <button type="button" onClick={() => onHint('What do you remember about me?')}>Ask about a memory</button>
+    </div>
+  </div>;
   const hints = [
     'I have an idea I’d like to explore.',
     'Help me think through a question.',
@@ -432,7 +441,9 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
 });
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
-export function ChatWindow({ personalChat = false }: { personalChat?: boolean }) {
+export function ChatWindow({ personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied }: {
+  personalChat?: boolean; companion?: boolean; draftSuggestion?: string | null; onDraftSuggestionApplied?: () => void;
+}) {
   const retrySeconds = useRateLimitCountdown('api_write');
   const { user } = useAuth();
   const { analysisAccess } = usePresentation();
@@ -447,6 +458,8 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
   const [history, setHistory] = useState<ChatHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [chatReady, setChatReady] = useState(false);
+  const appliedSuggestion = useRef<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [openingError, setOpeningError] = useState<string | null>(null);
   const [openingAttempt, setOpeningAttempt] = useState(0);
@@ -530,6 +543,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     setHistory([]);
     setHistoryOpen(false);
     setOpeningError(null);
+    setChatReady(false);
     if (!currentSapiens) {
       setDetailLoading(false);
       setHistoryLoading(false);
@@ -550,6 +564,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
       } finally {
         if (current()) {
           setDetailLoading(false);
+          setChatReady(true);
           // The conversation becomes usable before loading the history sidebar.
           void refreshHistory(controller.signal);
         }
@@ -557,6 +572,15 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
     })();
     return () => { controller.abort(); historyRequest.current += 1; };
   }, [currentSapiens?.id, openingAttempt]); // History refresh never reopens the current conversation.
+
+  useEffect(() => {
+    if (!draftSuggestion) { appliedSuggestion.current = null; return; }
+    if (!chatReady || detailLoading || openingError || appliedSuggestion.current === draftSuggestion) return;
+    appliedSuggestion.current = draftSuggestion;
+    setInput(previous => previous + (previous ? '\n\n' : '') + draftSuggestion);
+    onDraftSuggestionApplied?.();
+    textareaRef.current?.focus();
+  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied]);
 
   const selectChat = async (threadId: string) => {
     if (detailLoading || isProcessing) return;
@@ -731,7 +755,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
             <AlertDialogTitle className="break-words leading-snug">{currentSapiens?.name ?? 'This Sapien'} is paused</AlertDialogTitle>
             <AlertDialogDescription className="text-sp-muted leading-relaxed">
               Replies use stored knowledge. External tools and autonomous work are disabled.
-              To use tools, resume the Sapien from the activity controls; this also enables autonomous work.
+              {companion ? 'To use tools, open Workspace from the menu and resume the Sapien; this also enables autonomous work.' : 'To use tools, resume the Sapien from the activity controls; this also enables autonomous work.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -761,7 +785,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
       </aside>}
       <div className="min-w-0 flex-1 flex flex-col relative">
       <div className="workspace-chat-heading">
-        <div className="workspace-chat-title"><h2>{personalChat ? 'Chat' : 'Conversation'}</h2>{!personalChat && <p>With {currentSapiens?.name ?? 'Sapiens'}</p>}</div>
+        <div className="workspace-chat-title"><h2>{companion ? 'Talk' : personalChat ? 'Chat' : 'Conversation'}</h2>{!personalChat && <p>With {currentSapiens?.name ?? 'Sapiens'}</p>}</div>
         <div className="flex items-center gap-2">
           {isProcessing && <span role="status" className="text-sm text-sp-muted">Sending…</span>}
           <button onClick={() => setHistoryOpen(open => !open)} aria-expanded={historyOpen} className="workspace-history-toggle"><History size={16} />History</button>
@@ -809,7 +833,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
               </button>
             </div>}
             {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
-              ? <EmptyState name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
+              ? <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
               : (
                 <>
                   <MessageList messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
@@ -837,7 +861,7 @@ export function ChatWindow({ personalChat = false }: { personalChat?: boolean })
       {inactive && <p role="status" className="px-4 py-2 text-sm text-sp-muted">
         {currentSapiens?.activityUnavailableReason === 'deletion_pending'
           ? 'This Sapien is being deleted. New messages are unavailable.'
-          : `This Sapien is inactive. Choose “Chat only” ${personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
+          : `This Sapien is inactive. Choose “Chat only” ${companion ? 'in Workspace, available from the menu,' : personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
       </p>}
       <div className="workspace-composer flex-shrink-0 relative p-2" style={{ background: 'var(--sp-recessed, rgba(0,0,0,0.25))', borderTop: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)' }}>
         {!attachmentsOpen && documents.rows.length > 0 && <button type="button" onClick={() => setAttachmentsOpen(true)}
