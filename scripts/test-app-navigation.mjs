@@ -17,8 +17,8 @@ assert.equal(pendingConnectionCount({sapien_id:58,requests:[
   {id:4,sapien_id:58,status:'cancelled'}, {id:5,sapien_id:58,status:'expired'},
   {id:6,sapien_id:59,status:'pending'}, {id:7,sapien_id:58,status:'needs_attention'},
 ]}),1,'Only unique pending requests for this Sapien count');
-assert.deepEqual(model.appDestinations(false, false).map(item => item.id), ['directory','workspace','connections']);
-assert.deepEqual(model.appDestinations(true, true).map(item => item.id), ['directory','workspace','connections','analyse','simulations']);
+assert.deepEqual(model.appDestinations(false, false).map(item => item.id), ['directory','workspace','companion','integrations','connections']);
+assert.deepEqual(model.appDestinations(true, true).map(item => item.id), ['directory','workspace','companion','integrations','connections','analyse','simulations']);
 assert.equal(model.appArea('/admin/analyse/working-memory'), 'analyse');
 assert.equal(model.appArea('/analyse/working-memory'), 'analyse');
 assert.equal(model.destinationAfterSwitch('/analyse/goals'), '/analyse/goals');
@@ -44,6 +44,9 @@ const useAuth = () => ({user:globalThis.navTest.user,logout:()=>{}});
 const usePresentation = () => ({adminView:globalThis.navTest.user?.role === 'admin' && !globalThis.navTest.preview,analysisAccess:globalThis.navTest.user?.role === 'admin' ? !globalThis.navTest.preview || !!globalThis.navTest.customerAnalysis : !!globalThis.navTest.user?.analysis_simulation_access});
 const AdminPreviewControls = () => null;
 const useConnectionRequestCount = () => globalThis.navTest.pendingConnections ?? null;
+const {createContext,useContext} = React;
+const useWorkspaceChatClock = () => globalThis.navTest.clock;
+${(await source('components/workspace/WorkspaceClock.tsx')).replace(/^import .*;\r?\n/gm, '')}
 const WorkspaceHeaderControls = () => React.createElement('div', {'aria-label':'Workspace controls'}, 'Pause / More');
 const useIsMobile = (breakpoint=768) => (globalThis.navTest.width ?? 1920) < breakpoint;
 const PersonalAssistantMenu = ({sapien,navigation}) => React.createElement('aside', {'data-workspace-menu':sapien?.id}, navigation);
@@ -61,7 +64,18 @@ const Dialog = new Proxy({}, {get:()=>()=>null});
 `;
 const { AppNavigationFrame } = await load(shellPrelude + shellSource, 'AppNavigation.tsx');
 const render = () => renderToStaticMarkup(React.createElement(AppNavigationFrame, null, React.createElement('p',null,'Page content')));
+globalThis.navTest.clock = { simulation:false, now:new Date('2026-12-16T07:30:00Z') };
 let html = render();
+assert.match(html, /app-workspace-bar[\s\S]*Sapien 58[\s\S]*Local time[\s\S]*Workspace controls/);
+globalThis.navTest.clock = { simulation:true, now:new Date('2030-01-01T10:00:00Z'), paused:true };
+assert.match(render(), /Simulated time · Paused[\s\S]*2030-01-01T10:00:00.000Z/);
+globalThis.navTest.clock = { simulation:true, now:null };
+assert.match(render(), /Simulated time[\s\S]*Unavailable/);
+assert(!render().includes('<time '), 'Missing run must not display a wall clock');
+globalThis.navTest.clock = { simulation:false, now:new Date('2026-12-16T07:30:00Z') };
+globalThis.navTest.path='/connections';
+assert(!render().includes('Local time'));
+globalThis.navTest.path='/workspace';
 globalThis.navTest.pendingConnections=3;
 assert(render().includes('3 pending connection requests requiring your action'));
 assert(render().includes('class="app-request-badge"'));

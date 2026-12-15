@@ -128,6 +128,43 @@
 .app-workspace-controls .sapien-directory-more-content:not([hidden]) { position:absolute; top:calc(100% + 10px); right:0; z-index:50; width:min(340px,calc(100vw - 24px)); max-height:65dvh; overflow:auto; overscroll-behavior:contain; display:flex; flex-wrap:wrap; gap:12px; padding:16px; border:1px solid var(--sp-line); border-radius:8px; background:var(--sp-panel); box-shadow:0 12px 30px #0003; }
 .app-workspace-controls .sapien-directory-more-content p { flex-basis:100%; font-size:14px; color:var(--sp-muted); }
 .app-workspace-controls .sapien-activity-error { flex-basis:100%; max-width:280px; }
+
+/* Keep global navigation separate from the selected Sapien's workspace. */
+.app-shell[data-app-area=workspace] .app-navigation {
+  flex-wrap:wrap;
+  row-gap:6px;
+}
+.app-workspace-bar {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  flex-basis:100%;
+  order:12;
+  gap:6px 16px;
+  border-top:1px solid var(--sp-line);
+  padding-top:6px;
+}
+.app-navigation .app-workspace-bar .app-sapien-picker { margin:0; }
+.workspace-time {
+  display:grid;
+  gap:2px;
+  font-size:14px;
+  line-height:1.25;
+  font-variant-numeric:tabular-nums;
+}
+.workspace-time span { color:var(--sp-muted); font-size:13px; }
+.workspace-time :is(time,strong) { font-weight:600; }
+.app-workspace-bar .app-workspace-controls { margin-inline-start:auto; }
+@media(min-width:768px) {
+  .app-shell[data-app-area=workspace] .app-navigation .app-destinations {
+    flex:1 1 auto;
+    flex-wrap:wrap;
+    order:0;
+    border:0;
+    padding:0;
+  }
+  .app-shell[data-app-area=workspace] .app-menu-button { display:none; }
+}
 @media(min-width:1200px) and (max-width:1500px) {
   .app-navigation { gap:6px; padding-inline:12px; }
   .app-destinations { gap:0; }
@@ -161,4 +198,20 @@
   .app-navigation .app-destinations a { min-height:44px; padding:8px 4px; font-size:14px; }
   .app-destinations a>svg { display:none; }
   .app-shell[data-mobile-navigation] .app-menu-button { grid-column:3; grid-row:1; margin:0; }
+  .app-shell[data-mobile-navigation] .app-workspace-bar { display:contents; }
+  .app-workspace-bar .workspace-time {
+    grid-column:1 / -1;
+    grid-row:2;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:2px 8px;
+  }
+  .app-navigation .app-workspace-bar .app-workspace-controls {
+    grid-row:3;
+    margin:0;
+    justify-content:space-between;
+    border-top:1px solid var(--sp-line);
+    padding-top:5px;
+  }
 }

@@ -1,3 +1,4 @@
+import { WorkspaceClockProvider, WorkspaceTime } from '../workspace/WorkspaceClock';
 import { FeatureSettings } from '../features/FeatureSettings';
 import { usePresentation } from '../../contexts/PresentationContext';
 import { AdminPreviewControls } from './AdminPreviewControls';
@@ -109,15 +110,23 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   </Link>);
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
 
-  return <div className="app-shell" data-app-area={area || 'other'} data-mobile-navigation={mobile || undefined}>
+  const sapienPicker = <button ref={pickerTrigger} className="app-sapien-picker" onClick={() => openPicker(destinationAfterSwitch(location.pathname), true)} aria-haspopup="dialog" aria-expanded={picker}>
+        {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
+        <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span><ChevronDown size={16} aria-hidden="true" />
+      </button>;
+
+  return <WorkspaceClockProvider sapien={area === 'workspace' || companion ? selected : null} canReadRuns={analysisAccess}>
+  <div className="app-shell" data-app-area={area || 'other'} data-mobile-navigation={mobile || undefined}>
     <header ref={header} data-preview-controls={user?.role === 'admin' || undefined} className="app-navigation product-surface science-product-theme">
       {!mobile && !companion && <Link to="/" className="app-brand" aria-label="Sapiens website"><SapiensBrandMark /></Link>}
       {!companion && <nav className="app-destinations" aria-label="Main navigation">{links}</nav>}
-      <button ref={pickerTrigger} className="app-sapien-picker" onClick={() => openPicker(destinationAfterSwitch(location.pathname), true)} aria-haspopup="dialog" aria-expanded={picker}>
-        {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
-        <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span><ChevronDown size={16} aria-hidden="true" />
-      </button>
-      {area === 'workspace' && selected && <WorkspaceHeaderControls key={selected.id} sapien={selected} />}
+      {area === 'workspace' && selected ? (
+        <div className="app-workspace-bar">
+          {sapienPicker}
+          <WorkspaceTime />
+          <WorkspaceHeaderControls key={selected.id} sapien={selected} />
+        </div>
+      ) : sapienPicker}
       {!mobile && !companion && <div className="app-account-controls"><ThemeToggle /><details ref={accountMenu} className="app-account" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
         <summary aria-label="Account menu"><span className="app-account-name" title={accountName}>{accountName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
         <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link>{selected && <button type="button" onClick={() => { if (accountMenu.current) accountMenu.current.open = false; setFeaturesOpen(true); }}>Features for {selected.name}</button>}<button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>
@@ -149,7 +158,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     </Dialog.Content></Dialog.Portal></Dialog.Root>
     {selected && featuresOpen && <FeatureSettings key={selected.id} sapienId={selected.id} name={selected.name} open={featuresOpen} onOpenChange={setFeaturesOpen} onCloseFocus={() => { if (!mobile && !companion) accountMenu.current?.querySelector('summary')?.focus(); else menuTrigger.current?.focus(); }} />}
     <div ref={page} className="app-page">{children}</div>
-  </div>;
+  </div></WorkspaceClockProvider>;
 }
 
 export function OpenRunWorkspace({ sapienId }: { sapienId: string }) {

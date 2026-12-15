@@ -33,7 +33,7 @@ import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
 import { formatTime } from '../../utils/formatters';
 import { datedMessages } from '../../utils/chatDates';
-import { useWorkspaceChatClock } from '../../hooks/useWorkspaceChatClock';
+import { useWorkspaceClock } from './WorkspaceClock';
 import { usePresentation } from '../../contexts/PresentationContext';
 import { ChatHistoryItem, ChatMessage, UserSignalType } from '../../types/sapiensTypes';
 import { ApiError } from '../../types/apiTypes';
@@ -470,7 +470,6 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const [searchParams, setSearchParams] = useSearchParams();
   const retrySeconds = useRateLimitCountdown('api_write');
   const { user } = useAuth();
-  const { analysisAccess } = usePresentation();
   const sending = useRef(false);
   const chatUpdates = useChatUpdates();
   const draftSapienId = useSapiensStore(state => state.currentSapiens?.id);
@@ -497,7 +496,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const { sendTextInput, editMessage, sendUserSignal, loadChat, startNewChat } = useSapiens();
   const msgs = useSapiensStore((s) => s.chatMessages);
   const currentSapiens = useSapiensStore((s) => s.currentSapiens);
-  const chatClock = useWorkspaceChatClock(currentSapiens, analysisAccess);
+  const chatClock = useWorkspaceClock();
   const chatBefore = useSapiensStore(state => state.chatBefore);
   const chatSessionId = useSapiensStore((s) => s.chatSessionId);
   const [input, setInput] = useRememberedState(`conversation:${draftSapienId}:${chatSessionId}:draft`, '');

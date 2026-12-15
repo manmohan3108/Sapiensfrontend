@@ -9,16 +9,22 @@ import { activeChatRun, needsSimulationClock, projectChatClock } from '../utils/
 export function useWorkspaceChatClock(sapien: Sapiens | null, canReadRuns: boolean) {
   const simulation = needsSimulationClock(sapien);
   const [now, setNow] = useState(Date.now);
-  const [snapshot, setSnapshot] = useState<{ sapienId: string; run: SimulationRun | null; receivedAt: number } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ sapienId: string; run: SimulationRun | null; receivedAt: number } | null>();
   useEffect(() => {
+    if (!sapien) return;
     const update = () => setNow(Date.now());
-    update();
-    const timer = window.setInterval(update, simulation ? 1000 : 30000);
+    let timer: number;
+    const tick = () => {
+      update();
+      timer = window.setTimeout(tick, simulation ? 1000 : 60000 - Date.now() % 60000);
+    };
+    tick();
     window.addEventListener('focus', update);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', update); };
+    return () => { window.clearTimeout(timer); window.removeEventListener('focus', update); };
   }, [simulation, sapien?.id]);
 
   useEffect(() => {
+    setSnapshot(undefined);
     if (!simulation || !canReadRuns || !sapien) return;
     const controller = new AbortController();
     const version = resourceSession.version;
@@ -49,6 +55,11 @@ export function useWorkspaceChatClock(sapien: Sapiens | null, canReadRuns: boole
     };
   }, [sapien?.id, simulation, canReadRuns]);
 
-  return { simulation, now: !simulation ? new Date(now)
-    : canReadRuns && snapshot?.sapienId === sapien?.id ? projectChatClock(snapshot.run, snapshot.receivedAt, now) : null };
+  const current = canReadRuns && snapshot && snapshot.sapienId === sapien?.id ? snapshot : null;
+  return {
+    simulation,
+    loading: simulation && canReadRuns && snapshot === undefined,
+    paused: current?.run?.status === 'paused' || current?.run?.paused === true,
+    now: !simulation ? new Date(now) : current ? projectChatClock(current.run, current.receivedAt, now) : null,
+  };
 }
