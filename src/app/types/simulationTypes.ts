@@ -1,5 +1,5 @@
 export type SimulationStatus = 'created' | 'starting' | 'scheduled' | 'paused' | 'running' | 'stopping' | 'completed' | 'blocked' | 'stopped' | 'limit_reached' | 'failed' | 'recovery_required';
-export interface CaseInfo { case_id: string; version: string; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
+export interface CaseInfo { case_id: string; version: string; wall_limit_seconds?: number; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
 export interface CaseCatalog { cases: CaseInfo[]; defaults: { speed: number; max_wall_seconds: number; max_records: number }; limits: { max_speed: number; max_wall_seconds: number; max_records: number; max_runs: number; max_active: number; retention_seconds: number }; worker_id: number; storage: string; single_worker_required: boolean; automatic_recovery_available: boolean }
 export interface ParticipantState { phase: string; cycles: number; incoming_turns: number; last_tick_at: string | null; last_cycle_wall_seconds: number | null; last_cycle_simulated_seconds: number | null; pending_messages: number; failure_type: string | null }
 export interface SimulationRun { run_id: string; status: SimulationStatus; archived?: boolean; runtime_available?: boolean; case_id: string; case_version: string; participant_id: string | null; sapien_id: number | null; start_blocked_reason: string | null; participant_mode: 'sapien' | 'manual' | 'environment_only'; interpreter_mode: string; sapien_integration_available: boolean; start_at: string; end_at: string; simulated_time: string; scheduled_start_at: string | null; execution_started_at: string | null; delete_requested: boolean; cleanup_required: boolean; speed: number; paused: boolean; config: { run_id: string; speed: number; max_wall_seconds: number; max_records: number }; participant: ParticipantState | null; wall_elapsed_seconds: number; wall_remaining_seconds: number; expires_in_seconds: number | null; event_count: number; diagnostic_counts: Record<string, number>; pending_world_work: number | null; detail: string | null; pause_reason?: string | null; scheduled_pause_at?: string | null; resume_blocked_reason?: string | null; allowed_controls: string[]; participant_actions_available: boolean }
@@ -66,6 +66,8 @@ export interface InspectionOverviewDetails extends InspectionOverview {
 export interface LongMemEvalCaseFields {
   dataset: 's_cleaned' | 'm_cleaned'; question_id: string; dataset_sha256: string;
   dataset_timezone: 'UTC';
+  message_interval_minutes?: number;
+  chat_count?: number;
 }
 export interface LongMemEvalDataset {
   dataset: 's_cleaned' | 'm_cleaned'; sha256: string;
@@ -76,6 +78,7 @@ export interface LongMemEvalReport {
   protocol: 'natural-interaction' | 'recorded-session-replay';
   run_id: string; dataset: string; dataset_sha256: string; dataset_timezone: string; question_type: string;
   progress: { status: string; sessions_delivered: number; sessions_total: number; turn_index: number; next_delivery_at: string | null;
+    messages_completed?: number; messages_total?: number; message_interval_minutes?: number; chat_count?: number | null;
     question_at: string; question_submitted_at: string | null; question_retries?: number; answer_deadline: string | null; answer: { text: string; occurred_at: string } | null };
   hypothesis: { question_id: string; hypothesis: string };
   score: { correct: boolean; model: string; unanswered: boolean; evaluated_at: string } | null;

@@ -166,10 +166,16 @@ uses LongMemEvalSetup and LongMemEvalProgress in components/simulation/LongMemEv
 simulationService owns the typed dataset, progress and grading requests.
 
 Dataset preparation is explicit and can take minutes on first use. Search exposes
-question IDs/categories, never expected answers. Setup uses UTC interpretation,
-1x speed and a 30-minute answer allowance, showing the total duration before starting.
-The backend publishes history_seconds for this preview and independently validates
-the full run. Unknown timing or an exceeded server limit blocks creation.
+question IDs/categories, never expected answers. Setup uses UTC and defaults to
+1× speed. Version 3 defaults to 20 simulated minutes between user messages and
+up to three history chats. Sessions stay intact and revisit chats reproducibly.
+The final question uses a fresh chat. Replies have no separate deadline.
+Setup shows the minimum active time and the run limit. The duration preview
+uses the same calculation as launch, including session dates, message spacing,
+clock speed and one minute of overhead. Changing the question, gap or speed
+requires a matching preview before launch. Slow replies can extend the run.
+Progress shows completed messages, replay settings and the current turn's
+earliest delivery time. Earlier runs keep their saved timing and chat layout.
 
 LongMemEval run links lead to the benchmark panel instead of Teams/Jira screens.
 Progress and answer export are read-only. Grade answer explicitly calls the paid

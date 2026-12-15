@@ -20,6 +20,8 @@ async function request<T>(path: string, init: RateLimitedRequestInit = {}, accep
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 export const simulationService = {
+  longMemEvalDuration: (params: { dataset: string; dataset_sha256: string; question_id: string; message_interval_minutes: string; speed: string }, signal: AbortSignal) =>
+    request<{ minimum_wall_seconds: number }>(`benchmarks/longmemeval/duration/?${new URLSearchParams(params)}`, { signal }),
   longMemEvalDataset: (dataset: string, signal: AbortSignal) => request<LongMemEvalDataset>(`benchmarks/longmemeval/datasets/?dataset=${encodeURIComponent(dataset)}`, { signal }),
   benchmark: (id: string, signal?: AbortSignal) => request<LongMemEvalReport>(`${runPath(id)}benchmark/`, { signal, cache: 'no-store' }),
   gradeBenchmark: (id: string) => request<LongMemEvalReport>(`${runPath(id)}benchmark/`, { method: 'POST', body: '{}', signal: AbortSignal.timeout(120_000) }),

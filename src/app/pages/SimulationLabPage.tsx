@@ -481,6 +481,7 @@ export function SimulationLabPage() {
 
   const selectedCase = catalog?.cases[caseIndex];
   const isMemoryCase = selectedCase?.case_id === "longmemeval";
+  const caseWallLimit = selectedCase?.wall_limit_seconds ?? catalog?.limits.max_wall_seconds ?? 0;
   const purposeSapienId = shortcutId || selectedSapienId;
   const verifiedShortcutName = shortcutId
     ? (currentSapiens?.id === shortcutId ? currentSapiens.name : null) ||
@@ -817,7 +818,7 @@ export function SimulationLabPage() {
             speedNumber > (catalog?.limits.max_speed ?? 0))) ||
         (wallNumber !== undefined &&
           (!(wallNumber > 0) ||
-            wallNumber > (catalog?.limits.max_wall_seconds ?? 0))) ||
+            wallNumber > caseWallLimit)) ||
         (recordNumber !== undefined &&
           (!Number.isInteger(recordNumber) ||
             recordNumber < 1 ||
@@ -1459,7 +1460,7 @@ export function SimulationLabPage() {
                       This page cannot change eligibility.
                     </p>
                   </div>
-                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={catalog?.limits.max_wall_seconds ?? 0} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={caseWallLimit} paced={selectedCase.version === "3"} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
                   {!isMemoryCase && <details className="rounded-lg border p-3">
                     <summary className="cursor-pointer text-sm font-medium">
                       Advanced settings

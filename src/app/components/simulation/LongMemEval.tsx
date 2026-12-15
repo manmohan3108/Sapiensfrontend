@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { simulationService } from '../../core/services/simulationService';
 import type { LongMemEvalCaseFields, LongMemEvalDataset, LongMemEvalReport, SimulationRun } from '../../types/simulationTypes';
 import { Button } from '../ui/button';
@@ -6,7 +6,11 @@ import { Input } from '../ui/input';
 
 export interface LongMemEvalSelection { fields: LongMemEvalCaseFields; wallSeconds: number; speed: number }
 const problemText = (error: unknown) => error instanceof Error ? error.message : 'Request failed. Please try again.';
-const duration = (seconds: number) => `${Math.floor(seconds / 86400)} days, ${Math.floor(seconds % 86400 / 3600)} hours, ${Math.ceil(seconds % 3600 / 60)} minutes`;
+const duration = (seconds: number) => {
+  const minutes = Math.ceil(seconds / 60);
+  return [minutes >= 1440 && `${Math.floor(minutes / 1440)}d`, minutes % 1440 >= 60 && `${Math.floor(minutes % 1440 / 60)}h`,
+    minutes % 60 > 0 && `${minutes % 60}m`].filter(Boolean).join(' ') || '0m';
+};
 const date = (value: string | null) => value ? new Date(value).toLocaleString() : 'None scheduled';
 
 export function calendarSpeedLimit(start: string | undefined, seconds: number, maximum: number) {
@@ -15,10 +19,13 @@ export function calendarSpeedLimit(start: string | undefined, seconds: number, m
   return Math.min(maximum, Math.floor(available / (seconds * 1000)));
 }
 
-export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled }: {
+export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled, paced }: {
+  paced: boolean;
   onChange: (value: LongMemEvalSelection | null) => void; maxWallSeconds: number; maxSpeed: number; disabled: boolean;
 }) {
   const [clockSpeed, setClockSpeed] = useState('1');
+  const [spacing, setSpacing] = useState('20');
+  const [pool, setPool] = useState('3');
   const [dataset, setDataset] = useState<'s_cleaned' | 'm_cleaned'>('s_cleaned');
   const [data, setData] = useState<LongMemEvalDataset | null>(null);
   const [query, setQuery] = useState('');
@@ -31,12 +38,39 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled 
   const speed = Number(clockSpeed);
   const speedLimit = calendarSpeedLimit(chosen?.first_session_utc, maxWallSeconds, maxSpeed);
   const validSpeed = Number.isFinite(speed) && speed >= 1 && speed <= speedLimit;
-  const historySeconds = chosen && validSpeed ? Math.ceil(chosen.history_seconds / speed) : 0;
-  const allowed = Boolean(validSpeed && chosen && chosen.history_seconds >= 0 && historySeconds + 60 <= maxWallSeconds);
+  const minutes = Number(spacing);
+  const chats = Number(pool);
+  const validSpacing = spacing !== '' && Number.isInteger(minutes) && minutes >= 0 && minutes <= 1440;
+  const validPool = Number.isInteger(chats) && chats >= 1 && chats <= 100;
+  const preview = useMemo(() => paced && data && chosen && validSpeed && validSpacing ? {
+    dataset: data.dataset, dataset_sha256: data.sha256, question_id: chosen.question_id,
+    message_interval_minutes: String(minutes), speed: String(speed),
+  } : null, [paced, data, chosen, validSpeed, validSpacing, minutes, speed]);
+  const [estimate, setEstimate] = useState<{ input: NonNullable<typeof preview>; seconds?: number; error?: string } | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!preview) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await simulationService.longMemEvalDuration(preview,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]));
+        if (!controller.signal.aborted) setEstimate({ input: preview, seconds: result.minimum_wall_seconds });
+      } catch (error) {
+        if (!controller.signal.aborted) setEstimate({ input: preview, error: problemText(error) });
+      }
+    }, 300);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [preview, retry]);
+  const current = estimate?.input === preview ? estimate : null;
+  const minimum = paced ? current?.seconds : chosen && validSpeed && chosen.history_seconds >= 0
+    ? Math.ceil(chosen.history_seconds / speed) + 60 : undefined;
+  const allowed = minimum !== undefined && minimum <= maxWallSeconds && (!paced || validPool);
   useEffect(() => {
     onChange(allowed && data && chosen ? { fields: { dataset: data.dataset, question_id: chosen.question_id,
-      dataset_sha256: data.sha256, dataset_timezone: 'UTC' }, wallSeconds: maxWallSeconds, speed } : null);
-  }, [allowed, data, chosen, maxWallSeconds, speed, onChange]);
+      dataset_sha256: data.sha256, dataset_timezone: 'UTC',
+      ...(paced ? { message_interval_minutes: minutes, chat_count: chats } : {}) }, wallSeconds: maxWallSeconds, speed } : null);
+  }, [allowed, data, chosen, maxWallSeconds, speed, onChange, paced, minutes, chats]);
   async function load() {
     request.current?.abort();
     const controller = new AbortController(); request.current = controller;
@@ -60,6 +94,26 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled 
     <p id="benchmark-speed-help" className="text-sm text-muted-foreground">
       {validSpeed ? '1× is real time. Higher speeds shorten gaps between sessions. Replies still take real time.' : `Enter a speed from 1× to ${speedLimit}×.`}
     </p>
+    {paced && <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="min-w-0 text-sm">Minimum gap (simulated minutes)
+          <Input name="benchmark-gap" type="number" inputMode="numeric" min={0} max={1440} step={1}
+            className="mt-1" value={spacing} onChange={event => setSpacing(event.target.value)}
+            aria-invalid={!validSpacing} aria-describedby="benchmark-gap-help" />
+        </label>
+        <label className="min-w-0 text-sm">History chat pool
+          <Input name="benchmark-chats" type="number" inputMode="numeric" min={1} max={100} step={1}
+            className="mt-1" value={pool} onChange={event => setPool(event.target.value)}
+            aria-invalid={!validPool} aria-describedby="benchmark-chats-help" />
+        </label>
+      </div>
+      <p id="benchmark-gap-help" className="text-sm text-muted-foreground" aria-live="polite">
+        {validSpacing ? 'Each message waits for the gap and the previous turn to finish. Use 0 for no extra spacing.' : 'Enter 0 to 1,440 whole minutes.'}
+      </p>
+      <p id="benchmark-chats-help" className="text-sm text-muted-foreground" aria-live="polite">
+        {validPool ? 'Sessions share up to this many chats in a repeatable order. The final question gets a fresh chat.' : 'Choose a whole number from 1 to 100 chats.'}
+      </p>
+    </>}
     <label className="block text-sm">Dataset
       <select name="benchmark-dataset" className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-foreground focus-visible:outline focus-visible:outline-2" value={dataset} onChange={event => {
         request.current?.abort(); setLoading(false); setError(''); setData(null); setQuestionId(''); setQuery(''); onChange(null);
@@ -82,10 +136,19 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled 
     </>}
     {chosen && <div className="space-y-1 rounded-md bg-muted/40 p-3 text-sm">
       <p>{chosen.session_count} recorded sessions · {chosen.question_type}</p>
-      {allowed && <p aria-live="polite">History spans {duration(historySeconds)} at {speed}×. Replies can delay later sessions and the final question.</p>}
+      {preview && !current && <p role="status">Calculating duration…</p>}
+      {current?.error && <div role="alert">
+        <p className="text-destructive">{current.error}</p>
+        <Button type="button" variant="outline" onClick={() => { setEstimate(null); setRetry(value => value + 1); }}>Retry preview</Button>
+      </div>}
+      {minimum !== undefined && <p aria-live="polite">Minimum active time at {speed}× is <strong>{duration(minimum)}</strong>,
+        including {paced && 'message spacing and '}one minute of overhead. Slow replies can extend the run.</p>}
       <p>Replies have no separate time limit. The whole run can use up to {duration(maxWallSeconds)} of active time.</p>
       <p>Scores are experimental. Follow-ups and expected answers may depend on the original replies.</p>
-      {validSpeed && !allowed && <p role="alert" className="text-destructive">{chosen.history_seconds < 0 ? 'The question predates its history. Choose another case.' : 'This case exceeds the server limit. Increase clock speed or choose a shorter case.'}</p>}
+      {!paced && chosen.history_seconds < 0 && <p role="alert" className="text-destructive">The question predates its history. Choose another case.</p>}
+      {minimum !== undefined && minimum > maxWallSeconds && <p role="alert" className="text-destructive">
+        This exceeds the run limit. {paced ? 'Reduce the gap or increase clock speed.' : 'Increase clock speed or choose a shorter case.'}
+      </p>}
     </div>}
   </fieldset>;
 }
@@ -129,13 +192,17 @@ export function LongMemEvalProgress({ run, onExport }: { run: SimulationRun; onE
     {!report ? <p role="status">{error ? 'Progress is unavailable.' : 'Loading progress…'}</p> : <>
       <p className="text-sm">{report.protocol === 'natural-interaction' ? 'Natural interaction · Experimental score' : 'Recorded history'} · {report.dataset} · Question {report.hypothesis.question_id} · {report.question_type}</p>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        {report.progress.chat_count != null && <>
+          <div><dt className="text-muted-foreground">History messages completed</dt><dd>{report.progress.messages_completed} / {report.progress.messages_total}</dd></div>
+          <div><dt className="text-muted-foreground">Replay settings</dt><dd>{report.progress.message_interval_minutes} simulated min gap · Up to {report.progress.chat_count} {report.progress.chat_count === 1 ? 'chat' : 'chats'}</dd></div>
+        </>}
         <div><dt className="text-muted-foreground">Sessions completed</dt><dd>{report.progress.sessions_delivered} / {report.progress.sessions_total}</dd>
           {report.protocol === 'natural-interaction' && report.progress.sessions_delivered < report.progress.sessions_total &&
             <dd className="text-xs text-muted-foreground">User turns completed in this session: {report.progress.turn_index}</dd>}
         </div>
         <div><dt className="text-muted-foreground">Question status</dt><dd>{report.progress.status.replaceAll('_', ' ')}</dd></div>
-        <div><dt className="text-muted-foreground">Current or next session scheduled</dt><dd>{report.progress.sessions_delivered < report.progress.sessions_total ? date(report.progress.next_delivery_at) : 'All sessions complete'}</dd></div>
-        <div><dt className="text-muted-foreground">{report.progress.question_submitted_at ? 'Question sent' : 'Earliest question time'}</dt><dd>{date(report.progress.question_submitted_at ?? report.progress.question_at)}</dd></div>
+        <div><dt className="text-muted-foreground">Earliest delivery for current turn</dt><dd>{date(report.progress.next_delivery_at)}</dd></div>
+        <div><dt className="text-muted-foreground">{report.progress.question_submitted_at ? 'Question sent' : 'Original question date'}</dt><dd>{date(report.progress.question_submitted_at ?? report.progress.question_at)}</dd></div>
       </dl>
       <p className="text-xs text-muted-foreground">Dates above use your browser’s timezone. Dataset interpretation: {report.dataset_timezone}. Current clock speed: {run.speed}×.</p>
       {report.progress.answer && <div><h3 className="font-medium">Captured answer</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm">{report.progress.answer.text}</p></div>}
