@@ -1,4 +1,4 @@
-import { LongMemEvalSetup, LongMemEvalProgress, type LongMemEvalSelection } from '../components/simulation/LongMemEval';
+import { calendarSpeedLimit, LongMemEvalSetup, LongMemEvalProgress, type LongMemEvalSelection } from '../components/simulation/LongMemEval';
 import { PauseScheduleControl } from '../components/shared/PauseScheduleControl';
 import { secondsRemaining, type RateLimitBucket } from '../core/api/rateLimits';
 import { SimulationPauseNotice } from '../components/simulation/SimulationPauseNotice';
@@ -787,7 +787,7 @@ export function SimulationLabPage() {
     if (secondsRemaining('api_write') > 0) return;
     let request = pendingCreate.current;
     if (!request) {
-      const speedNumber = isMemoryCase ? 1 : speed.trim() ? Number(speed) : undefined,
+      const speedNumber = isMemoryCase ? memoryCase?.speed : speed.trim() ? Number(speed) : undefined,
         wallNumber = isMemoryCase ? memoryCase?.wallSeconds : wall.trim() ? Number(wall) : undefined,
         recordNumber = isMemoryCase ? undefined : records.trim() ? Number(records) : undefined;
       const selectedSapien = sapiens.find(
@@ -1016,10 +1016,14 @@ export function SimulationLabPage() {
         failed: "Attachment failed",
       }[run.participant.phase] ?? run.participant.phase.replaceAll("_", " "))
     : null;
+  const serverSpeedLimit = catalog?.limits.max_speed ?? 0;
+  const speedLimit = run?.case_id === "longmemeval"
+    ? calendarSpeedLimit(run.simulated_time, run.wall_remaining_seconds, serverSpeedLimit)
+    : serverSpeedLimit;
   const speedOverrideValid =
     Number.isFinite(Number(newSpeed)) &&
     Number(newSpeed) > 0 &&
-    Number(newSpeed) <= (catalog?.limits.max_speed ?? 0);
+    Number(newSpeed) <= speedLimit;
   const toolArguments = () => {
     if (toolName === "jira_get_metadata")
       return { resource: "edit_fields", issue_key: issueKey };
@@ -1083,7 +1087,7 @@ export function SimulationLabPage() {
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
         <div className="space-y-3">
-          {(run ? run.case_id === "longmemeval" : isMemoryCase) ? <p className="max-w-prose text-lg">See how a Sapien remembers conversations over time. One recorded history and one question per run.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
+          {(run ? run.case_id === "longmemeval" : isMemoryCase) ? <p className="max-w-prose text-lg">See what a Sapien remembers across conversations with one final question.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
           {shortcutId && (
             <div className="min-w-0 text-sm">
               <strong>{verifiedShortcutName || `Sapiens ${shortcutId}`} simulations</strong>
@@ -1455,7 +1459,7 @@ export function SimulationLabPage() {
                       This page cannot change eligibility.
                     </p>
                   </div>
-                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={catalog?.limits.max_wall_seconds ?? 0} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={catalog?.limits.max_wall_seconds ?? 0} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
                   {!isMemoryCase && <details className="rounded-lg border p-3">
                     <summary className="cursor-pointer text-sm font-medium">
                       Advanced settings
@@ -1816,6 +1820,8 @@ export function SimulationLabPage() {
                         className="w-36"
                         type="number"
                         aria-label="New simulation speed"
+                        max={speedLimit}
+                        aria-invalid={!!newSpeed && !speedOverrideValid}
                         placeholder="New speed"
                         value={newSpeed}
                         onChange={(e) => setNewSpeed(e.target.value)}
@@ -1834,6 +1840,7 @@ export function SimulationLabPage() {
                       >
                         {busy === "speed" ? "Applying…" : "Apply speed"}
                       </Button>
+                      {Number(newSpeed) > speedLimit && <span role="alert">Maximum speed is {speedLimit}×.</span>}
                     </>
                   )}
                   {busy === "delete" ||

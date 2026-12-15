@@ -4,14 +4,21 @@ import type { LongMemEvalCaseFields, LongMemEvalDataset, LongMemEvalReport, Simu
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 
-export interface LongMemEvalSelection { fields: LongMemEvalCaseFields; wallSeconds: number }
+export interface LongMemEvalSelection { fields: LongMemEvalCaseFields; wallSeconds: number; speed: number }
 const problemText = (error: unknown) => error instanceof Error ? error.message : 'Request failed. Please try again.';
 const duration = (seconds: number) => `${Math.floor(seconds / 86400)} days, ${Math.floor(seconds % 86400 / 3600)} hours, ${Math.ceil(seconds % 3600 / 60)} minutes`;
 const date = (value: string | null) => value ? new Date(value).toLocaleString() : 'None scheduled';
 
-export function LongMemEvalSetup({ onChange, maxWallSeconds, disabled }: {
-  onChange: (value: LongMemEvalSelection | null) => void; maxWallSeconds: number; disabled: boolean;
+export function calendarSpeedLimit(start: string | undefined, seconds: number, maximum: number) {
+  if (!start || seconds <= 0) return maximum;
+  const available = Date.UTC(9999, 11, 31, 23, 59, 59) - Date.parse(start);
+  return Math.min(maximum, Math.floor(available / (seconds * 1000)));
+}
+
+export function LongMemEvalSetup({ onChange, maxWallSeconds, maxSpeed, disabled }: {
+  onChange: (value: LongMemEvalSelection | null) => void; maxWallSeconds: number; maxSpeed: number; disabled: boolean;
 }) {
+  const [clockSpeed, setClockSpeed] = useState('1');
   const [dataset, setDataset] = useState<'s_cleaned' | 'm_cleaned'>('s_cleaned');
   const [data, setData] = useState<LongMemEvalDataset | null>(null);
   const [query, setQuery] = useState('');
@@ -21,13 +28,15 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, disabled }: {
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   const chosen = data?.cases.find(item => item.question_id === questionId);
-  // Match the backend's 30-minute answer allowance plus one minute to finish.
-  const wallSeconds = chosen ? chosen.history_seconds + 1800 + 60 : 0;
-  const allowed = Boolean(chosen && Number.isFinite(wallSeconds) && wallSeconds > 0 && wallSeconds <= maxWallSeconds);
+  const speed = Number(clockSpeed);
+  const speedLimit = calendarSpeedLimit(chosen?.first_session_utc, maxWallSeconds, maxSpeed);
+  const validSpeed = Number.isFinite(speed) && speed >= 1 && speed <= speedLimit;
+  const historySeconds = chosen && validSpeed ? Math.ceil(chosen.history_seconds / speed) : 0;
+  const allowed = Boolean(validSpeed && chosen && chosen.history_seconds >= 0 && historySeconds + 60 <= maxWallSeconds);
   useEffect(() => {
     onChange(allowed && data && chosen ? { fields: { dataset: data.dataset, question_id: chosen.question_id,
-      dataset_sha256: data.sha256, dataset_timezone: 'UTC', answer_timeout_seconds: 1800 }, wallSeconds } : null);
-  }, [allowed, data, chosen, wallSeconds, onChange]);
+      dataset_sha256: data.sha256, dataset_timezone: 'UTC' }, wallSeconds: maxWallSeconds, speed } : null);
+  }, [allowed, data, chosen, maxWallSeconds, speed, onChange]);
   async function load() {
     request.current?.abort();
     const controller = new AbortController(); request.current = controller;
@@ -41,8 +50,16 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, disabled }: {
   const matches = data?.cases.filter(item => `${item.question_id} ${item.question_type}`.toLowerCase().includes(query.toLowerCase())) || [];
   const visible = matches.slice(0, 100);
   return <fieldset disabled={disabled} className="min-w-0 space-y-3">
-    <legend className="font-medium">Memory benchmark</legend>
-    <p className="text-sm text-muted-foreground">Use a fresh Sapien with no previous conversations or runs. The server verifies eligibility before starting.</p>
+    <legend className="font-medium">Natural interaction</legend>
+    <p className="text-sm text-muted-foreground">Choose a fresh, paused Sapien. It processes each user message and writes its own replies. Each turn can incur model charges.</p>
+    <label className="block text-sm">Clock speed (×)
+      <Input name="benchmark-speed" type="number" inputMode="decimal" min={1} max={speedLimit} step="any"
+        className="mt-1 w-32" value={clockSpeed} onChange={event => setClockSpeed(event.target.value)}
+        aria-invalid={!validSpeed} aria-describedby="benchmark-speed-help" />
+    </label>
+    <p id="benchmark-speed-help" className="text-sm text-muted-foreground">
+      {validSpeed ? '1× is real time. Higher speeds shorten gaps between sessions. Replies still take real time.' : `Enter a speed from 1× to ${speedLimit}×.`}
+    </p>
     <label className="block text-sm">Dataset
       <select name="benchmark-dataset" className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-foreground focus-visible:outline focus-visible:outline-2" value={dataset} onChange={event => {
         request.current?.abort(); setLoading(false); setError(''); setData(null); setQuestionId(''); setQuery(''); onChange(null);
@@ -65,9 +82,10 @@ export function LongMemEvalSetup({ onChange, maxWallSeconds, disabled }: {
     </>}
     {chosen && <div className="space-y-1 rounded-md bg-muted/40 p-3 text-sm">
       <p>{chosen.session_count} recorded sessions · {chosen.question_type}</p>
-      <p>Estimated running time: {duration(wallSeconds)}, including 30 minutes to answer.</p>
-      <p>1× real time: a two-day gap takes two real days. Recorded dates are interpreted as UTC; pausing extends the finish time.</p>
-      {!allowed && <p role="alert" className="text-destructive">This case exceeds the server’s duration limit ({duration(maxWallSeconds)}) or has invalid timing. Choose another question or ask the administrator to adjust the limit. It will not be accelerated.</p>}
+      {allowed && <p aria-live="polite">History spans {duration(historySeconds)} at {speed}×. Replies can delay later sessions and the final question.</p>}
+      <p>Replies have no separate time limit. The whole run can use up to {duration(maxWallSeconds)} of active time.</p>
+      <p>Scores are experimental. Follow-ups and expected answers may depend on the original replies.</p>
+      {validSpeed && !allowed && <p role="alert" className="text-destructive">{chosen.history_seconds < 0 ? 'The question predates its history. Choose another case.' : 'This case exceeds the server limit. Increase clock speed or choose a shorter case.'}</p>}
     </div>}
   </fieldset>;
 }
@@ -100,26 +118,32 @@ export function LongMemEvalProgress({ run, onExport }: { run: SimulationRun; onE
     catch (error) { if (mounted.current) setError(problemText(error)); }
     finally { gradingInFlight.current = false; if (mounted.current) setGrading(false); }
   }
-  const ready = report && ['answered', 'timed_out'].includes(report.progress.status) &&
+  const hasResult = report && (report.progress.status === 'answered' ||
+    (report.protocol === 'recorded-session-replay' && report.progress.status === 'timed_out'));
+  const ready = hasResult &&
     ['completed', 'limit_reached'].includes(run.status) && !run.cleanup_required;
   return <section id="longmemeval-progress" className="scroll-mt-24 space-y-4 rounded-xl border bg-card p-5" aria-label="Memory benchmark progress">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Memory benchmark</h2>
       <Button type="button" variant="outline" disabled={grading} onClick={() => setAttempt(value => value + 1)}>Refresh progress</Button></div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!report ? <p role="status">{error ? 'Progress is unavailable.' : 'Loading progress…'}</p> : <>
-      <p className="text-sm">{report.dataset} · Question {report.hypothesis.question_id} · {report.question_type}</p>
+      <p className="text-sm">{report.protocol === 'natural-interaction' ? 'Natural interaction · Experimental score' : 'Recorded history'} · {report.dataset} · Question {report.hypothesis.question_id} · {report.question_type}</p>
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        <div><dt className="text-muted-foreground">History delivered</dt><dd>{report.progress.sessions_delivered} / {report.progress.sessions_total} sessions</dd></div>
+        <div><dt className="text-muted-foreground">Sessions completed</dt><dd>{report.progress.sessions_delivered} / {report.progress.sessions_total}</dd>
+          {report.protocol === 'natural-interaction' && report.progress.sessions_delivered < report.progress.sessions_total &&
+            <dd className="text-xs text-muted-foreground">User turns completed in this session: {report.progress.turn_index}</dd>}
+        </div>
         <div><dt className="text-muted-foreground">Question status</dt><dd>{report.progress.status.replaceAll('_', ' ')}</dd></div>
-        <div><dt className="text-muted-foreground">Next delivery</dt><dd>{date(report.progress.next_delivery_at)}</dd></div>
-        <div><dt className="text-muted-foreground">Question due</dt><dd>{date(report.progress.question_at)}</dd></div>
+        <div><dt className="text-muted-foreground">Current or next session scheduled</dt><dd>{report.progress.sessions_delivered < report.progress.sessions_total ? date(report.progress.next_delivery_at) : 'All sessions complete'}</dd></div>
+        <div><dt className="text-muted-foreground">{report.progress.question_submitted_at ? 'Question sent' : 'Earliest question time'}</dt><dd>{date(report.progress.question_submitted_at ?? report.progress.question_at)}</dd></div>
       </dl>
       <p className="text-xs text-muted-foreground">Dates above use your browser’s timezone. Dataset interpretation: {report.dataset_timezone}. Current clock speed: {run.speed}×.</p>
       {report.progress.answer && <div><h3 className="font-medium">Captured answer</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm">{report.progress.answer.text}</p></div>}
+      {!!report.progress.question_retries && <p className="text-sm">Final question retries: {report.progress.question_retries}. Report this run separately from first attempts.</p>}
       <p className="text-sm">{report.score ? `${report.score.unanswered ? 'Unanswered. ' : ''}Judge result: ${report.score.correct ? 'Correct' : 'Incorrect'} (${report.score.model}).` : 'Not graded. Finishing the run does not establish answer correctness.'}</p>
       <div className="flex flex-wrap gap-2">
         {!report.score && <Button type="button" rateLimitBucket="api_write" disabled={!ready || grading} onClick={() => void grade()}>{grading ? 'Grading…' : 'Grade answer'}</Button>}
-        <Button type="button" variant="outline" disabled={!["answered", "timed_out"].includes(report.progress.status)} onClick={() => onExport(`${run.run_id}-answer.json`, report.hypothesis)}>Export answer</Button>
+        <Button type="button" variant="outline" disabled={!hasResult} onClick={() => onExport(`${run.run_id}-answer.json`, report.hypothesis)}>Export answer</Button>
       </div>
       {!report.score && <p className="text-xs text-muted-foreground">Grading is available after completion and cleanup. It uses the configured judge and may incur an API charge. Failed or stopped runs remain separate from accuracy.</p>}
     </>}

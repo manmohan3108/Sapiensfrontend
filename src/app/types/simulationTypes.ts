@@ -65,17 +65,18 @@ export interface InspectionOverviewDetails extends InspectionOverview {
 
 export interface LongMemEvalCaseFields {
   dataset: 's_cleaned' | 'm_cleaned'; question_id: string; dataset_sha256: string;
-  dataset_timezone: 'UTC'; answer_timeout_seconds: number;
+  dataset_timezone: 'UTC';
 }
 export interface LongMemEvalDataset {
   dataset: 's_cleaned' | 'm_cleaned'; sha256: string;
   cases: { question_id: string; question_type: string; session_count: number;
-    first_session_date: string; question_date: string; history_seconds: number }[];
+    first_session_date: string; first_session_utc?: string; question_date: string; history_seconds: number }[];
 }
 export interface LongMemEvalReport {
+  protocol: 'natural-interaction' | 'recorded-session-replay';
   run_id: string; dataset: string; dataset_sha256: string; dataset_timezone: string; question_type: string;
-  progress: { status: string; sessions_delivered: number; sessions_total: number; next_delivery_at: string | null;
-    question_at: string; answer_deadline: string; answer: { text: string; occurred_at: string } | null };
+  progress: { status: string; sessions_delivered: number; sessions_total: number; turn_index: number; next_delivery_at: string | null;
+    question_at: string; question_submitted_at: string | null; question_retries?: number; answer_deadline: string | null; answer: { text: string; occurred_at: string } | null };
   hypothesis: { question_id: string; hypothesis: string };
   score: { correct: boolean; model: string; unanswered: boolean; evaluated_at: string } | null;
 }
