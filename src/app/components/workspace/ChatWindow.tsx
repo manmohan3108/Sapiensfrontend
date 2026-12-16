@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { resourceSession } from '../../core/auth/authSession';
-import { useSapiens } from '../../hooks/useSapiens';
+import { useSapiens, type ChatConfirmation } from '../../hooks/useSapiens';
 import { useChatUpdates } from '../../hooks/useChatUpdates';
 import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
@@ -488,8 +488,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const [openingError, setOpeningError] = useState<string | null>(null);
   const [openingAttempt, setOpeningAttempt] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
-  const [pausedWarning, setPausedWarning] = useState<{
-    key: string; sessionId: string | null; version: number;
+  const [chatWarning, setChatWarning] = useState<{
+    key: string; sessionId: string | null; version: number; confirmation?: ChatConfirmation;
   } | null>(null);
   const pausedNoticeId = useId();
 
@@ -537,13 +537,13 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const paused = currentSapiens?.activityState === 'paused' && !inactive
     && currentSapiens.activityUnavailableReason !== 'simulation_owned';
   const pausedWarningKey = `sapiens.paused-chat-warning.v1:${user?.user_id}:${currentSapiens?.id}`;
-  const pausedWarningOpen = paused && pausedWarning?.key === pausedWarningKey
-    && pausedWarning.sessionId === chatSessionId && pausedWarning.version === resourceSession.version;
+  const warningOpen = chatWarning?.key === pausedWarningKey && (paused || !!chatWarning.confirmation)
+    && chatWarning.sessionId === chatSessionId && chatWarning.version === resourceSession.version;
   const replying = !chatUpdates.error && msgs.some(message => message.turnStatus === 'replying');
   const historyRequest = useRef(0);
 
   useEffect(() => {
-    setPausedWarning(null);
+    setChatWarning(null);
   }, [paused, pausedWarningKey, chatSessionId]);
 
   const refreshHistory = useCallback(async (signal?: AbortSignal) => {
@@ -731,13 +731,13 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     }
   }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId]);
 
-  const send = async (confirmedPaused = false) => {
+  const send = async (confirmed = false) => {
     const t = input.trim();
     if (voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
-    if (pausedWarningOpen && !confirmedPaused) return;
-    if (paused && !confirmedPaused && !hasSeenPausedChatWarning(pausedWarningKey)) {
+    if (warningOpen && !confirmed) return;
+    if (paused && !confirmed && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
-      setPausedWarning({ key: pausedWarningKey, sessionId: chatSessionId, version: resourceSession.version });
+      setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version: resourceSession.version });
       return;
     }
     sending.current = true;
@@ -746,8 +746,12 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     atBottomRef.current = true;
     setShowScroll(false);
     try {
-      const accepted = await sendTextInput(t, documents.attachments);
+      const accepted = await sendTextInput(t, documents.attachments, confirmed ? chatWarning?.confirmation : undefined);
       if (resourceSession.version === version && useSapiensStore.getState().currentSapiens?.id === currentSapiens?.id) {
+        if (typeof accepted === 'object') {
+          setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version, confirmation: accepted });
+          return;
+        }
         if (accepted) { setInput(''); documents.clear(); setAttachmentsOpen(false); }
         await refreshHistory();
       }
@@ -783,24 +787,28 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
         backdropFilter: 'blur(24px)',
       }}
     >
-      <AlertDialog open={pausedWarningOpen} onOpenChange={open => { if (!open) setPausedWarning(null); }}>
+      <AlertDialog open={warningOpen} onOpenChange={open => { if (!open) setChatWarning(null); }}>
         <AlertDialogContent className="product-surface science-product-theme product-dialog gap-4 border-sp-line p-5 text-sp-ink sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain motion-reduce:animate-none"
           onCloseAutoFocus={event => { event.preventDefault(); textareaRef.current?.focus(); }}>
           <AlertDialogHeader className="text-left">
-            <AlertDialogTitle className="break-words leading-snug">{currentSapiens?.name ?? 'This Sapien'} is paused</AlertDialogTitle>
+            <AlertDialogTitle className="break-words leading-snug">
+              {chatWarning?.confirmation ? 'Send a message during this evaluation?' : `${currentSapiens?.name ?? 'This Sapien'} is paused`}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-sp-muted leading-relaxed">
-              Replies use stored knowledge. External tools and autonomous work are disabled.
-              {companion ? 'To use tools, open Workspace from the menu and resume the Sapien; this also enables autonomous work.' : 'To use tools, resume the Sapien from the activity controls; this also enables autonomous work.'}
+              {chatWarning?.confirmation
+                ? 'Your message may change what this Sapien remembers and how it answers. This run will be marked as assisted and excluded from the overall score.'
+                : <>Replies use stored knowledge. External tools and autonomous work are disabled.{' '}
+                  {companion ? 'To use tools, open Workspace from the menu and resume the Sapien; this also enables autonomous work.' : 'To use tools, resume the Sapien from the activity controls; this also enables autonomous work.'}</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="border-sp-line bg-sp-panel text-sp-ink hover:bg-[var(--sp-recessed)] hover:text-sp-ink dark:border-sp-line dark:bg-sp-panel dark:hover:bg-[var(--sp-recessed)]">Cancel</AlertDialogCancel>
             <AlertDialogAction className="bg-sp-action text-sp-on-action hover:bg-sp-action/90"
               onClick={() => {
-                if (!pausedWarningOpen) return;
-                setPausedWarning(null);
+                if (!warningOpen) return;
+                setChatWarning(null);
                 void send(true);
-              }}>Continue with limited chat</AlertDialogAction>
+              }}>{chatWarning?.confirmation ? 'Send anyway' : 'Continue with limited chat'}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

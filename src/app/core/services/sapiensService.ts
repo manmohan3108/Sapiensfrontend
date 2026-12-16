@@ -160,9 +160,10 @@ class SapiensService {
    * Turn 2+: session_id = thread_id from previous response → continues thread
    */
   async sendTextInput(
-    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string; attachments?: string[] }
+    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string; attachments?: string[]; confirmedRunId?: string }
   ): Promise<ChatApiResponse> {
     const body: ChatRequest = {
+      ...(request.confirmedRunId ? { confirmed_run_id: request.confirmedRunId } : {}),
       sapien_id: parseInt(request.sapiensId, 10),
       session_id: request.sessionId ?? null,
       message: request.text,

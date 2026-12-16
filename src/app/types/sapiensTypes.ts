@@ -124,6 +124,7 @@ export interface ChatAttachment {
 }
 
 export interface ChatRequest {
+  confirmed_run_id?: string;
   attachments?: string[];
   sapien_id: number;
   session_id: string | null;

@@ -78,6 +78,7 @@ export interface LongMemEvalReport {
   protocol: 'natural-interaction' | 'recorded-session-replay';
   run_id: string; dataset: string; dataset_sha256: string; dataset_timezone: string; question_type: string;
   progress: { status: string; sessions_delivered: number; sessions_total: number; turn_index: number; next_delivery_at: string | null;
+    manual_intervention?: boolean;
     messages_completed?: number; messages_total?: number; message_interval_minutes?: number; chat_count?: number | null;
     question_at: string; question_submitted_at: string | null; question_retries?: number; answer_deadline: string | null; answer: { text: string; occurred_at: string } | null };
   hypothesis: { question_id: string; hypothesis: string };

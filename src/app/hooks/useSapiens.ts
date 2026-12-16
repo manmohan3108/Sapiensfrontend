@@ -16,6 +16,8 @@ import type { ApiError } from '../types/apiTypes';
 import { resourceSession } from '../core/auth/authSession';
 import { useAuth } from '../contexts/AuthContext';
 
+export type ChatConfirmation = { runId: string; requestId: string; submissionKey: string };
+
 export function useSapiens() {
   // Keep the receipt identity until acceptance is known, including manual retries.
   const { pendingSubmissions } = useNavigationMemory().chatDrafts;
@@ -107,13 +109,14 @@ export function useSapiens() {
   );
 
   // Acceptance and completion are separate: the chat window follows saved status.
-  const sendTextInput = useCallback(async (text: string, attachments: ChatAttachment[] = []) => {
+  const sendTextInput = useCallback(async (text: string, attachments: ChatAttachment[] = [], confirmation?: ChatConfirmation) => {
     if (!currentSapiens || useSapiensStore.getState().status === 'processing') return false;
     const version = resourceSession.version;
     const sessionId = useSapiensStore.getState().chatSessionId;
     const submissionKey = JSON.stringify([currentSapiens.id, sessionId, text, attachments.map(item => item.id)]);
     const previousRequest = pendingSubmissions.get(submissionKey);
-    const requestId = previousRequest?.id ?? crypto.randomUUID();
+    if (confirmation && confirmation.submissionKey !== submissionKey) return false;
+    const requestId = previousRequest?.id ?? confirmation?.requestId ?? crypto.randomUUID();
     pendingSubmissions.set(submissionKey, { id: requestId, uncertain: true,
       sapienId: currentSapiens.id, sessionId, text, attachmentIds: attachments.map(item => item.id) });
     const current = () => resourceSession.version === version
@@ -128,7 +131,7 @@ export function useSapiens() {
     setStatus('processing');
     try {
       const response = await sapiensService.sendTextInput({
-        sapiensId: currentSapiens.id, text, sessionId, requestId,
+        sapiensId: currentSapiens.id, text, sessionId, requestId, confirmedRunId: confirmation?.runId,
         attachments: attachments.map(item => item.id),
       });
       if (!current()) return false;
@@ -146,7 +149,6 @@ export function useSapiens() {
       return true;
     } catch (error) {
       if (!current()) return false;
-      logger.error('Chat acceptance could not be confirmed', error);
       const failure = error as ApiError;
       const code = failure?.status;
       if (!code || code >= 500 || previousRequest?.uncertain) {
@@ -161,6 +163,14 @@ export function useSapiens() {
           return true;
         }
       }
+      if (code === 409 && failure.code === 'evaluation_confirmation_required' && failure.runId) {
+        pendingSubmissions.delete(submissionKey);
+        const state = useSapiensStore.getState();
+        state.setChatMessages(state.chatMessages.filter(message => message.id !== requestId));
+        setStatus('idle');
+        return { runId: failure.runId, requestId, submissionKey };
+      }
+      logger.error('Chat acceptance could not be confirmed', error);
       // A rejection of this retry cannot disprove acceptance of an earlier attempt.
       const rejected = !!code && code >= 400 && code < 500 && !previousRequest?.uncertain;
       if (rejected) pendingSubmissions.delete(submissionKey);

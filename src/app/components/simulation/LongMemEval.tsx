@@ -191,6 +191,9 @@ export function LongMemEvalProgress({ run, onExport }: { run: SimulationRun; onE
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!report ? <p role="status">{error ? 'Progress is unavailable.' : 'Loading progress…'}</p> : <>
       <p className="text-sm">{report.protocol === 'natural-interaction' ? 'Natural interaction · Experimental score' : 'Recorded history'} · {report.dataset} · Question {report.hypothesis.question_id} · {report.question_type}</p>
+      {report.progress.manual_intervention && <p role="status" className="text-sm">
+        <strong>Assisted run.</strong> A manual message was sent. You can grade this run separately, but it cannot count toward overall accuracy.
+      </p>}
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         {report.progress.chat_count != null && <>
           <div><dt className="text-muted-foreground">History messages completed</dt><dd>{report.progress.messages_completed} / {report.progress.messages_total}</dd></div>
@@ -210,7 +213,8 @@ export function LongMemEvalProgress({ run, onExport }: { run: SimulationRun; onE
       <p className="text-sm">{report.score ? `${report.score.unanswered ? 'Unanswered. ' : ''}Judge result: ${report.score.correct ? 'Correct' : 'Incorrect'} (${report.score.model}).` : 'Not graded. Finishing the run does not establish answer correctness.'}</p>
       <div className="flex flex-wrap gap-2">
         {!report.score && <Button type="button" rateLimitBucket="api_write" disabled={!ready || grading} onClick={() => void grade()}>{grading ? 'Grading…' : 'Grade answer'}</Button>}
-        <Button type="button" variant="outline" disabled={!hasResult} onClick={() => onExport(`${run.run_id}-answer.json`, report.hypothesis)}>Export answer</Button>
+        <Button type="button" variant="outline" disabled={!hasResult} onClick={() => onExport(
+          `${run.run_id}${report.progress.manual_intervention ? '-assisted' : ''}-answer.json`, report.hypothesis)}>Export answer</Button>
       </div>
       {!report.score && <p className="text-xs text-muted-foreground">Grading is available after completion and cleanup. It uses the configured judge and may incur an API charge. Failed or stopped runs remain separate from accuracy.</p>}
     </>}

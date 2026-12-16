@@ -38,10 +38,13 @@ class ApiClient {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const body = await response.clone().json().catch(() => null) as { error?: string } | null;
+        const body = await response.clone().json().catch(() => null) as
+          { error?: string; code?: string; run_id?: string } | null;
         const error: ApiError = {
           message: body?.error ?? `Request failed (HTTP ${response.status})`,
           status: response.status,
+          ...(typeof body?.code === 'string' ? { code: body.code } : {}),
+          ...(typeof body?.run_id === 'string' ? { runId: body.run_id } : {}),
         };
         throw error;
       }
