@@ -728,7 +728,9 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     const el = scrollRef.current;
     if (!el) return;
     const dist = el.scrollHeight - el.scrollTop - el.clientHeight;
-    atBottomRef.current = dist < 80;
+    // Only allow for fractional scrollTop rounding. Even a small upward
+    // scroll must stop message updates and resizes from pulling the reader back.
+    atBottomRef.current = dist <= 1;
     setShowScroll(dist > 120);
   };
 
