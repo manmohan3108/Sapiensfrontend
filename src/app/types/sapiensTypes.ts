@@ -172,6 +172,8 @@ export interface ChatMessage {
   quota?: QuotaDetails | null;
   recoveryStatus?: QuotaRecoveryStatus | null;
   turnStatus?: ChatTurnStatus | 'sending' | 'unknown' | 'rejected';
+  canRetry?: boolean;
+  retrying?: boolean;
   rejectionReason?: string;
   isError?: boolean;
   /** The request completed, but no assistant message text was returned or recorded. */
@@ -407,6 +409,7 @@ export interface ChatDetail extends ChatHistoryItem {
   sapien_id: number;
   messages: StoredChatMessage[];
   turns?: { message_id: string; request_id?: string; status: ChatTurnStatus; waiting_for_message_id?: string | null;
+    can_retry?: boolean; retrying?: boolean;
     quota?: QuotaDetails | null; recovery_status?: QuotaRecoveryStatus | null }[];
 }
 

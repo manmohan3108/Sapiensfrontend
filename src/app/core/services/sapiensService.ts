@@ -180,6 +180,11 @@ class SapiensService {
     return response.data;
   }
 
+  async retryChatReply(sapiensId: string, threadId: string, messageId: string): Promise<void> {
+    const chat = API_ENDPOINTS.sapienChats(sapiensId);
+    await apiClient.post(`${chat}/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/retry`, {});
+  }
+
   async sendUserSignal(payload: UserSignalPayload): Promise<void> {
     try {
       await apiClient.post(API_ENDPOINTS.chatSignal, payload);

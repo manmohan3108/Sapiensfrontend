@@ -14,6 +14,7 @@ type Turn = NonNullable<ChatDetail['turns']>[number];
 
 function turnFields(turn?: Turn) {
   return { turnStatus: turn?.status, waitingForMessageId: turn?.waiting_for_message_id,
+    canRetry: turn?.can_retry, retrying: turn?.retrying,
     quota: turn?.quota, recoveryStatus: turn?.recovery_status };
 }
 

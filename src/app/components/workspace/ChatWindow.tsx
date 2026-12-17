@@ -228,27 +228,58 @@ function SignalControls({ msg, onSignal }: { msg: ChatMessage; onSignal: (s: Use
   );
 }
 
-function TurnStatus({ status, quota, recoveryStatus, rejectionReason }: {
-  status: ChatMessage['turnStatus'];
-  quota: ChatMessage['quota'];
-  recoveryStatus: ChatMessage['recoveryStatus'];
-  rejectionReason: ChatMessage['rejectionReason'];
-}) {
+function RetryReply({ message, refresh }: { message: ChatMessage; refresh: () => void }) {
+  const { simulation, paused } = useWorkspaceClock();
+  const [state, setState] = useState<'idle' | 'sending' | 'queued' | 'error'>('idle');
+  const [error, setError] = useState('');
+  if (state === 'queued' || message.retrying) {
+    return <span className="block">{simulation && paused
+      ? 'Retry queued. Resume the simulation to continue.' : 'Retry requested…'}</span>;
+  }
+  const retry = async () => {
+    const { currentSapiens, chatSessionId } = useSapiensStore.getState();
+    if (!currentSapiens || !chatSessionId || chatSessionId !== message.sessionId) return;
+    setState('sending');
+    try {
+      await sapiensService.retryChatReply(currentSapiens.id, chatSessionId, message.latestMessageId ?? message.id);
+      setState('queued');
+    } catch (failure) {
+      const apiError = failure as ApiError;
+      setError(apiError.status === 409 ? apiError.message : 'Couldn’t confirm the retry. Check the chat before trying again.');
+      setState('error');
+    } finally {
+      refresh();
+    }
+  };
+  return <span className="block">
+    {state === 'error' && error}
+    <button type="button" onClick={retry} disabled={state === 'sending'}
+      className="block min-h-11 rounded-sm font-semibold text-sp-accent underline underline-offset-4 focus-visible:outline-2 disabled:opacity-60">
+      {state === 'sending' ? 'Requesting retry…' : 'Try again'}
+    </button>
+  </span>;
+}
+
+function TurnStatus({ message, refresh }: { message: ChatMessage; refresh: () => void }) {
+  const { turnStatus: status, quota, recoveryStatus, rejectionReason } = message;
   if (!status || status === 'completed') return null;
   const labels: Partial<Record<NonNullable<ChatMessage['turnStatus']>, string>> = {
     rejected: rejectionReason
       ? `Message was not accepted. ${rejectionReason}`
       : 'Message was not accepted. Please try again.',
-    failed: 'Could not complete this turn. Check the conversation before sending again.',
+    failed: message.canRetry ? 'Message received, but the reply couldn’t be completed.'
+      : 'Message received, but the reply couldn’t be completed. Check the chat before sending again.',
     unknown: 'Couldn’t confirm acceptance. Check conversation history before sending again.',
   };
-  if (!quota && !labels[status]) return null;
+  const retry = (status === 'failed' && message.canRetry) || (status === 'waiting' && message.retrying);
+  if (!quota && !labels[status] && !retry) return null;
   return <p role="status" aria-live="polite" className="px-1 text-xs leading-relaxed text-sp-muted break-words">
     {quota ? <>
       <span className="block">Message saved · {quotaSummary(quota)}</span>
       <span className="block">{quotaReset(quota)}</span>
       <span className="block">{quotaRecovery(recoveryStatus)}</span>
     </> : labels[status]}
+    {retry && <RetryReply key={message.latestMessageId ?? message.id} message={message} refresh={refresh} />}
   </p>;
 }
 
@@ -269,9 +300,10 @@ function ReplyPreview({ quote, sapienName, drafting = false }: {
 }
 
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, editDisabled, companion = false, playback, playbackDisabled = false,
+  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false,
 }: {
   msg: ChatMessage;
+  refresh: () => void;
   onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
   editDisabled: boolean;
@@ -398,7 +430,7 @@ const MessageBubble = memo(function MessageBubble({
         {!isUser && companion && !msg.isLoading && (canListen && playback
           ? <SpokenReplyPlayer playback={playback} message={msg} disabled={playbackDisabled} actions={messageOptions} />
           : messageOptions)}
-        {isUser && <TurnStatus status={msg.turnStatus} quota={msg.quota} recoveryStatus={msg.recoveryStatus} rejectionReason={msg.rejectionReason} />}
+        {isUser && <TurnStatus message={msg} refresh={refresh} />}
         {!companion && !isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
           {showTime && <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono opacity-100 transition-opacity">{formatTime(msg.timestamp)}</time>}
           {replyAction}
@@ -459,7 +491,8 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, onReply, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, onReply, refresh, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
+  refresh: () => void;
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
@@ -485,7 +518,7 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
-          onReply={onReply} companion={companion}
+          onReply={onReply} companion={companion} refresh={refresh}
           highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
             ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
@@ -933,7 +966,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
                   <MessageList companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage} onReply={beginReply}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
-                    onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory}
+                    onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
                     playback={companion ? playback : undefined}
                     playbackDisabled={voice.busy || detailLoading || !!openingError} />
                   <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
