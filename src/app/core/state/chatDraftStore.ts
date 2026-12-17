@@ -15,6 +15,7 @@ export interface PendingChatSubmission {
   sessionId: string | null;
   text: string;
   attachmentIds: string[];
+  replyId?: string;
 }
 
 /** Owned by the signed-in navigation session, never by a mounted chat window. */

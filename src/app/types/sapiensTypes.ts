@@ -131,6 +131,7 @@ export interface ChatRequest {
   message: string;
   request_id?: string;
   replaces_message_id?: string;
+  in_reply_to_message_id?: string;
 }
 
 /**
@@ -148,7 +149,17 @@ export interface ChatApiResponse {
  */
 export type ChatTurnStatus = 'queued' | 'processing' | 'replying' | 'waiting' | 'deferred' | 'completed' | 'no_reply' | 'failed' | 'superseded';
 
+export interface ChatQuote {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  occurred_at: string;
+  earlier_version?: boolean;
+}
+
 export interface ChatMessage {
+  replyPreview?: ChatQuote;
+  canReply?: boolean;
   attachments?: ChatAttachment[];
   displayPosition?: number;
   position?: number;
@@ -366,6 +377,7 @@ export interface ChatHistoryResponse {
 }
 
 export interface StoredChatMessage {
+  reply_preview?: ChatQuote;
   display_position?: number;
   position?: number;
   id: string;
@@ -389,6 +401,7 @@ export interface ChatPaging {
 }
 
 export interface ChatDetail extends ChatHistoryItem {
+  message_replying_supported?: boolean;
   paging?: ChatPaging;
   message_editing_supported?: boolean;
   sapien_id: number;

@@ -160,7 +160,8 @@ class SapiensService {
    * Turn 2+: session_id = thread_id from previous response → continues thread
    */
   async sendTextInput(
-    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string; attachments?: string[]; confirmedRunId?: string }
+    request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string;
+      inReplyToMessageId?: string; attachments?: string[]; confirmedRunId?: string }
   ): Promise<ChatApiResponse> {
     const body: ChatRequest = {
       ...(request.confirmedRunId ? { confirmed_run_id: request.confirmedRunId } : {}),
@@ -170,6 +171,7 @@ class SapiensService {
       request_id: request.requestId,
       ...(request.attachments ? { attachments: request.attachments } : {}),
       ...(request.replacesMessageId ? { replaces_message_id: request.replacesMessageId } : {}),
+      ...(request.inReplyToMessageId ? { in_reply_to_message_id: request.inReplyToMessageId } : {}),
     };
     const endpoint = request.replacesMessageId
       ? `${API_ENDPOINTS.sapienChats(request.sapiensId)}/${encodeURIComponent(request.sessionId ?? '')}/messages/${encodeURIComponent(request.replacesMessageId)}/edit`

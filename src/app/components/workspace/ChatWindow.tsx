@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { Close as PopoverClose } from '@radix-ui/react-popover';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/dialog';
 import { MessageOptions } from './MessageOptions';
 import { useSpokenReplies } from '../../hooks/useSpokenReplies';
@@ -23,7 +24,7 @@ import {
   ThumbsUp, ThumbsDown, Star, BookMarked, MinusCircle,
   Database, ChevronRight,
   History, Plus, PanelLeftOpen,
-  Paperclip, X,
+  Paperclip, Reply, X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { resourceSession } from '../../core/auth/authSession';
@@ -35,7 +36,7 @@ import { formatTime } from '../../utils/formatters';
 import { datedMessages } from '../../utils/chatDates';
 import { useWorkspaceClock } from './WorkspaceClock';
 import { usePresentation } from '../../contexts/PresentationContext';
-import { ChatHistoryItem, ChatMessage, UserSignalType } from '../../types/sapiensTypes';
+import { ChatHistoryItem, ChatMessage, ChatQuote, UserSignalType } from '../../types/sapiensTypes';
 import { ApiError } from '../../types/apiTypes';
 import { DocumentAttachments } from './DocumentAttachments';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
@@ -252,15 +253,31 @@ function TurnStatus({ status, quota, recoveryStatus, rejectionReason }: {
 }
 
 // ─── Message Bubble ───────────────────────────────────────────────────────────
+function ReplyPreview({ quote, sapienName, drafting = false }: {
+  quote: ChatQuote; sapienName: string; drafting?: boolean;
+}) {
+  const jump = useSapiensStore(state => state.setJumpToMessageId);
+  const name = quote.role === 'user' ? 'You' : sapienName;
+  return <button type="button" onClick={() => jump(quote.id)} title="Go to quoted message"
+    className="block w-full min-w-0 overflow-hidden rounded-sm border-l-2 border-sp-accent px-2 py-1 text-left text-sm hover:bg-sp-ink/5 focus-visible:outline-2">
+    <span className="sr-only">Go to quoted message from </span>
+    <span className="block truncate font-semibold text-sp-ink">
+      {drafting ? 'Replying to ' : ''}{drafting && quote.role === 'user' ? 'yourself' : name}{quote.earlier_version ? ' · Earlier version' : ''}
+    </span>
+    <span className="block truncate text-sp-muted">{quote.content || 'Attachment'}</span>
+  </button>;
+}
+
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, isHighlighted, showTime, onEdit, editDisabled, companion = false, playback, playbackDisabled = false,
+  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, editDisabled, companion = false, playback, playbackDisabled = false,
 }: {
   msg: ChatMessage;
   onEdit: EditChatMessage;
+  onReply: (msg: ChatMessage) => void;
   editDisabled: boolean;
   sapienName: string;
   onSignal: (id: string, s: UserSignalType) => void;
-  isHighlighted: boolean;
+  highlightId?: string;
   showTime: boolean; companion?: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled?: boolean;
 }) {
   const { user } = useAuth();
@@ -268,8 +285,16 @@ const MessageBubble = memo(function MessageBubble({
   const isUser = msg.role === 'user';
   const isError = !msg.isLoading && msg.role === 'assistant' && (msg.isError || (msg.content ?? '').startsWith('An error occurred'));
 
+  const replyButton = msg.canReply && !msg.isLoading && !isError && !msg.emptyResponse ?
+    <button type="button" disabled={editDisabled} onClick={() => onReply(msg)}
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
+      <Reply aria-hidden="true" size={15} /> Reply
+    </button> : null;
+  const isHighlighted = !!highlightId;
+  const replyAction = companion && replyButton ? <PopoverClose asChild>{replyButton}</PopoverClose> : replyButton;
   const messageOptions = companion && !msg.isLoading ? <MessageOptions>
     <time dateTime={msg.timestamp}>{new Date(msg.timestamp).toLocaleString()}</time>
+    {replyAction}
     {msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}
     {adminView && !isError && <div className="companion-feedback">
       {SIGNALS.map(signal => <button type="button" key={signal.id} aria-pressed={msg.userSignal === signal.id}
@@ -313,13 +338,15 @@ const MessageBubble = memo(function MessageBubble({
       <div data-message-content className={`flex min-w-0 flex-col gap-1 max-w-[78%] ${isUser ? 'items-end' : 'items-start'}`}>
         {isUser ? (
           <ChatMessageEditor compact={companion} message={msg} disabled={editDisabled} onSave={onEdit}
-            actions={!msg.isLoading && msg.content && !msg.emptyResponse ? <CopyBtn text={msg.content} /> : null}
+            highlightVersionId={highlightId}
+            actions={<>{replyAction}{!msg.isLoading && msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}</>}
             timestamp={!msg.isLoading && showTime ? <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono whitespace-nowrap">{formatTime(msg.timestamp)}</time> : null}
           >
             <div
               data-message-body className="min-w-0 max-w-full px-4 py-3 rounded-2xl rounded-tr-sm text-sm leading-relaxed text-sp-ink"
               style={{ background: 'var(--sp-recessed)', border: '1px solid var(--sp-line)' }}
             >
+              {msg.replyPreview && <div className="mb-2"><ReplyPreview quote={msg.replyPreview} sapienName={sapienName} /></div>}
               <FormattedText text={msg.content ?? ''} />
               {!!msg.attachments?.length && <ul className="mt-2 space-y-1">
                 {msg.attachments.map(file => <li key={file.id} className="flex min-w-0 items-start gap-2 break-words">
@@ -374,6 +401,7 @@ const MessageBubble = memo(function MessageBubble({
         {isUser && <TurnStatus status={msg.turnStatus} quota={msg.quota} recoveryStatus={msg.recoveryStatus} rejectionReason={msg.rejectionReason} />}
         {!companion && !isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
           {showTime && <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono opacity-100 transition-opacity">{formatTime(msg.timestamp)}</time>}
+          {replyAction}
           {msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}
         </div>}
       </div>
@@ -431,9 +459,10 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
+const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, onReply, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
+  onReply: (msg: ChatMessage) => void;
   editDisabled: boolean; highlightedId: string | null;
   onLoadBefore: (messageId: string) => void; historyLoading: boolean; companion: boolean; playback?: ReturnType<typeof useSpokenReplies>; playbackDisabled: boolean;
 }) {
@@ -456,7 +485,9 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
-          isHighlighted={highlightedId === message.id} companion={companion}
+          onReply={onReply} companion={companion}
+          highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
+            ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
       </Fragment>;
     })}
@@ -500,6 +531,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const chatBefore = useSapiensStore(state => state.chatBefore);
   const chatSessionId = useSapiensStore((s) => s.chatSessionId);
   const [input, setInput] = useRememberedState(`conversation:${draftSapienId}:${chatSessionId}:draft`, '');
+  const [quote, setQuote] = useRememberedState<ChatQuote | null>(`conversation:${draftSapienId}:${chatSessionId}:reply`, null);
   const documents = useDocumentAttachments(currentSapiens?.id, chatSessionId);
   const documentsUnavailable = !currentSapiens || currentSapiens.simulationEnabled
     || currentSapiens.activityUnavailableReason === 'simulation_owned';
@@ -513,6 +545,13 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const contentRef = useRef<HTMLDivElement>(null);
   const openedChat = useRef<string | null | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const beginReply = useCallback((message: ChatMessage) => {
+    if (!chatSessionId || message.sessionId !== chatSessionId || !message.latestMessageId) return;
+    setQuote({ id: message.latestMessageId, role: message.role,
+      content: message.content.slice(0, 160) + (message.content.length > 160 ? '…' : ''),
+      occurred_at: message.revisions?.[message.revisions.length - 1]?.timestamp ?? message.timestamp });
+    textareaRef.current?.focus();
+  }, [chatSessionId, setQuote]);
   const atBottomRef = useRef(true);
   const scrollAnchor = useRef<{ id: string; top: number } | null>(null);
   const requestedJump = useRef<string | null>(null);
@@ -721,8 +760,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     if (message && element) {
       atBottomRef.current = false;
       element.scrollIntoView({ behavior: 'instant', block: 'center' });
-      setHighlightedId(message.id);
-      setTimeout(() => setHighlightedId(null), 2500);
+      setHighlightedId(jumpToMessageId);
+      setTimeout(() => setHighlightedId(id => id === jumpToMessageId ? null : id), 2500);
       setJumpToMessageId(null);
     } else if (!chatUpdates.loadingHistory && requestedJump.current !== jumpToMessageId) {
       requestedJump.current = jumpToMessageId;
@@ -746,13 +785,14 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     atBottomRef.current = true;
     setShowScroll(false);
     try {
-      const accepted = await sendTextInput(t, documents.attachments, confirmed ? chatWarning?.confirmation : undefined);
+      const accepted = await sendTextInput(t, documents.attachments, confirmed ? chatWarning?.confirmation : undefined,
+        quote ?? undefined);
       if (resourceSession.version === version && useSapiensStore.getState().currentSapiens?.id === currentSapiens?.id) {
         if (typeof accepted === 'object') {
           setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version, confirmation: accepted });
           return;
         }
-        if (accepted) { setInput(''); documents.clear(); setAttachmentsOpen(false); }
+        if (accepted) { setInput(''); setQuote(null); documents.clear(); setAttachmentsOpen(false); }
         await refreshHistory();
       }
     } finally {
@@ -891,7 +931,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
               : (
                 <>
                   <MessageList companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
-                    sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage}
+                    sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage} onReply={beginReply}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory}
                     playback={companion ? playback : undefined}
@@ -920,6 +960,14 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           : `This Sapien is inactive. Choose “Chat only” ${companion ? 'in Workspace, available from the menu,' : personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
       </p>}
       <div className="workspace-composer flex-shrink-0 relative p-2" style={{ background: 'var(--sp-recessed, rgba(0,0,0,0.25))', borderTop: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)' }}>
+        {quote && <div className="mb-1 flex min-w-0 items-center gap-2 px-2">
+          <ReplyPreview quote={quote} sapienName={currentSapiens?.name ?? 'Sapiens'} drafting />
+          <button type="button" aria-label="Cancel reply" disabled={isProcessing}
+            onClick={() => { setQuote(null); textareaRef.current?.focus(); }}
+            className="grid size-10 shrink-0 place-items-center rounded-md text-sp-muted hover:text-sp-ink focus-visible:outline-2">
+            <X aria-hidden="true" size={18} />
+          </button>
+        </div>}
         {!attachmentsOpen && documents.rows.length > 0 && <button type="button" onClick={() => setAttachmentsOpen(true)}
           className="min-h-10 px-3 text-sm text-sp-accent hover:underline focus-visible:outline-2">
           {documents.rows.length} attachment{documents.rows.length === 1 ? '' : 's'} · {documents.ready ? 'Ready to send' : 'Upload required — review files'}

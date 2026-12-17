@@ -19,8 +19,8 @@ export function MessageOptions({ children, hidden = false, triggerRef, align = '
     <PopoverContent align={align} side="top" sideOffset={6} collisionPadding={12}
       aria-label="Message options" className="product-surface science-product-theme companion-message-options-body"
       onCloseAutoFocus={event => {
-        // Editing owns focus once its input replaces the message.
-        if (hidden) event.preventDefault();
+        // Editing and replying both move focus to a text field.
+        if (hidden || document.activeElement instanceof HTMLTextAreaElement) event.preventDefault();
       }}>
       {children}
     </PopoverContent>

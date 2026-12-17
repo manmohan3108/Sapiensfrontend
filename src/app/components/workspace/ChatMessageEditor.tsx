@@ -7,9 +7,10 @@ import type { ChatMessage } from '../../types/sapiensTypes';
 export type EditChatMessage = (messageId: string, text: string, requestId: string) => Promise<void>;
 
 /** Local drafts are separate from the immutable versions returned by chat history. */
-export function ChatMessageEditor({ message, disabled, onSave, actions, timestamp, children, compact = false }: {
+export function ChatMessageEditor({ message, disabled, onSave, actions, timestamp, children, compact = false, highlightVersionId }: {
   message: ChatMessage; disabled: boolean; onSave: EditChatMessage;
   actions?: ReactNode; timestamp?: ReactNode; children: ReactNode; compact?: boolean;
+  highlightVersionId?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -23,6 +24,14 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
   const optionsTrigger = useRef<HTMLButtonElement>(null);
   const inputId = useId();
   const historyId = useId();
+  const quotedVersion = useRef<HTMLLIElement>(null);
+  const showEarlier = highlightVersionId && highlightVersionId !== message.latestMessageId;
+  useEffect(() => {
+    if (showEarlier) setHistoryOpen(true);
+  }, [showEarlier, highlightVersionId]);
+  useEffect(() => {
+    if (historyOpen && showEarlier) quotedVersion.current?.scrollIntoView({ block: 'nearest' });
+  }, [historyOpen, showEarlier, highlightVersionId]);
   const restoreFocus = useRef(false);
   const buttonClass = 'min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
   useEffect(() => {
@@ -58,7 +67,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
   }
 
   const controls = (<div className="flex flex-wrap items-center justify-end gap-x-1">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         {message.editable && <button ref={trigger} type="button"
           className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
           disabled={disabled || saving || editing} aria-expanded={editing}
@@ -104,7 +113,9 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
       className="max-h-80 w-full min-w-0 overflow-y-auto rounded-lg border border-sp-line bg-sp-panel p-3 text-sm text-sp-muted focus-visible:outline-2 focus-visible:outline-offset-2">
       <p className="pb-2">Earlier replies may refer to an older version.</p>
       <ol className="space-y-3 border-l border-sp-line pl-3">
-        {message.revisions!.map((version, index) => <li key={version.id}>
+        {message.revisions!.map((version, index) => <li key={version.id}
+          ref={highlightVersionId === version.id ? quotedVersion : undefined}
+          className={highlightVersionId === version.id ? 'rounded-md bg-sp-ink/10' : undefined}>
           <span>{index === 0 ? 'Original' : `Version ${index + 1}`}</span>
           {version.timestamp && <time dateTime={version.timestamp} className="ml-2">{new Date(version.timestamp).toLocaleString()}</time>}
           <FormattedText text={version.content} className="text-sp-ink" />

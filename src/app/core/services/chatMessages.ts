@@ -35,6 +35,8 @@ export function chatMessages(detail: ChatDetail, previous: ChatMessage[] = []): 
     rows.set(rootId, {
       ...prior.get(rootId), id: rootId, role: message.role, content,
       attachments: documentAttachments(message.source),
+      replyPreview: message.reply_preview,
+      canReply: detail.message_replying_supported === true,
       displayPosition: message.display_position, latestMessageId: message.id, position: root?.position ?? position, latestPosition: position,
       ...turnFields(turns.get(message.id)),
       editable: detail.message_editing_supported === true && message.role === 'user'
@@ -58,7 +60,7 @@ function reuseMessage(previous: ChatMessage, next: ChatMessage): ChatMessage {
         const old = previous.revisions![index];
         return item.id === old.id && item.content === old.content && item.timestamp === old.timestamp;
       });
-    if (key === 'quota' || key === 'attachments') return JSON.stringify(previous[key]) === JSON.stringify(next[key]);
+    if (key === 'quota' || key === 'attachments' || key === 'replyPreview') return JSON.stringify(previous[key]) === JSON.stringify(next[key]);
     return previous[key] === next[key];
   });
   return same ? previous : next;
@@ -80,6 +82,19 @@ export function mergeChatMessages(detail: ChatDetail, previous: ChatMessage[], r
     for (const [id, message] of rows) {
       const turn = turns.get(message.latestMessageId ?? id);
       if (turn) rows.set(id, reuseMessage(message, { ...message, ...turnFields(turn) }));
+    }
+  }
+  // An incremental page can contain an edit without the older messages quoting it.
+  const replaced = new Set(detail.messages.flatMap(message => {
+    const revision = message.source?.revision as { replaces_message_id?: string } | undefined;
+    return revision?.replaces_message_id ? [revision.replaces_message_id] : [];
+  }));
+  if (replaced.size) {
+    for (const [id, message] of rows) {
+      const quote = message.replyPreview;
+      if (quote && !quote.earlier_version && replaced.has(quote.id)) {
+        rows.set(id, { ...message, replyPreview: { ...quote, earlier_version: true } });
+      }
     }
   }
   const result = [...rows.values()].sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity));

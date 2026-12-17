@@ -15,7 +15,14 @@ presence in the header and one always-visible composer. Messages remain complete
 with their existing editing, playback and status controls. History and Memories
 open from the existing menu; Memories also has a Back to conversation control.
 The memories view is linked at /companion?view=memories. There is no separate
-home screen, message preview or bottom tab bar.
+home screen or bottom tab bar.
+
+Choose **Reply** from message options in Companion or beside a workspace
+message. The composer shows a cancellable quote scoped to the chat. Tap a
+quote to jump to the exact version, including earlier edits. Reply is available
+when the history API advertises `message_replying_supported`. The existing
+queued Chat API receives `in_reply_to_message_id` and history supplies the
+`reply_preview` even when the original is outside the loaded page.
 
 Conversation and Memories share the selected Sapien. Opening Memories cancels recording;
 existing text drafts remain in the signed-in navigation session. Memories reads
