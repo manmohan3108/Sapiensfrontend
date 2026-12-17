@@ -230,32 +230,32 @@ function SignalControls({ msg, onSignal }: { msg: ChatMessage; onSignal: (s: Use
 
 function RetryReply({ message, refresh }: { message: ChatMessage; refresh: () => void }) {
   const { simulation, paused } = useWorkspaceClock();
-  const [state, setState] = useState<'idle' | 'sending' | 'queued' | 'error'>('idle');
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  if (state === 'queued' || message.retrying) {
+  if (message.retrying) {
     return <span className="block">{simulation && paused
       ? 'Retry queued. Resume the simulation to continue.' : 'Retry requested…'}</span>;
   }
   const retry = async () => {
     const { currentSapiens, chatSessionId } = useSapiensStore.getState();
     if (!currentSapiens || !chatSessionId || chatSessionId !== message.sessionId) return;
-    setState('sending');
+    setSending(true);
+    setError('');
     try {
       await sapiensService.retryChatReply(currentSapiens.id, chatSessionId, message.latestMessageId ?? message.id);
-      setState('queued');
     } catch (failure) {
       const apiError = failure as ApiError;
-      setError(apiError.status === 409 ? apiError.message : 'Couldn’t confirm the retry. Check the chat before trying again.');
-      setState('error');
+      setError(apiError.status === 409 ? apiError.message : 'Couldn’t confirm the retry. Refresh to see its status.');
     } finally {
+      setSending(false);
       refresh();
     }
   };
   return <span className="block">
-    {state === 'error' && error}
-    <button type="button" onClick={retry} disabled={state === 'sending'}
+    {error}
+    <button type="button" onClick={retry} disabled={sending}
       className="block min-h-11 rounded-sm font-semibold text-sp-accent underline underline-offset-4 focus-visible:outline-2 disabled:opacity-60">
-      {state === 'sending' ? 'Requesting retry…' : 'Try again'}
+      {sending ? 'Requesting retry…' : 'Try again'}
     </button>
   </span>;
 }
@@ -267,8 +267,8 @@ function TurnStatus({ message, refresh }: { message: ChatMessage; refresh: () =>
     rejected: rejectionReason
       ? `Message was not accepted. ${rejectionReason}`
       : 'Message was not accepted. Please try again.',
-    failed: message.canRetry ? 'Message received, but the reply couldn’t be completed.'
-      : 'Message received, but the reply couldn’t be completed. Check the chat before sending again.',
+    failed: message.canRetry ? 'I couldn’t finish my reply. You can try again or add more details.'
+      : 'I couldn’t finish my reply. If you requested an action, check whether it went through before asking again.',
     unknown: 'Couldn’t confirm acceptance. Check conversation history before sending again.',
   };
   const retry = (status === 'failed' && message.canRetry) || (status === 'waiting' && message.retrying);
