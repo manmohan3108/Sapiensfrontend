@@ -1,0 +1,19 @@
+.product-directory { min-height:100dvh; padding:0 clamp(18px,5vw,64px) 48px; }
+.product-directory header, .product-directory main { max-width:900px; margin-inline:auto; }
+.product-directory header, .product-directory .directory-brand { display:flex; align-items:center; gap:12px; }
+.product-directory header { padding-block:18px; border-bottom:1px solid var(--sp-line); }
+.product-directory .directory-brand { margin-right:auto; font:600 23px 'Source Serif 4',Georgia,serif; }
+.product-directory .sapiens-brand-mark { width:38px; }
+.product-directory h1 { margin:clamp(36px,7vw,72px) 0 32px; font:500 clamp(32px,5vw,50px)/1.14 'Source Serif 4',Georgia,serif; text-wrap:balance; }
+.product-directory ul { padding:0; margin:0; list-style:none; border-top:1px solid var(--sp-line); }
+.product-directory li a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(12px,3vw,30px); align-items:center; padding:clamp(22px,4vw,36px) 10px; border-bottom:1px solid var(--sp-line); }
+.product-directory li svg { color:var(--sp-accent); }
+.product-directory h2 { margin:0; font:500 clamp(22px,3vw,30px)/1.2 'Source Serif 4',Georgia,serif; }
+.product-directory p { margin:6px 0 0; color:var(--sp-muted); line-height:1.5; }
+.product-directory li a:is(:hover,:focus-visible) { background:var(--sp-panel); }
+.product-directory a { color:inherit; touch-action:manipulation; text-underline-offset:4px; }
+.product-directory a:hover, .product-directory .directory-setup { text-decoration:underline; }
+.product-directory .directory-setup { display:inline-block; margin-top:24px; }
+.product-directory :is(a,button):focus-visible { outline:2px solid var(--sp-accent); outline-offset:3px; }
+.product-directory .directory-skip { position:absolute; clip-path:inset(50%); }
+.product-directory .directory-skip:focus { clip-path:none; background:var(--sp-panel); padding:12px; }

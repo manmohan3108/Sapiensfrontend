@@ -2,16 +2,16 @@
 import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirectionsPage';
 import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, useSearchParams } from 'react-router';
+import { productPublicRoutes, productProtectedRoutes } from '../products/routes';
+import { findProduct } from '../products/registry';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AccessDeniedPage, GuestRoute, ProtectedRoute } from './components/auth/RouteGuards';
 import { useAuth } from './contexts/AuthContext';
 import { YourSapiensLink } from './components/navigation/YourSapiensLink';
 
-const ProductPage = lazyView(() => import('./pages/ProductPage').then(module => ({ default: module.ProductPage })));
+const ProductPage = lazyView(() => import('../products/employee/pages/ProductPage').then(module => ({ default: module.ProductPage })));
 const LandingPage = lazyView(() => import('./pages/LandingPage').then(module => ({ default: module.LandingPage })));
-const WorkspacePage = lazyView(() => import('./pages/WorkspacePage').then(module => ({ default: module.WorkspacePage })));
-const CompanionPage = lazyView(() => import('./pages/CompanionPage').then(module => ({ default: module.CompanionPage })));
 const IntegrationsPage = lazyView(() => import('./pages/IntegrationsPage').then(module => ({ default: module.IntegrationsPage })));
 const ConnectionsPage = lazyView(() => import('./pages/ConnectionsPage').then(module => ({ default: module.ConnectionsPage })));
 const ProfilePage = lazyView(() => import('./pages/ProfilePage').then(module => ({ default: module.ProfilePage })));
@@ -26,10 +26,12 @@ const CustomerHomePage = lazyView(() => import('./pages/CustomerHomePage').then(
 function RoleHome() {
   const { user } = useAuth();
   const { adminView } = usePresentation();
-  return adminView ? <Navigate to="/admin" replace /> : <CustomerHomePage key={user?.user_id} />;
+  const [params] = useSearchParams();
+  return adminView && !findProduct(params.get('product')) ? <Navigate to="/admin" replace /> : <CustomerHomePage key={user?.user_id} />;
 }
 
 export const router = createBrowserRouter([
+  ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },
@@ -49,8 +51,7 @@ export const router = createBrowserRouter([
   {
     Component: ProtectedRoute,
     children: [
-      { path: '/workspace', Component: WorkspacePage, ErrorBoundary },
-      { path: '/companion', Component: CompanionPage, ErrorBoundary },
+      ...productProtectedRoutes.map(route => ({ ...route, ErrorBoundary })),
       { path: '/connections', Component: ConnectionsPage, ErrorBoundary },
       { path: '/integrations', Component: IntegrationsPage, ErrorBoundary },
     ],

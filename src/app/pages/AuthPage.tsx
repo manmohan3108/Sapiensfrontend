@@ -57,7 +57,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         : await login({ username: username.trim(), password });
       if (isRegister && (user as RegistrationResult).profileSaveError) {
         navigate('/account/profile', { replace: true, state: { profileDraft: profile, profileOwner: user.user_id,
-          profileSaveError: (user as RegistrationResult).profileSaveError } });
+          profileSaveError: (user as RegistrationResult).profileSaveError, next: authDestination(user, intent) } });
         return;
       }
       navigate(authDestination(user, intent), { replace: true });

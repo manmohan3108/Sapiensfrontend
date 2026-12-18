@@ -13,6 +13,7 @@ import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
 import { selectionStorage } from '../../core/auth/selectionStorage';
 import type { Sapiens } from '../../types/sapiensTypes';
+import { findProduct } from '../../../products/registry';
 import { appArea, appDestinations, destinationAfterSwitch, simulationLabPath } from '../../core/navigation/appNavigation';
 import { useNavigationMemory } from './NavigationState';
 import { useSelectSapien } from './useSelectSapien';
@@ -30,7 +31,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const pendingConnections = useConnectionRequestCount(selected?.id, user?.user_id);
   const location = useLocation();
   const mobile = useIsMobile();
-  const companion = location.pathname === '/companion';
+  const companion = location.pathname === '/companion' || location.pathname === '/memory/companion';
   const personalChat = companion || (mobile && location.pathname === '/workspace');
   const memory = useNavigationMemory();
   const [menu, setMenu] = useState(false);
@@ -59,22 +60,28 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     return () => observer.disconnect();
   }, []);
   const area = appArea(location.pathname);
+  const setupProduct = location.pathname.startsWith('/setup/')
+    ? findProduct(location.pathname.slice('/setup/'.length)) : undefined;
+  // The first selection should honor the requested page. Later switches use the new Sapien's saved experience.
+  const initialDestination = !selected && area === 'experience'
+    ? setupProduct ? '/setup/' + setupProduct.id : location.pathname + location.search
+    : undefined;
   useNavigationScroll(page, `${area === 'directory' ? 'directory' : selected?.id || 'none'}:${location.pathname}${location.search}`);
   const isRun = /^\/admin\/simulations\/[^/]+\/world(?:\/|$)/.test(location.pathname);
   const { adminView: admin, analysisAccess } = usePresentation();
   const accountName = user?.profile?.preferred_name || [user?.profile?.first_name, user?.profile?.last_name].filter(Boolean).join(' ') || user?.username || 'Account';
   const destinations = appDestinations(admin, analysisAccess)
-    .filter(item => !companion || ['directory', 'workspace', 'companion'].includes(item.id));
+    .filter(item => !companion || ['directory', 'experience', 'workspace', 'companion'].includes(item.id));
   const keyFor = (id: string) => `${admin ? 'admin' : 'customer'}:${selected?.id || 'none'}:${id}`;
 
   useEffect(() => {
     if (requiresSelection && !selected && !selectionStorage.read()) {
-      setTarget({ path: destinationAfterSwitch(location.pathname), followsCurrentPage: true }); setPicker(true);
+      setTarget({ path: initialDestination ?? destinationAfterSwitch(location.pathname), followsCurrentPage: !initialDestination }); setPicker(true);
     }
-  }, [requiresSelection, selected?.id, location.pathname]);
+  }, [requiresSelection, selected?.id, location.pathname, initialDestination]);
 
   useEffect(() => {
-    if (area && area !== 'simulations') memory.destinations.set(keyFor(area), location.pathname + location.search);
+    if (area && area !== 'simulations' && area !== 'experience') memory.destinations.set(keyFor(area), location.pathname + location.search);
     setMenu(false);
   }, [location.pathname, location.search, selected?.id, area, memory]);
   useEffect(() => {
@@ -110,7 +117,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   </Link>);
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
 
-  const sapienPicker = <button ref={pickerTrigger} className="app-sapien-picker" onClick={() => openPicker(destinationAfterSwitch(location.pathname), true)} aria-haspopup="dialog" aria-expanded={picker}>
+  const sapienPicker = <button ref={pickerTrigger} className="app-sapien-picker" onClick={() => openPicker(initialDestination ?? destinationAfterSwitch(location.pathname), !initialDestination)} aria-haspopup="dialog" aria-expanded={picker}>
         {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
         <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span><ChevronDown size={16} aria-hidden="true" />
       </button>;
@@ -136,8 +143,8 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     </header>
     {mobile || companion ? <PersonalAssistantMenu
       open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>Features for {selected.name}</button>}{companion && <>
-        <Link to="/companion?history=1" onClick={() => setMenu(false)}>History</Link>
-        <Link to="/companion?view=memories" onClick={() => setMenu(false)}>Memories</Link>
+        <Link to={location.pathname + '?history=1'} onClick={() => setMenu(false)}>History</Link>
+        <Link to={location.pathname + '?view=memories'} onClick={() => setMenu(false)}>Memories</Link>
       </>}{links}</>} accountName={accountName} pickerOpen={picker || featuresOpen} /> :
       <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker && !featuresOpen) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
@@ -145,7 +152,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       </Dialog.Content></Dialog.Portal></Dialog.Root>}
     <Dialog.Root open={picker} onOpenChange={open => { if (!busy) setPicker(open); }}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-picker-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); pickerTrigger.current?.focus(); }}>
       <Dialog.Title>{selected ? 'Switch Sapiens' : 'Choose a Sapiens'}</Dialog.Title>
-      <Dialog.Description>{personalChat ? 'Choose the assistant you want to chat with.' : isRun ? 'Open the selected Sapien’s Simulation Lab. This run keeps its original Sapien.' : `Choose who to open in ${appArea(target.path) === 'analyse' ? 'Analyse' : target.path === '/connections' ? 'Connections' : target.path === '/integrations' ? 'Integrations' : target.path.startsWith('/admin/simulations') ? 'Simulation Lab' : 'Workspace'}.`}</Dialog.Description>
+      <Dialog.Description>{target.path.startsWith('/setup/') || target.path.startsWith('/experience') ? 'Choose a Sapien to continue with your experience.' : personalChat ? 'Choose the assistant you want to chat with.' : isRun ? 'Open the selected Sapien’s Simulation Lab. This run keeps its original Sapien.' : `Choose who to open in ${appArea(target.path) === 'analyse' ? 'Analyse' : target.path === '/connections' ? 'Connections' : target.path === '/integrations' ? 'Integrations' : target.path.startsWith('/admin/simulations') ? 'Simulation Lab' : 'Workspace'}.`}</Dialog.Description>
       <Dialog.Close className="app-dialog-close" aria-label="Close Sapiens picker" disabled={Boolean(busy)}><X size={20} /></Dialog.Close>
       <label className="app-picker-search"><Search size={17} aria-hidden="true" /><input autoComplete="off" aria-label="Search Sapiens by name, ID or role" placeholder="Search name, ID or role" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <div className="app-picker-list" aria-busy={loading || Boolean(busy)}>
@@ -154,7 +161,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
         </button>)}
       </div>
       {error && <p className="app-picker-error" role="alert">{error}</p>}
-      <Link className="app-picker-directory" to={admin ? '/admin' : '/home'} onClick={() => setPicker(false)}>View all / create a Sapiens</Link>
+      <Link className="app-picker-directory" to={setupProduct && target.path === location.pathname ? '/home?product=' + setupProduct.id : admin ? '/admin' : '/home'} onClick={() => setPicker(false)}>View all / create a Sapiens</Link>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
     {selected && featuresOpen && <FeatureSettings key={selected.id} sapienId={selected.id} name={selected.name} open={featuresOpen} onOpenChange={setFeaturesOpen} onCloseFocus={() => { if (!mobile && !companion) accountMenu.current?.querySelector('summary')?.focus(); else menuTrigger.current?.focus(); }} />}
     <div ref={page} className="app-page">{children}</div>

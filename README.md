@@ -532,3 +532,8 @@ before deployment. Read-back currently uses Sarvam; recording remains separately
 configurable. Phones may require pressing Play once audio is ready. Manual device
 checks should cover Stop, replay, microphone interruption and navigation; a source
 review does not verify audio quality or browser playback restrictions.
+
+## Product experiences and onboarding
+
+See [product architecture](src/products/README.md) for module ownership, routes,
+backend persistence, adding products and the staged rollout.

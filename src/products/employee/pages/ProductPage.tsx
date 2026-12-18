@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, BookOpen, Check, CircleHelp, Code2, FileText, MessageSquare, UserRound } from 'lucide-react';
-import { SapiensBrandMark } from '../components/customer/SapiensBrandMark';
-import { ThemeToggle } from '../components/ThemeToggle';
-import { useAuth } from '../contexts/AuthContext';
-import '../../styles/product-story.css';
+import { SapiensBrandMark } from '../../../app/components/customer/SapiensBrandMark';
+import { ThemeToggle } from '../../../app/components/ThemeToggle';
+import { useAuth } from '../../../app/contexts/AuthContext';
+import '../../../styles/product-story.css';
 
 function RequestGraphic() {
   return <div className="story-request">
@@ -59,13 +59,13 @@ export function ProductPage() {
     return () => { document.title = previousTitle; };
   }, []);
   return <div className="product-surface science-product-theme product-story"><a className="product-skip" href="#product-main">Skip to story</a><div className="product-story-wrap">
-    <header className="product-story-nav"><Link className="product-wordmark" to="/"><SapiensBrandMark /><span>Sapiens</span></Link><nav aria-label="Product navigation"><Link to="/research">Research</Link><Link to={user ? '/home' : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}</Link><ThemeToggle /></nav></header>
+    <header className="product-story-nav"><Link className="product-wordmark" to="/"><SapiensBrandMark /><span>Sapiens</span></Link><nav aria-label="Product navigation"><Link to="/products">Products</Link><Link to="/research">Research</Link><Link to={user ? '/home?product=employee' : '/login?next=%2Fhome%3Fproduct%3Demployee'}>{user ? 'Your Sapiens' : 'Sign in'}</Link><ThemeToggle /></nav></header>
     <main id="product-main" tabIndex={-1}>
       <div className="story-heading"><h1>An AI teammate that learns your product.</h1><p>Sapiens reads your docs and code, asks your team, and follows up—so you can understand how your product works, with help managing it along the way.</p><p><span>Illustrative story.</span></p></div>
       <RefundStory />
       <section className="story-outcome" aria-labelledby="outcome-title"><MessageSquare size={28} aria-hidden="true" /><div><h2 id="outcome-title">Understand the feature. Skip the chasing.</h2><p>Use the guide to onboard, answer questions and plan changes.</p></div></section>
       <div className="story-availability"><p>Use connected documents, repositories and conversations within your account permissions.</p><p>This is the intended experience; proactive follow-through is being validated.</p></div>
-      <section className="product-next" aria-labelledby="product-next-title"><h2 id="product-next-title">What would you like to understand?</h2><Link className="product-story-button" to={user ? '/home' : '/register'}>{user ? 'Choose your Sapien' : 'Get started'}<ArrowUpRight size={18} aria-hidden="true" /></Link></section>
+      <section className="product-next" aria-labelledby="product-next-title"><h2 id="product-next-title">What would you like to understand?</h2><Link className="product-story-button" to={user ? '/home?product=employee' : '/register?next=%2Fhome%3Fproduct%3Demployee'}>{user ? 'Choose your Sapien' : 'Get started'}<ArrowUpRight size={18} aria-hidden="true" /></Link></section>
     </main><footer className="product-story-footer"><Link to="/">Sapiens · An AI individual shaped by experience.</Link><Link to="/research">Explore the research</Link></footer>
   </div></div>;
 }

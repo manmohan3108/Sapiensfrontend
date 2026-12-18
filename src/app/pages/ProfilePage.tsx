@@ -1,3 +1,4 @@
+import { authDestination } from '../core/auth/navigation';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth, authErrorMessage } from '../contexts/AuthContext';
@@ -33,7 +34,7 @@ export function ProfilePage() {
     try {
       const result = await saveProfile(profile);
       setProfile({ ...emptyProfile, ...result.profile }); setSaved(true);
-      if (recovery) navigate(location.pathname, { replace: true, state: null });
+      if (recovery) navigate(user && recovery.next ? authDestination(user, recovery.next) : location.pathname, { replace: true, state: null });
     } catch (failure) { setError(authErrorMessage(failure)); }
     finally { setBusy(false); }
   };

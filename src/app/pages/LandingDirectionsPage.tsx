@@ -74,7 +74,7 @@ function DirectionLanding({ direction, homepage = false }: { direction: Directio
       <header className="direction-header">
         <Link className="direction-brand" to="/" aria-label="Sapiens home"><SapiensBrandMark/>Sapiens</Link>
         <nav aria-label="Main navigation">
-          <Link to="/product">Product</Link>{howLink}<Link to="/research">Research</Link><a href="#direction-contact">Contact us</a>
+          <Link to="/products">Products</Link>{howLink}<Link to="/research">Research</Link><a href="#direction-contact">Contact us</a>
           <ThemeToggle className="layered-theme-toggle"/>
           <Link to={user ? destination : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}<ArrowUpRight size={15}/></Link>
         </nav>
@@ -90,7 +90,7 @@ function DirectionLanding({ direction, homepage = false }: { direction: Directio
         </section>
         <footer className="spectrum-footer direction-wrap">
           <div><span className="direction-brand"><SapiensBrandMark/>Sapiens</span><p>Sapiens · An AI individual</p></div>
-          <nav aria-label="Footer navigation"><Link to="/product">Product</Link>{howLink}<Link to="/research">Research</Link><a href="#direction-contact">Contact us</a></nav>
+          <nav aria-label="Footer navigation"><Link to="/products">Products</Link>{howLink}<Link to="/research">Research</Link><a href="#direction-contact">Contact us</a></nav>
           <p>Sapiens is AI and can make mistakes.</p>
         </footer>
       </main>

@@ -1,3 +1,4 @@
+import { findProduct } from '../../products/registry';
 import { CreationFeatures, type FeatureOverrides } from '../components/features/FeatureSettings';
 import { RateLimitButton } from '../components/shared/RateLimitButton';
 import { secondsRemaining } from '../core/api/rateLimits';
@@ -25,6 +26,7 @@ export function CustomerHomePage() {
   const { analysisAccess } = usePresentation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const requestedProduct = findProduct(params.get('product'));
   const [list, setList] = useState<Sapiens[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState(false);
@@ -48,7 +50,7 @@ export function CustomerHomePage() {
   const heading = useRef<HTMLHeadingElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
-  useEffect(() => { if (params.get('create') === '1') { setDialogOpen(true); setParams({}, { replace: true }); } }, [params, setParams]);
+  useEffect(() => { if (params.get('create') === '1') { setDialogOpen(true); const next = new URLSearchParams(params); next.delete('create'); setParams(next, { replace: true }); } }, [params, setParams]);
 
   const refresh = useCallback(async () => {
     const version = ++fetchVersion.current;
@@ -76,7 +78,7 @@ export function CustomerHomePage() {
       const selected = available.find(item => item.id === individual.id);
       if (!selected) throw new Error('This Sapiens isn’t available to this account.');
       useSapiensStore.getState().setCurrentSapiens(selected, true);
-      navigate('/workspace', { state: justCreated ? { createdName: individual.name } : undefined });
+      navigate(requestedProduct ? '/setup/' + requestedProduct.id : '/experience?open=1', { state: justCreated ? { createdName: individual.name } : undefined });
     } catch {
       if (active.current) setOpenError({ id: individual.id, message: justCreated ? `${individual.name} was created, but we couldn’t open it.` : `We couldn’t open ${individual.name}. Try again or refresh your Sapiens.` });
     } finally { if (active.current) setOpening(null); }
@@ -117,7 +119,7 @@ export function CustomerHomePage() {
         : listError ? <div className="customer-state" role="alert"><h1>We couldn’t load your Sapiens</h1><p>Your list is unavailable right now.</p><button className="customer-secondary" onClick={() => void refresh()}>Try again</button></div>
         : list.length === 0 ? <SapiensEmptyState onCreate={showCreation} headingRef={heading} />
         : <><section className="home-intro" aria-labelledby="customer-home-title">
-          <div><h1 id="customer-home-title" ref={heading} tabIndex={-1}>Your Sapiens</h1><p>Open a Sapien to continue, or create a new one.</p></div>
+          <div><h1 id="customer-home-title" ref={heading} tabIndex={-1}>Your Sapiens</h1><p>{requestedProduct ? 'Choose a Sapien for the ' + requestedProduct.name + ' experience, or create one.' : 'Open a Sapien to continue, or create a new one.'}</p></div>
         </section>
           <h2 className="sr-only">Your individuals</h2>
           <div className="customer-directory-toolbar">
@@ -136,7 +138,7 @@ export function CustomerHomePage() {
       <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" /><Dialog.Content className="customer-surface sapiens-home-screen customer-dialog fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 border p-8 shadow-2xl" onOpenAutoFocus={event => { if (!confirmed && !unknown) { event.preventDefault(); nameInput.current?.focus(); } }} onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : heading.current)?.focus(); }}>
         <SapiensPresence tone="orange" size={40} className="mb-3" />
         <Dialog.Title className="customer-form-title">{confirmed ? `${confirmed.name} was created` : 'Create your Sapiens'}</Dialog.Title>
-        <Dialog.Description className="customer-form-description mt-3">{confirmed ? 'Open this Sapiens to continue. You won’t create another.' : 'Name your AI individual. After creation, we’ll open its workspace.'}</Dialog.Description>
+        <Dialog.Description className="customer-form-description mt-3">{confirmed ? 'Open this Sapiens to continue. You won’t create another.' : 'Name your AI individual. After creation, continue to its experience or setup.'}</Dialog.Description>
         <button className="customer-icon-button absolute right-3 top-3" aria-label="Close creation" disabled={creating || opening !== null} onClick={() => setDialogOpen(false)}><X size={18} /></button>
         {confirmed ? <div><p className="customer-notice" role="status">{openError?.message || 'Opening the workspace…'}</p><div className="customer-form-actions"><button className="customer-secondary" disabled={opening !== null} onClick={inspectHome}>Back to your Sapiens</button><button className="customer-primary" disabled={opening !== null} onClick={() => void openIndividual(confirmed, true)}>{opening ? 'Opening…' : `Open ${confirmed.name}`}</button></div></div>
           : <form onSubmit={submit} noValidate>
