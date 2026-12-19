@@ -1,5 +1,7 @@
 # Product experiences
 
+The public Teaching AI preview lives at `/teaching`. Keep the stub out of the active experience registry until setup and storage are defined.
+
 ## Ownership and dependency rules
 
 The app router composes products; it is not a product. Each product owns its

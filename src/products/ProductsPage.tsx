@@ -5,6 +5,7 @@ import { ThemeToggle } from '../app/components/ThemeToggle';
 import { SapiensBrandMark } from '../app/components/customer/SapiensBrandMark';
 import { useAuth } from '../app/contexts/AuthContext';
 import { products } from './registry';
+import { teaching } from './TeachingAI';
 import '../styles/science-product-theme.css';
 import '../styles/products.css';
 
@@ -26,7 +27,7 @@ export function ProductsPage() {
     <main id="products-main" tabIndex={-1}>
       <h1>Choose your Sapiens experience</h1>
       <ul>
-        {products.map(({ id, name, entryPath, description, Icon }) => (
+        {[...products, teaching].map(({ id, name, entryPath, description, Icon }) => (
           <li key={id}>
             <Link to={entryPath}>
               <Icon size={32} strokeWidth={1.6} aria-hidden="true" />

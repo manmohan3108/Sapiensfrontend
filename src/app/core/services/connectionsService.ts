@@ -36,6 +36,12 @@ export async function connectionFetch<T>(path: string, options?: RequestInit): P
 const collectionPath = (sapienId: number) => `/sapien/${sapienId}/connections`;
 
 export const connectionsService = {
+  prepareApp(sapienId: number, payload: UpdateConnectionPayload): Promise<ConnectionResponse> {
+    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+      method: 'POST', body: JSON.stringify({ ...payload, action: 'prepare_app' }),
+    });
+  },
+
   startAuthorization(sapienId: number, payload: UpdateConnectionPayload): Promise<AuthorizationStart> {
     return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
       method: 'POST', body: JSON.stringify({ ...payload, action: 'start' }),
@@ -52,9 +58,9 @@ export const connectionsService = {
     return connectionFetch(`${collectionPath(sapienId)}/${connectionId}`, { signal });
   },
 
-  confirmAuthorization(sapienId: number, connectionId: number, requestId?: number, approvalHint = ''): Promise<ConnectionResponse> {
+  confirmAuthorization(sapienId: number, connectionId: number, attempt: string, requestId?: number, approvalHint = ''): Promise<ConnectionResponse> {
     return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
-      method: 'POST', body: JSON.stringify({ action: 'confirm', connection_id: connectionId, request_id: requestId, approval_hint: approvalHint }),
+      method: 'POST', body: JSON.stringify({ action: 'confirm', attempt, connection_id: connectionId, request_id: requestId, approval_hint: approvalHint }),
     });
   },
 
@@ -66,6 +72,12 @@ export const connectionsService = {
     return connectionFetch<ConnectionResponse>(collectionPath(sapienId), {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  chatChoices(sapienId: number, connectionId: number): Promise<{ choices: { resource: string; label: string }[] }> {
+    return connectionFetch(`${collectionPath(sapienId)}/${connectionId}`, {
+      method: 'POST', body: JSON.stringify({ action: 'chat_choices' }),
     });
   },
 

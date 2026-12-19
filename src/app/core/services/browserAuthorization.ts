@@ -60,7 +60,16 @@ async function waitForAccount(client: AuthorizationClient, started: Authorizatio
     if (connection.metadata.authorization_attempt !== started.connection.metadata.authorization_attempt)
       throw new ConnectionRequestError('A newer sign-in replaced this attempt. Review the saved account.', connection);
     const stage = connection.metadata.setup_stage;
-    if (stage === 'awaiting_confirmation') return connection;
+    if (stage === 'awaiting_confirmation' || stage === 'consent_returned') return connection;
+    const issues: Record<string, string> = {
+      provider: 'Check the selected work account, provider consent and sample access. For an app installation, check the approved workspace or repository.',
+      approval: 'Microsoft approval is required. Ask a directory administrator to grant consent, then sign in again.',
+      cancelled: 'Microsoft sign-in was cancelled or blocked. Check company policy or request admin approval.',
+      identity: 'Check the signed-in account and its directory user ID. Use the assigned work account.',
+      configuration: 'Check the tenant, app registration, redirect URI and delegated permissions in Entra. For a company app, check the uploaded certificate.',
+    };
+    const issue = issues[String(connection.metadata.sign_in_issue)];
+    if (issue) throw new ConnectionRequestError(issue, connection);
     if (stage !== 'awaiting_sign_in')
       throw new ConnectionRequestError(connection.guidance?.description ?? 'Sign-in did not complete. Review the saved account and try again.', connection);
     await waitForNextCheck(signal);
@@ -85,7 +94,8 @@ export async function authorizeConnection(scope: number | AuthorizationClient, p
     const url = new URL(started.authorization_url);
     if (url.protocol !== 'https:') throw new Error('The service returned an invalid sign-in address.');
     popup.location.href = url.href;
-    onStage('Complete sign-in in the opened window. Access stays disabled until you review and confirm the account here.');
+    onStage(payload.admin_consent ? 'Complete admin approval in Microsoft. You will sign in with the work account separately.'
+      : 'Complete sign-in in the opened window, then return here to review and confirm the account.');
     return await waitForAccount(client, started, signal);
   } catch (error) {
     if (started) {

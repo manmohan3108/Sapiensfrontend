@@ -22,6 +22,8 @@ export interface ConnectionProvider {
   setup?: ConnectionGuidance | null;
   disconnect_notice?: string;
   fields: ProviderField[];
+  provider_login?: { fields: ProviderField[]; enabled: boolean; note: string; installations?: Record<string, string> };
+  browser_setup?: { shared: boolean; redirect_uri: string; fields: ProviderField[]; permissions?: string };
   capabilities?: { tools: boolean; notifications: boolean; subscriptions: boolean; messaging: boolean; key_generation?: boolean; browser_authorization?: boolean };
 }
 

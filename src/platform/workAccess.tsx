@@ -12,10 +12,20 @@ export interface WorkItem {
   workspace: string;
   actor: string;
   target: string;
+  sample_file?: string;
+  pages?: string[];
   allow_send: boolean;
+  profile: string;
+  can_reconnect: boolean;
+  app_mode?: 'shared' | 'company';
+  app_id?: string;
+  reconnect?: boolean;
+  receiving?: boolean;
+  receive_available?: boolean;
+  certificate_expiry?: string;
   revision: number;
   state: 'waiting' | 'review' | 'ready' | 'closed' | 'repair';
-  identity?: { displayName?: string; id: string };
+  identity?: { displayName?: string; id: string; mail?: string; userPrincipalName?: string; username?: string };
   verified_at?: string;
   form?: ConnectionProvider;
   connection?: SapiensConnection;
@@ -64,13 +74,22 @@ export function WorkRow({ item, children }: { item: WorkItem; children: ReactNod
       <h3 className="font-semibold">{item.label}</h3>
       <span className="text-sm text-sp-muted">{labels[item.state]}</span>
     </div>
-    <p>{item.allow_send ? 'Read and send Teams chat messages' : 'Read only'}</p>
+    {item.reconnect && item.provider === 'ssh' && <p>Install the new public key alongside the old one. Remove the old key from the server after approval.</p>}
+    {item.reconnect && <p>Renewing the existing account. The current connection stays in place until approval.</p>}
+    <p>{item.provider === 'ssh' ? 'Command access limited by the server account' :
+      item.provider === 'github' ? 'Read files and issues in one repository' :
+      item.provider === 'gdrive' ? 'Read all files available to the assigned Google account' :
+      item.provider === 'work_browser' ? 'Read approved text pages only' :
+      item.allow_send ? (item.provider === 'm365' ? 'Send Teams chats and read the selected services' : 'Read and send messages') : 'Read only'}</p>
     {item.workspace && <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
       <dt className="text-sp-muted">{item.provider === 'm365' ? 'Tenant' : 'Site'}</dt><dd>{item.workspace}</dd>
-      <dt className="text-sp-muted">Sample resource</dt><dd>{item.target}</dd>
-      <dt className="text-sp-muted">Account ID</dt><dd>{item.actor}</dd>
+      {item.app_mode && <><dt className="text-sp-muted">Microsoft app</dt>
+        <dd className="break-all">{item.app_mode === 'company' ? 'Company' : 'Sapiens'} · {item.app_id}</dd></>}
+      <dt className="text-sp-muted">Sample resource</dt><dd className="break-all">{item.target}{item.sample_file && '/' + item.sample_file}</dd>
+      {item.pages && <><dt className="text-sp-muted">Allowed pages</dt><dd className="break-words">{item.pages.join(', ')}</dd></>}
+      {item.actor && <><dt className="text-sp-muted">Account ID</dt><dd className="break-all">{item.actor}</dd></>}
     </dl>}
-    {item.identity && item.verified_at && <p>Verified {item.identity.displayName || item.identity.id} · Sample read passed {new Date(item.verified_at).toLocaleString()}</p>}
+    {item.identity && item.verified_at && <p className="break-words">Verified {item.identity.mail || item.identity.userPrincipalName || item.identity.username || item.identity.displayName || item.identity.id} · Access checked {new Date(item.verified_at).toLocaleString()}</p>}
     {children}
   </section>;
 }

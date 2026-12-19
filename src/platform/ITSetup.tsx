@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import { Dialog, DialogContent } from '../app/components/ui/dialog';
 import { ProviderForm } from '../app/components/connections/ProviderForm';
 import { authorizeConnection } from '../app/core/services/browserAuthorization';
-import { connectionFetch } from '../app/core/services/connectionsService';
+import { connectionFetch, ConnectionRequestError } from '../app/core/services/connectionsService';
 import type { SapiensConnection, UpdateConnectionPayload } from '../app/types/connectionTypes';
 import { useChecklist, WorkRow, type Grant, type WorkItem } from './workAccess';
 import '../styles/connections.css';
@@ -22,7 +22,7 @@ function Checklist({ path }: { path: string }) {
     {error ? <><p role="alert">{error}</p><button onClick={() => void reload()}>Retry</button></>
       : !data ? <p role="status">Loading checklist…</p> : <>
         <h2>{submitted === data.items.length ? 'Setup submitted' : submitted + ' of ' + data.items.length + ' submitted'}</h2>
-        <p>Create or assign a dedicated account for {data.name} in each service. Grant only the access needed. Use that account to sign in here.</p>
+        <p>Use a dedicated work account for {data.name} or install the requested app. Grant only the access shown.</p>
         <p>Return with this link until {new Date(data.expires_at).toLocaleString()}. The owner approves each account.</p>
         {data.items.map(item => <WorkRow key={item.id} item={item}>
           {item.form && <button className="setup-primary" onClick={() => select(item)}>{item.connection ? 'Resume ' : 'Set up '}{item.label}</button>}
@@ -33,8 +33,9 @@ function Checklist({ path }: { path: string }) {
 }
 
 function SetupForm({ item, path, close }: { item: WorkItem; path: string; close: () => void }) {
-  const [account, setAccount] = useState<SapiensConnection | undefined>(
-    item.connection?.metadata.setup_stage === 'awaiting_confirmation' ? item.connection : undefined);
+  const [candidate, setCandidate] = useState(item.connection);
+  const [replacing, setReplacing] = useState(false);
+  const account = replacing ? undefined : candidate;
   const [form, setForm] = useState(item.form!);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState('');
@@ -50,33 +51,85 @@ function SetupForm({ item, path, close }: { item: WorkItem; path: string; close:
     const post = <T,>(body: object) => connectionFetch<T>(path, {
       method: 'POST', body: JSON.stringify(body), signal: controller.signal,
     });
+    const showCandidate = (result: SapiensConnection) => {
+      setCandidate(result);
+      setReplacing(false);
+      setForm(previous => ({ ...previous, fields: previous.fields.map(field => ({
+        ...field, default: field.name === 'workspace' ? result.workspace :
+          typeof result.metadata[field.name] === 'string' ? String(result.metadata[field.name]) : payload[field.name] ?? field.default,
+      })) }));
+    };
     try {
-      if (!confirm && item.form?.capabilities?.browser_authorization) {
-        const result = await authorizeConnection({
-          startAuthorization: values => post({ ...values, action: 'start' }),
-          get: (_, signal) => connectionFetch<{ connection: SapiensConnection }>(path, { signal }),
-          cancelAuthorization: (_, state) => connectionFetch(path, {
-            method: 'POST', body: JSON.stringify({ action: 'cancel', state }),
-          }),
-        }, payload, controller.signal, setStage);
-        setForm(previous => ({ ...previous, fields: previous.fields.map(field => ({
-          ...field, default: payload[field.name] ?? field.default,
-        })) }));
-        setAccount(result);
+      if (item.provider === 'work_browser') {
+        if (!account || account.metadata.setup_stage === 'browser_pending' || payload.action === 'open_browser') {
+          const popup = window.open('about:blank', '_blank');
+          if (!popup) throw new Error('Allow the sign-in window, then try again.');
+          popup.opener = null;
+          try {
+            const result = await post<{ connection: SapiensConnection; login_url: string }>({
+              ...payload, action: 'open_browser', connection_id: account?.id,
+            });
+            const url = new URL(result.login_url);
+            if (url.protocol !== 'https:' || !url.hostname.endsWith('.browserbase.com')) throw new Error('Invalid sign-in address.');
+            popup.location.replace(url.href);
+            showCandidate(result.connection);
+          } catch (error) {
+            popup.close();
+            throw error;
+          }
+        } else {
+          const submit = () => post<{ closing?: boolean }>({ action: 'submit', connection_id: account.id });
+          if ((await submit()).closing) {
+            setStage('Saving the browser login…');
+            await new Promise(resolve => window.setTimeout(resolve, 3500));
+            controller.signal.throwIfAborted();
+            if ((await submit()).closing) throw new Error('The browser is still closing. Wait a moment and verify again.');
+          }
+          close();
+        }
+      } else if (payload.action === 'generate_key') {
+        const result = await post<{ connection: SapiensConnection; form: typeof form }>(payload);
+        setCandidate(result.connection);
+        setForm(result.form);
+      } else if (!confirm && item.form?.capabilities?.browser_authorization) {
+        const values: UpdateConnectionPayload = { ...payload, revision: item.revision };
+        if (candidate) {
+          values.connection_id = candidate.id;
+          values.replace = replacing || (item.provider === 'm365' && !candidate.metadata.app_mode);
+          if (typeof candidate.metadata.authorization_attempt === 'string')
+            values.previous_attempt = candidate.metadata.authorization_attempt;
+        }
+        const result = payload.action === 'prepare_app'
+          ? (await post<{ connection: SapiensConnection }>(values)).connection
+          : await authorizeConnection({
+            startAuthorization: values => post({ ...values, action: 'start' }),
+            get: (_, signal) => connectionFetch<{ connection: SapiensConnection }>(path, { signal }),
+            cancelAuthorization: (_, state) => connectionFetch(path, {
+              method: 'POST', body: JSON.stringify({ action: 'cancel', state }),
+            }),
+          }, values, controller.signal, setStage);
+        showCandidate(result);
       } else {
-        await post({ ...payload, action: 'submit', attempt: account?.metadata.authorization_attempt });
+        await post({ ...payload, action: 'submit', connection_id: account?.id, attempt: account?.metadata.authorization_attempt });
         close();
       }
     } catch (cause) {
+      if (cause instanceof ConnectionRequestError && cause.connection) {
+        showCandidate(cause.connection);
+      }
       setError(cause instanceof Error ? cause.message : 'Check the work account and retry.');
       if (!confirm) throw cause;
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setStage(''); }
   };
   return <Dialog open onOpenChange={open => { if (!open && (!busy || stage)) close(); }}>
     <DialogContent className="product-surface science-product-theme connections-dialog product-dialog max-h-[85dvh] overflow-y-auto border-sp-line bg-sp-panel text-sp-ink">
-      <ProviderForm key={String(account?.metadata.authorization_attempt)} delegated provider={form}
+      <ProviderForm key={String(account?.id) + '-' + String(account?.metadata.authorization_attempt)} delegated provider={form}
         connection={account} busy={busy} onCancel={close} onSubmit={run}
-        onConfirm={() => run({}, true)} onRevise={() => { setAccount(undefined); setError(''); }} />
+        onConfirm={() => run({}, true)} onRevise={item.reconnect ? undefined : () => { setReplacing(true); setError(''); }} />
+      {item.provider === 'work_browser' && account && account.metadata.setup_stage !== 'browser_pending' && <>
+        <p role="status">Finish signing in on the other tab, then verify here. Reopening an expired session starts a new sign-in.</p>
+        <button type="button" disabled={busy} className="underline" onClick={() => void run({ action: 'open_browser', workspace: account.workspace, resume: true }).catch(() => undefined)}>Reopen secure browser</button>
+      </>}
       {stage && <p role="status">{stage}</p>}
       {error && <p role="alert">{error}</p>}
     </DialogContent>

@@ -121,7 +121,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const links = destinations.map(item => <Link key={item.id} to={hrefFor(item)} aria-current={area === item.id ? 'page' : undefined} onClick={event => follow(event, item)}>
     {item.id === 'directory' && <LayoutGrid size={16} aria-hidden="true" />}
     {item.id === 'connections' && pendingConnections != null && pendingConnections > 0
-      ? <span className="app-connection-label">{item.label}<span className="app-request-badge" aria-hidden="true">{pendingConnections > 99 ? '99+' : pendingConnections}</span><span className="sr-only"> — {pendingConnections} pending connection {pendingConnections === 1 ? 'request' : 'requests'} requiring your action</span></span>
+      ? <span className="app-connection-label">{item.label}<span className="app-request-badge" aria-hidden="true">{pendingConnections > 99 ? '99+' : pendingConnections}</span><span className="sr-only"> — {pendingConnections} connection {pendingConnections === 1 ? 'item needs' : 'items need'} your attention</span></span>
       : item.label}
   </Link>);
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
