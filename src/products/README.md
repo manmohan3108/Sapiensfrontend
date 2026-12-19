@@ -40,6 +40,12 @@ Employee currently reuses the shared workspace; Memory reuses the existing
 companion and voice functionality. They do not yet have dedicated operational
 dashboards, company membership or clinical/caregiver features.
 
+General and Memory display all registered setup steps together. One explicit
+action saves the ordered step IDs and opens the selected product. Employee
+embeds the same work-access checklist used at /employee/access. IT enters site,
+actor and sample resource details using the shared connection form at the
+recipient-bound /it/setup/:grantId route. Approval remains with the owner.
+
 The public /products directory links to each registered entryPath without requiring
 a session. The signed-in /experience selector manages a specific Sapien. A direct
 setup link keeps its product through initial selection or the picker directory link.

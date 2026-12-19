@@ -8,8 +8,9 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   const fallback = sapiensDirectoryPath(user.role);
   if (typeof requested !== 'string' || !requested.startsWith('/') || /[\\\s]/.test(requested) || requested.startsWith('//')) return fallback;
   const [path, query = ''] = requested.split('?');
+  if (/^\/it\/setup\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)) return requested;
   if (path.includes('%') || path.includes('#')) return fallback;
-  if (['/', '/workspace', '/companion', '/connections', '/integrations'].includes(path) && !query) return path;
+  if (['/', '/workspace', '/companion', '/connections', '/integrations', '/employee/access'].includes(path) && !query) return path;
   if (user.role === 'admin' && path === '/admin') return requested;
   if (canAnalyzeAndSimulate(user)) {
     if (/^\/analyse(?:\/[^/?#]+)?$/.test(path)) return requested;

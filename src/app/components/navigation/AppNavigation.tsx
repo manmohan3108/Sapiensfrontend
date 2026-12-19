@@ -13,7 +13,7 @@ import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
 import { selectionStorage } from '../../core/auth/selectionStorage';
 import type { Sapiens } from '../../types/sapiensTypes';
-import { findProduct } from '../../../products/registry';
+import { findProduct, products } from '../../../products/registry';
 import { appArea, appDestinations, destinationAfterSwitch, simulationLabPath } from '../../core/navigation/appNavigation';
 import { useNavigationMemory } from './NavigationState';
 import { useSelectSapien } from './useSelectSapien';
@@ -32,7 +32,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const location = useLocation();
   const mobile = useIsMobile();
   const companion = location.pathname === '/companion' || location.pathname === '/memory/companion';
-  const personalChat = companion || (mobile && location.pathname === '/workspace');
+  const personalChat = companion || (mobile && appArea(location.pathname) === 'workspace');
   const memory = useNavigationMemory();
   const [menu, setMenu] = useState(false);
   const [featuresOpen, setFeaturesOpen] = useState(false);
@@ -63,15 +63,22 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const setupProduct = location.pathname.startsWith('/setup/')
     ? findProduct(location.pathname.slice('/setup/'.length)) : undefined;
   // The first selection should honor the requested page. Later switches use the new Sapien's saved experience.
-  const initialDestination = !selected && area === 'experience'
+  const initialDestination = !selected && (area === 'experience' || area === 'work-access')
     ? setupProduct ? '/setup/' + setupProduct.id : location.pathname + location.search
     : undefined;
   useNavigationScroll(page, `${area === 'directory' ? 'directory' : selected?.id || 'none'}:${location.pathname}${location.search}`);
   const isRun = /^\/admin\/simulations\/[^/]+\/world(?:\/|$)/.test(location.pathname);
   const { adminView: admin, analysisAccess } = usePresentation();
   const accountName = user?.profile?.preferred_name || [user?.profile?.first_name, user?.profile?.last_name].filter(Boolean).join(' ') || user?.username || 'Account';
+  const product = setupProduct ?? products.find(item =>
+    item.destination === location.pathname || item.accessPath === location.pathname);
   const destinations = appDestinations(admin, analysisAccess)
-    .filter(item => !companion || ['directory', 'experience', 'workspace', 'companion'].includes(item.id));
+    .filter(item => product?.id === 'memory' ? ['directory', 'experience', 'companion'].includes(item.id)
+      : product?.accessPath ? !['companion', 'integrations'].includes(item.id)
+      : !companion || ['directory', 'experience', 'workspace', 'companion'].includes(item.id));
+  if (product?.accessPath) destinations.splice(3, 0, {
+    id: 'work-access', label: 'Work access', path: product.accessPath, needsSapien: true,
+  });
   const keyFor = (id: string) => `${admin ? 'admin' : 'customer'}:${selected?.id || 'none'}:${id}`;
 
   useEffect(() => {
@@ -102,11 +109,13 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     : target.path;
   const hrefFor = (item: typeof destinations[number]) => item.id === 'simulations'
     ? simulationLabPath(selected?.id, selected?.name, area === 'analyse' ? location.pathname : '/workspace')
+    : product && item.id === 'experience' ? '/setup/' + product.id
+    : product && appArea(product.destination) === item.id ? product.destination
     : memory.destinations.get(keyFor(item.id)) || item.path;
   const follow = (event: MouseEvent<HTMLAnchorElement>, item: typeof destinations[number]) => {
     // Preserve native open-in-new-tab behaviour; the destination guard also offers a picker.
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && item.needsSapien && !selected) {
-      event.preventDefault(); openPicker(item.path);
+      event.preventDefault(); openPicker(hrefFor(item));
     } else setMenu(false);
   };
   const links = destinations.map(item => <Link key={item.id} to={hrefFor(item)} aria-current={area === item.id ? 'page' : undefined} onClick={event => follow(event, item)}>

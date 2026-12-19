@@ -6,6 +6,6 @@ const Privacy = lazyView(() => import('./onboarding').then(module => ({ default:
 const Review = lazyView(() => import('./onboarding').then(module => ({ default: module.Review })));
 export const memory = {
   id: 'memory', name: 'Memory companion', description: 'Personal conversations, remembered context and voice.',
-  Icon: AudioLines, entryPath: '/memory', destination: '/memory/companion', version: 1,
+  Icon: AudioLines, entryPath: '/memory', destination: '/memory/companion', singlePage: true, version: 1,
   steps: [{ id: 'introduction', label: 'Your companion', Content: Introduction }, { id: 'privacy', label: 'Sharing', Content: Privacy }, { id: 'review', label: 'First conversation', Content: Review }],
 } satisfies ProductManifest;

@@ -35,14 +35,28 @@ function waitForNextCheck(signal: AbortSignal): Promise<void> {
   });
 }
 
-async function waitForAccount(sapienId: number, started: AuthorizationStart,
+interface AuthorizationClient {
+  startAuthorization(payload: UpdateConnectionPayload): Promise<AuthorizationStart>;
+  get(connectionId: number, signal: AbortSignal): Promise<{ connection: SapiensConnection }>;
+  cancelAuthorization(connectionId: number, state: string): Promise<unknown>;
+}
+
+function ownerClient(sapienId: number): AuthorizationClient {
+  return {
+    startAuthorization: payload => connectionsService.startAuthorization(sapienId, payload),
+    get: (id, signal) => connectionsService.get(sapienId, id, signal),
+    cancelAuthorization: (id, state) => connectionsService.cancelAuthorization(sapienId, id, state),
+  };
+}
+
+async function waitForAccount(client: AuthorizationClient, started: AuthorizationStart,
   signal: AbortSignal): Promise<SapiensConnection> {
   const deadline = Date.now() + 10 * 60 * 1000;
   // Read-only status checks survive providers that detach a popup's opener.
   // Never repeat token exchange or infer cancellation from popup.closed alone.
   while (Date.now() < deadline) {
     signal.throwIfAborted();
-    const { connection } = await connectionsService.get(sapienId, started.connection.id, signal);
+    const { connection } = await client.get(started.connection.id, signal);
     if (connection.metadata.authorization_attempt !== started.connection.metadata.authorization_attempt)
       throw new ConnectionRequestError('A newer sign-in replaced this attempt. Review the saved account.', connection);
     const stage = connection.metadata.setup_stage;
@@ -55,8 +69,9 @@ async function waitForAccount(sapienId: number, started: AuthorizationStart,
 }
 
 /** The backend receives OAuth codes and tokens; this browser observes safe account status only. */
-export async function authorizeConnection(sapienId: number, payload: UpdateConnectionPayload,
+export async function authorizeConnection(scope: number | AuthorizationClient, payload: UpdateConnectionPayload,
   signal: AbortSignal, onStage: (stage: string) => void): Promise<SapiensConnection> {
+  const client = typeof scope === 'number' ? ownerClient(scope) : scope;
   const popup = window.open('about:blank', '_blank', 'popup,width=640,height=760');
   if (!popup) throw new Error('Allow the sign-in window in your browser, then try again.');
   let started: AuthorizationStart | undefined;
@@ -65,17 +80,17 @@ export async function authorizeConnection(sapienId: number, payload: UpdateConne
     onStage('Preparing secure sign-in…');
     const binding = await bindBrowser(popup, signal);
     signal.throwIfAborted();
-    started = await connectionsService.startAuthorization(sapienId, { ...payload, browser_binding: binding });
+    started = await client.startAuthorization({ ...payload, browser_binding: binding });
     signal.throwIfAborted();
     const url = new URL(started.authorization_url);
     if (url.protocol !== 'https:') throw new Error('The service returned an invalid sign-in address.');
     popup.location.href = url.href;
     onStage('Complete sign-in in the opened window. Access stays disabled until you review and confirm the account here.');
-    return await waitForAccount(sapienId, started, signal);
+    return await waitForAccount(client, started, signal);
   } catch (error) {
     if (started) {
       // Cancellation is scoped to this exact attempt; a completed or newer attempt is untouched.
-      await connectionsService.cancelAuthorization(sapienId, started.connection.id, started.state).catch(() => undefined);
+      await client.cancelAuthorization(started.connection.id, started.state).catch(() => undefined);
       if (!(error instanceof ConnectionRequestError))
         throw new ConnectionRequestError(error instanceof Error ? error.message : 'Sign-in stopped.', started.connection);
     }

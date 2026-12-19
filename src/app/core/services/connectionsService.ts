@@ -20,7 +20,7 @@ export class ConnectionRequestError extends Error {
   }
 }
 
-async function connectionFetch<T>(path: string, options?: RequestInit): Promise<T> {
+export async function connectionFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(`${apiConfig.baseUrl}${path}`, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...options?.headers },

@@ -72,7 +72,7 @@ function SessionLoading() {
   return <div className="grid min-h-screen place-items-center bg-background text-muted-foreground"><div role="status" className="flex items-center gap-3 text-sm"><Loader2 aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none" />Restoring your session…</div></div>;
 }
 
-export function ProtectedRoute({ roles, analysis = false, selection = true }: { roles?: UserRole[]; analysis?: boolean; selection?: boolean }) {
+export function ProtectedRoute({ roles, analysis = false, selection = true, standalone = false }: { standalone?: boolean; roles?: UserRole[]; analysis?: boolean; selection?: boolean }) {
   const { status, user } = useAuth();
   const presentation = usePresentation();
   const location = useLocation();
@@ -80,6 +80,7 @@ export function ProtectedRoute({ roles, analysis = false, selection = true }: { 
   if (!user) return <Navigate to={authLink('/login', location.pathname + location.search)} replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to="/access-denied" replace />;
   if (analysis && !canAnalyzeAndSimulate(user)) return <Navigate to="/access-denied" replace />;
+  if (standalone) return <Outlet key={user.user_id} />;
   const customerPreview = user.role === 'admin' && presentation.customerPreview;
   const adminView = user.role === 'admin' && presentation.adminView;
   if (customerPreview && roles?.includes('admin')) return <Navigate to="/home" replace />;

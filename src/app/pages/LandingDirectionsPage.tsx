@@ -58,7 +58,11 @@ function DirectionLanding({ direction, homepage = false }: { direction: Directio
   const [graphOpen, setGraphOpen] = useState(false);
   const environment = direction.id === 'forest' || direction.id === 'workshop' || direction.id === 'science' ? direction.id : undefined;
   const { user } = useAuth();
-  const destination = user ? user.role === 'admin' ? '/admin' : '/home' : '/login?next=%2Fhome';
+  const [params] = useSearchParams();
+  const general = homepage && params.get('product') === 'general';
+  const destination = general
+    ? user ? '/home?product=general' : '/login?next=%2Fhome%3Fproduct%3Dgeneral'
+    : user ? user.role === 'admin' ? '/admin' : '/home' : '/login?next=%2Fhome';
   const action = user ? 'Open your Sapiens' : 'Log in to create your Sapiens';
   const cta = <Link className="direction-cta" to={destination}>{action}<ArrowUpRight size={18}/></Link>;
   const howLink = <a href="#layered-chapters">How it works</a>;
@@ -76,7 +80,7 @@ function DirectionLanding({ direction, homepage = false }: { direction: Directio
         <nav aria-label="Main navigation">
           <Link to="/products">Products</Link>{howLink}<Link to="/research">Research</Link><a href="#direction-contact">Contact us</a>
           <ThemeToggle className="layered-theme-toggle"/>
-          <Link to={user ? destination : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}<ArrowUpRight size={15}/></Link>
+          <Link to={user || general ? destination : '/login'}>{user ? 'Your Sapiens' : 'Sign in'}<ArrowUpRight size={15}/></Link>
         </nav>
       </header>
       <main id="direction-main">

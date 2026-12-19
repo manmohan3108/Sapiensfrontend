@@ -30,8 +30,11 @@ function RoleHome() {
   return adminView && !findProduct(params.get('product')) ? <Navigate to="/admin" replace /> : <CustomerHomePage key={user?.user_id} />;
 }
 
+const ITSetup = lazyView(() => import('../platform/ITSetup').then(module => ({ default: module.ITSetup })));
+
 export const router = createBrowserRouter([
   ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
+  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },

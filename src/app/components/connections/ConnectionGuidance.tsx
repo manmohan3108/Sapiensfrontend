@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import type { ConnectionGuidance as Guidance } from '../../types/connectionTypes';
 import { ConnectionHelp } from './ConnectionHelp';
 
-function PublicConnectionValue({ label, value, help_text }: { label: string; value: string; help_text: string }) {
+export function PublicConnectionValue({ label, value, help_text }: { label: string; value: string; help_text: string }) {
   const id = useId();
   const [message, setMessage] = useState('');
   const copy = async () => {

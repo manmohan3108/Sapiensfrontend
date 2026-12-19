@@ -78,6 +78,7 @@ export interface SapiensConnectionRequest {
 }
 
 export interface ConnectionsResponse {
+  managed?: boolean;
   sapien_id: number;
   connections: SapiensConnection[];
   requests: SapiensConnectionRequest[];

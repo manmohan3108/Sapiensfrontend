@@ -49,7 +49,7 @@ function AccountStatus({ account }: { account: SapiensConnection }) {
   </span>;
 }
 
-function ProviderSetup({ provider }: { provider: ConnectionProvider }) {
+function ProviderSetup({ provider, sapienId }: { provider: ConnectionProvider; sapienId: number }) {
   return <li className="integrations-provider">
     <details>
       <summary>
@@ -63,8 +63,7 @@ function ProviderSetup({ provider }: { provider: ConnectionProvider }) {
         <h4>{provider.setup?.title || `Connect ${provider.label}`}</h4>
         {provider.setup?.description && <p>{provider.setup.description}</p>}
         {Boolean(provider.setup?.steps.length) && <ul>{provider.setup?.steps.map((step, index) => <li key={index}>{step}</li>)}</ul>}
-        <p>Choose {provider.label} on the Connections page to continue setup.</p>
-        <Link className="integrations-button is-primary" to="/connections">Open connection setup<span className="sr-only"> for {provider.label}</span></Link>
+        <Link className="integrations-button is-primary" to={`/connections?sapien=${sapienId}&provider=${provider.id}`}>Open connection setup<span className="sr-only"> for {provider.label}</span></Link>
       </div>
     </details>
   </li>;
@@ -83,7 +82,7 @@ function ToolsOverview({ data, name }: { data: ConnectionsResponse; name: string
           <div className="integrations-row-copy"><h3>{name} needs access to {label(request.provider)}</h3>
             <p>{request.reason || 'Review this request before choosing an account.'}</p>
           </div>
-          <Link className="integrations-button" to="/connections" aria-label={`Review request for ${label(request.provider)}`}>Review request</Link>
+          <Link className="integrations-button" to={`/connections?sapien=${data.sapien_id}&request=${request.id}`} aria-label={`Review request for ${label(request.provider)}`}>Review request</Link>
         </li>)}
         {attention.map(account => <li className="integrations-row" key={`account-${account.id}`}>
           <ProviderIcon provider={account.provider} />
@@ -94,7 +93,7 @@ function ToolsOverview({ data, name }: { data: ConnectionsResponse; name: string
             </>}
             {notificationsNeedAttention(account) && <p>Incoming messages need attention. Open the connection to review its notification settings and recovery guidance.</p>}
           </div>
-          <Link className="integrations-button" to="/connections" aria-label={`Review connection for ${account.account_label || label(account.provider)}`}>Review connection</Link>
+          <Link className="integrations-button" to={data.managed ? "/connections" : `/connections?sapien=${data.sapien_id}&account=${account.id}`} aria-label={`Review connection for ${account.account_label || label(account.provider)}`}>Review connection</Link>
         </li>)}
       </ul>
       <p className="integrations-section-note">Review requests and accounts on the Connections page.</p>
@@ -115,12 +114,13 @@ function ToolsOverview({ data, name }: { data: ConnectionsResponse; name: string
             {account.metadata.read_only === true && <span className="integrations-access">Read only</span>}
           </div>
           <div className="integrations-row-actions"><AccountStatus account={account} />
-            <Link className="integrations-button" to="/connections" aria-label={`Manage ${account.account_label || label(account.provider)}`}>Manage</Link>
+            <Link className="integrations-button" to={data.managed ? "/connections" : `/connections?sapien=${data.sapien_id}&account=${account.id}`} aria-label={`Manage ${account.account_label || label(account.provider)}`}>Manage</Link>
           </div>
         </li>)}</ul>
       </>}
     </section>
 
+    {data.managed ? <Link className="integrations-button is-primary" to="/employee/access">Manage dedicated work accounts</Link> :
     <section className="integrations-section" aria-labelledby="integrations-add-title">
       <h2 id="integrations-add-title">Add tools</h2>
       <p className="integrations-section-note">Connect only what {name} needs. You can add another account for a service you already use.</p>
@@ -129,10 +129,10 @@ function ToolsOverview({ data, name }: { data: ConnectionsResponse; name: string
           const providers = data.providers.filter(provider => (presentation[provider.id]?.category ?? 'Other tools') === category);
           if (!providers.length) return null;
           return <div className="integrations-category" key={category}><h3>{category}</h3>
-            <ul className="integrations-list">{providers.map(provider => <ProviderSetup key={provider.id} provider={provider} />)}</ul>
+            <ul className="integrations-list">{providers.map(provider => <ProviderSetup sapienId={data.sapien_id} key={provider.id} provider={provider} />)}</ul>
           </div>;
         })}
-    </section>
+    </section>}
   </>;
 }
 

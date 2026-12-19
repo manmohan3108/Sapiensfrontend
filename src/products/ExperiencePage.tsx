@@ -24,29 +24,34 @@ function ExperienceSetup({ sapienId, name }: { sapienId: string; name: string })
     return <Navigate to={destination} replace state={location.state} />;
   }
   const issue = error || contractError || (data && !product ? 'This product experience is not supported by this frontend.' : '');
-  const step = product?.steps[steps.length];
-  const Content = step?.Content;
   const active = data?.configured && data.product === product?.id;
+  const step = product?.steps[steps.length];
+  const Content = active || !steps.length ? step?.Content : product?.steps[0]?.Content;
+  const opening = product?.singlePage || !step || (active && steps.length === (product?.steps.length ?? 0) - 1);
+  const action = opening ? (product?.id === 'memory' ? 'Open companion' : 'Open workspace')
+    : !active && steps.length ? 'Resume setup' : step?.id === 'tools' ? 'Continue to first task' : 'Continue';
   const advance = async () => {
     if (!product || !data) return;
-    const next = !active ? steps : step ? [...steps, step.id] : steps;
+    const next = product.singlePage ? product.steps.map(item => item.id)
+      : !active && steps.length ? steps : step ? [...steps, step.id] : steps;
     const result = await save(product.id, product.version, next);
-    if (result && active && next.length === product.steps.length) navigate(product.destination, { state: location.state });
+    if (result && next.length === product.steps.length) navigate(product.destination, { state: location.state });
   };
   return <main className="product-surface science-product-theme product-setup">
     <header><p>Experience for {name}</p><h1>{product?.name ?? 'Choose an experience'}</h1></header>
     {issue ? <div role="alert"><p>{issue}</p><button onClick={reload}>Reload setup</button></div>
       : !data ? <p role="status">Loading setup…</p>
       : product && <section aria-label="Setup">
-        <ol className="setup-steps">{product.steps.map((item, index) => <li key={item.id} aria-current={index === steps.length ? 'step' : undefined}>
+        {!product.singlePage && <ol className="setup-steps">{product.steps.map((item, index) => <li key={item.id} aria-current={index === steps.length ? 'step' : undefined}>
           <span aria-hidden="true">{index < steps.length ? '✓' : index + 1}</span>{item.label}
-        </li>)}</ol>
+        </li>)}</ol>}
         <div className="setup-content">
-          {Content ? <Content /> : <><h2>Setup reviewed</h2><p>You can continue with {name}. Connected tools retain their own access and verification status.</p></>}
+          {product.singlePage ? product.steps.map(({ id, Content: Section }) => <Section key={id} />)
+            : Content ? <Content /> : <><h2>Setup reviewed</h2><p>You can continue with {name}. Connected tools retain their own access and verification status.</p>{product.accessPath && <Link to={product.accessPath}>Manage work access</Link>}</>}
         </div>
         {!active && <p>Use this experience for {name}. Existing memories, tools and progress in other experiences are preserved.</p>}
-        <button className="setup-primary" disabled={busy} onClick={() => void advance()}>
-          {busy ? 'Saving…' : !active ? 'Use this experience' : !step ? 'Open experience' : steps.length === product.steps.length - 1 ? 'Finish setup and open' : 'Continue'}
+        <button className={active && step?.id === 'tools' ? '' : 'setup-primary'} disabled={busy} onClick={() => void advance()}>
+          {busy ? 'Saving…' : action}
         </button>
         <span className="sr-only" role="status">{busy ? 'Saving setup progress…' : ''}</span>
       </section>}

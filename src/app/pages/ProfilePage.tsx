@@ -1,3 +1,4 @@
+import { PublicConnectionValue } from '../components/connections/ConnectionGuidance';
 import { authDestination } from '../core/auth/navigation';
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -41,6 +42,9 @@ export function ProfilePage() {
   return <main className="account-profile product-surface science-product-theme">
     <div className="account-profile-content">
       <h1>My profile</h1>
+      {user && <details><summary className="cursor-pointer">Account ID for IT setup</summary>
+        <PublicConnectionValue label="Account ID" value={String(user.user_id)} help_text="Share this ID with the teammate inviting you to set up work accounts." />
+      </details>}
       <p>Help your Sapiens know who you are. These optional details are shared with your Sapiens when they next think or respond.</p>
       <form onSubmit={submit} aria-busy={busy}>
         {recovery && !saved && <p role="alert">Your account was created, but we couldn’t confirm your optional details were saved. Your entries are below; check them and select Save profile. {recovery.profileSaveError}</p>}

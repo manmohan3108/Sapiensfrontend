@@ -11,6 +11,8 @@ export interface ProductManifest {
   Icon: import('lucide-react').LucideIcon;
   entryPath: string;
   destination: string;
+  accessPath?: string;
+  singlePage?: boolean;
   version: number;
   steps: readonly OnboardingStep[];
 }
