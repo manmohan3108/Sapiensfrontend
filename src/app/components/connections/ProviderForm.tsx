@@ -3,13 +3,14 @@ import { AlertCircle, CheckCircle2, Clock3, KeyRound, Loader2, XCircle } from 'l
 import { RateLimitButton } from '../shared/RateLimitButton';
 import { secondsRemaining } from '../../core/api/rateLimits';
 import { DialogDescription, DialogTitle } from '../ui/dialog';
+import { connectionFetch, ConnectionRequestError } from '../../core/services/connectionsService';
 import { usesBrowserAuthorization } from '../../core/services/browserAuthorization';
-import { microsoftSetupPayload, teamsChatId } from '../../core/services/microsoftSetup';
+import { microsoftIssues, microsoftSetupPayload, teamsChatId } from '../../core/services/microsoftSetup';
 import { MicrosoftApp } from './MicrosoftApp';
 import { ConnectionFields } from './ConnectionFields';
 import { ConnectionGuidance } from './ConnectionGuidance';
 import { connectionAccountLabel, ConnectionAccountDetails } from './ConnectionDetails';
-import type { ConnectionFormValue, ConnectionProvider, CreateConnectionPayload, SapiensConnection, SapiensConnectionRequest, UpdateConnectionPayload } from '../../types/connectionTypes';
+import type { ConnectionFormValue, ConnectionProvider, ProviderField, CreateConnectionPayload, SapiensConnection, SapiensConnectionRequest, UpdateConnectionPayload } from '../../types/connectionTypes';
 
 const accent = 'var(--sp-accent)';
 export function formatDate(value: string | null) {
@@ -62,8 +63,61 @@ export function RequestDetails({ request }: { request: SapiensConnectionRequest 
   </div>;
 }
 
-export function ProviderForm({ delegated = false, onRevise, savedOnly = false, provider, request, connection, connections = [], approvalHint = '', onApprovalHintChange, busy, onCancel, onSubmit, onFulfill, onEditConnection, onConfirm, onDiscard }: {
-  delegated?: boolean;
+export function workSetupTitle(provider: ConnectionProvider, connection?: SapiensConnection) {
+  const stage = connection?.metadata.setup_stage;
+  const verify = connection && (stage === 'awaiting_confirmation' || provider.id === 'ssh' ||
+    (provider.id === 'work_browser' && stage !== 'browser_pending'));
+  return (verify ? 'Step 3 of 3 · Verify ' : 'Step 2 of 3 · Connect ') + provider.label;
+}
+
+function workFields(provider: ConnectionProvider): ProviderField[] {
+  if (provider.id === 'gitlab') {
+    const [project, branch, file] = String(provider.fields.find(field => field.name === 'target')?.default ?? '').split(':');
+    return provider.fields.flatMap<ProviderField>(field => field.name === 'target' ? [
+      { name: 'project_id', label: 'Project ID', type: 'text', required: true, default: project, placeholder: '12345', help_text: 'On the project overview, open Actions → Copy project ID.' },
+      { name: 'branch', label: 'Branch', type: 'text', required: true, default: branch, placeholder: 'main', help_text: 'Use the branch shown above the file list.' },
+      { name: 'file_path', label: 'File path from repository root', type: 'text', required: true, default: file, placeholder: 'docs/README.md', help_text: 'Include folders and the filename. We check one file without saving its contents.' },
+    ] : { ...field, placeholder: 'https://gitlab.com', help_text: 'Enter the HTTPS site your Sapiens admin enabled, without a project path.' });
+  }
+  if (provider.id === 'm365') return provider.fields.map(field => field.name === 'workspace'
+    ? { ...field, label: 'Directory (tenant) ID', help_text: 'Copy from your Microsoft Entra overview.' }
+    : { ...field, label: 'Teams message link or chat ID', help_text: 'In a chat, open a message’s More options menu and choose Copy link. Channel links won’t work.' });
+  return provider.fields;
+}
+
+function GitHubInstallation({ path, repository, busy }: { path: string; repository: string; busy: boolean }) {
+  const [app, setApp] = useState<{ mode: 'shared'; slug: string } | { mode: 'company' }>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function lookup() {
+    setLoading(true);
+    setError('');
+    try {
+      setApp(await connectionFetch<NonNullable<typeof app>>(path, {
+        method: 'POST', body: JSON.stringify({ action: 'github_installation', sample: repository }),
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Check the repository and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <div className="mt-3 text-sm" aria-live="polite">
+    {!app && <RateLimitButton type="button" disabled={!repository || busy || loading} onClick={() => void lookup()}
+      className="rounded-lg border border-sp-line px-3 py-2 disabled:opacity-50">{loading ? 'Checking…' : 'Find GitHub App'}</RateLimitButton>}
+    {app?.mode === 'shared' && <a href={'https://github.com/apps/' + encodeURIComponent(app.slug) + '/installations/new'}
+      target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Install the shared GitHub App (new tab)</a>}
+    {app?.mode === 'company' && <p>Use your company’s GitHub App. Ask the organization owner for its installation link and select this repository.</p>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelSignIn, savedOnly = false, provider, request, connection, connections = [], approvalHint = '', onApprovalHintChange, busy, onCancel, onSubmit, onFulfill, onEditConnection, onConfirm, onDiscard }: {
+  onCancelSignIn?: () => void;
+  workSetup?: { access: string; connect?: string; verify?: string };
+  authorizationPath: string;
   onRevise?: () => void;
   savedOnly?: boolean;
   provider: ConnectionProvider;
@@ -80,9 +134,11 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
   onCancel: () => void;
   onSubmit: (payload: CreateConnectionPayload | UpdateConnectionPayload) => Promise<void>;
 }) {
+  const delegated = Boolean(workSetup);
   const microsoft = !connection || connection.metadata.app_mode ? provider.browser_setup : undefined;
   const login = !connection || connection.metadata.oauth_client || delegated ? provider.provider_login : undefined;
-  const fields = delegated ? provider.fields : (login ?? microsoft)?.fields ?? provider.fields;
+  const fields = useMemo(() => delegated ? workFields(provider) : (login ?? microsoft)?.fields ?? provider.fields,
+    [delegated, provider, login, microsoft]);
   const blocked = Boolean(login && !login.enabled) || Boolean(provider.id === 'jira' && connection && !login);
   const [company, setCompany] = useState(connection ? connection.metadata.app_mode === 'company' : !microsoft?.shared);
   const prepare = microsoft && company && !connection;
@@ -111,7 +167,17 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
     ? fields.find(field => field.name === (provider.id === 'github' ? 'sample_file' : 'sample'))
     : undefined;
   const awaitingConfirmation = browserAuthorization && connection?.metadata.setup_stage === 'awaiting_confirmation';
+  const consentFirst = microsoft && !choosingSavedAccount && !awaitingConfirmation && !prepare &&
+    connection?.metadata.setup_stage !== 'consent_returned' && microsoftIssues[String(connection?.metadata.sign_in_issue)]?.consentFirst;
+  const consentLabel = 'Grant admin consent in Microsoft';
+  const gitlab = delegated && provider.id === 'gitlab';
+  const repository = String(values.sample ?? '').trim();
   const [validation, setValidation] = useState<Record<string, string>>({});
+  function showErrors(form: HTMLFormElement, errors: Record<string, string>) {
+    setValidation(errors);
+    const first = form.elements.namedItem(Object.keys(errors)[0]);
+    if (first instanceof HTMLElement) requestAnimationFrame(() => first.focus());
+  }
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -139,12 +205,15 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
     const chat = delegated && microsoft && fields.some(field => field.name === 'target') ? teamsChatId(String(values.target ?? '')) : undefined;
     if (chat === '')
       errors.target = 'Paste a link from a Teams chat message or a chat ID.';
-    setValidation(errors);
-    if (Object.keys(errors).length) {
-      const form = event.currentTarget;
-      requestAnimationFrame(() => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus());
-      return;
+    if (gitlab) {
+      if (!/^\d+$/.test(String(inputs.project_id).trim())) errors.project_id = 'Enter the numeric project ID.';
+      for (const name of ['branch', 'file_path']) {
+        if (String(inputs[name]).includes(':')) errors[name] = 'Choose a value without a colon.';
+      }
     }
+    const form = event.currentTarget;
+    if (Object.keys(errors).length) return showErrors(form, errors);
+    setValidation({});
     const payload: UpdateConnectionPayload = microsoft
       ? microsoftSetupPayload(company, connection, event.currentTarget, action) : {};
     if (browserAuthorization && !delegated && typeof connection?.metadata.authorization_attempt === 'string')
@@ -162,13 +231,20 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
       payload[field.name] = value;
     }
     if (chat) payload.target = chat;
+    if (gitlab) {
+      payload.target = [inputs.project_id, inputs.branch, inputs.file_path].map(value => String(value).trim()).join(':');
+      delete payload.project_id;
+      delete payload.branch;
+      delete payload.file_path;
+    }
     try {
       await onSubmit(connection ? payload : { ...payload, provider: provider.id });
-      if (microsoft || login) return;
+      if (delegated || microsoft || login) return;
       setValues(initial); // Clears password/token fields immediately after submission.
       setAccountLabel('');
-    } catch {
-      // The parent reports the failure; retain non-secret form values for correction.
+    } catch (cause) {
+      if (delegated && cause instanceof ConnectionRequestError && cause.field)
+        showErrors(form, { [cause.field]: cause.message });
     } finally {
       setValues(current => Object.fromEntries(Object.entries(current).map(([key, value]) => [key, fields.some(f => f.name === key && (f.type === 'password' || f.source === 'credential')) ? '' : value])));
     }
@@ -176,12 +252,14 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
 
   function submitLabel() {
     if (choosingSavedAccount) return unfinished ? 'Finish account setup' : 'Verify and approve';
-    if (prepare) return 'Prepare public certificate';
-    if (microsoft) return 'Sign in with Microsoft';
+    if (prepare) return 'Generate public certificate';
+    if (microsoft) return delegated ? 'Sign in as the Sapien' : 'Sign in with Microsoft';
     if (login && provider.id === 'slack') return 'Add to Slack';
+    if (login && delegated && ['gmail', 'gdrive'].includes(provider.id)) return 'Sign in with Google';
     if (login) return 'Sign in with ' + (provider.id === 'jira' ? 'Atlassian' : provider.label);
     if (delegated && provider.id === 'work_browser')
       return connection && connection.metadata.setup_stage !== 'browser_pending' ? 'Verify and send for review' : 'Open secure browser';
+    if (gitlab) return 'Sign in with GitLab';
     if (browserAuthorization) return connection ? 'Sign in again' : provider.setup?.action_label ?? 'Connect ' + provider.label;
     if (delegated && (connection || !generatesKey)) return 'Verify and send for review';
     if (connection) return request ? 'Save, verify and approve' : 'Save and verify';
@@ -196,9 +274,9 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <KeyRound aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: accent }} />
-          <DialogTitle ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-sp-ink">{delegated && awaitingConfirmation ? 'Review ' + provider.label : request ? 'Review ' + provider.label + ' access' : connection ? 'Edit ' + connection.account_label : 'Connect ' + provider.label}</DialogTitle>
+          <DialogTitle ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-sp-ink">{delegated ? workSetupTitle(provider, connection) : request ? 'Review ' + provider.label + ' access' : connection ? 'Edit ' + connection.account_label : 'Connect ' + provider.label}</DialogTitle>
         </div>
-        <DialogDescription className="mt-2 text-sm text-sp-muted">{delegated ? 'Access stays disabled until owner approval.' : request ? 'Choose which account Sapien may use for this request.' : 'Manage the account and access shared with Sapien.'}</DialogDescription>
+        <DialogDescription className="mt-2 text-sm text-sp-muted">{delegated ? (awaitingConfirmation ? 'Access stays disabled until the owner approves it.' : workSetup?.access) : request ? 'Choose which account Sapien may use for this request.' : 'Manage the account and access shared with Sapien.'}</DialogDescription>
       </div>
       {request && <StatusBadge status={request.status} />}
     </div>
@@ -221,32 +299,37 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
     </div>}
 
     {!choosingSavedAccount && <div className="connection-review-section">
-      {connection && <ConnectionAccountDetails connection={connection} provider={provider} compact />}
+      {connection && (!delegated || awaitingConfirmation || !browserAuthorization) && <ConnectionAccountDetails connection={connection} provider={provider} compact />}
       {blocked && <p role="alert" className="my-3 text-sm">{login ? 'Ask your administrator to enable provider sign-in.' : 'Connect Jira Cloud again through Atlassian to replace this legacy login.'}</p>}
-      {login && !awaitingConfirmation && <div className="my-3 space-y-2 text-sm">
-        <p>{login.note || 'Sign in through ' + provider.label + ' and review the verified account here.'}</p>
-        {provider.id === 'github' && <p>For a private app, ask the GitHub organization owner for its installation link. Choose the requested repository in GitHub, then return here to sign in.</p>}
-        {login.installations?.shared && <a href={login.installations.shared} target="_blank" rel="noopener noreferrer"
-          className="underline underline-offset-4">Install the shared Sapiens GitHub App (opens in a new tab)</a>}
-      </div>}
-      {!login && <ConnectionGuidance guidance={connection?.guidance ?? provider.setup} disclosure
+      {!awaitingConfirmation && (login || gitlab) && <p className="my-3 text-sm">
+        {workSetup ? workSetup.connect ?? 'Sign in with the Sapien’s dedicated work account. Switch accounts if the provider shows your own login.'
+          : login?.note || 'Sign in through ' + provider.label + ' and review the verified account here.'}
+      </p>
+      {!login && !(delegated && browserAuthorization) && <ConnectionGuidance guidance={connection?.guidance ?? provider.setup} disclosure
         showStatus={Boolean(connection && connection.status !== 'connected')} description={provider.description} />}
-      {browserAuthorization && connection && !connection.metadata.reconnect_id && !awaitingConfirmation && onRevise &&
-        <button type="button" disabled={busy} onClick={onRevise} className="text-sm underline underline-offset-4">Change details and start over</button>}
+      {connection && !connection.metadata.reconnect_id && !awaitingConfirmation && onRevise && <>
+        {ssh && <p>Changing the server replaces this key. Remove the unused public key from the previous server.</p>}
+        {provider.id === 'work_browser' && <p>Opening another site discards this pending browser session.</p>}
+        <button type="button" disabled={busy} onClick={onRevise} className="text-sm underline underline-offset-4">
+          {provider.id === 'work_browser' ? 'Change website' : ssh ? 'Change server or login' : 'Change details and start over'}
+        </button>
+      </>}
       {microsoft && <MicrosoftApp setup={microsoft} connection={connection} company={company} onChange={setCompany}
         busy={busy} preset={String(values.preset ?? '')} />}
       {(!awaitingConfirmation || sampleField) && <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <ConnectionFields fields={awaitingConfirmation && sampleField ? [sampleField] : ssh ? fields.map(field => ['port', 'access_note'].includes(field.name) ? { ...field, advanced: true } : field) : fields}
-            values={values} errors={validation} compactHelp optionalContent={delegated || awaitingConfirmation ? undefined : accountLabelField}
+            values={values} errors={validation} compactHelp={Boolean(connection) || !(gitlab || (delegated && microsoft))} optionalContent={delegated || awaitingConfirmation ? undefined : accountLabelField}
             editing={Boolean(connection)} busy={busy || (!awaitingConfirmation && (browserAuthorization || provider.id === 'work_browser') && Boolean(connection))} onChange={(name, value) => {
               setValues(current => ({ ...current, [name]: value }));
               setValidation(current => ({ ...current, [name]: '' }));
             }} />
         </div>
       </div>}
+      {provider.id === 'github' && login && !blocked && !awaitingConfirmation &&
+        <GitHubInstallation key={repository} path={authorizationPath} repository={repository} busy={busy} />}
       {ssh && connection?.status !== 'connected' && <p className="connection-next-step">{connection ? 'Install the public key and enter a trusted server fingerprint before verifying.' : 'Generate a public key for your administrator to install. This does not connect the server yet.'}</p>}
-      {browserAuthorization && !microsoft && !awaitingConfirmation && <p className="connection-next-step">Sign in in the service window, then return here to confirm the account.</p>}
+      {browserAuthorization && !microsoft && !delegated && !awaitingConfirmation && <p className="connection-next-step">Return here after sign-in to confirm the account.</p>}
     </div>}
 
     {request && !requestBlocked && <label className="connection-review-section block text-left">
@@ -258,29 +341,38 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
     </label>}
 
     {awaitingConfirmation && connection && <div className="connection-review-section">
-      <p className="mb-3 text-sm">{delegated && !['github', 'slack'].includes(provider.id)
-        ? 'Confirm this is the dedicated work account before submitting it to the owner.'
+      {delegated && <div className="mb-3 space-y-1 break-words text-sm">
+        <p><strong>Requested access</strong> · {workSetup?.access}</p>
+        {gitlab && <p>Check file · {String(initial.file_path)} on {String(initial.branch)} in project {String(initial.project_id)}</p>}
+        {microsoft && <p>{initial.target ? 'Check chat · ' + String(initial.target) : 'Check mailbox access'}{initial.target && microsoft.permissions?.includes('Mail.Read') ? ' and mailbox access' : ''}</p>}
+        {provider.id === 'gmail' && <p>Check inbox access for {String(initial.expected_account)}</p>}
+        {provider.id !== 'slack' && initial.sample && <p>Check access · {String(initial.sample)}{initial.sample_file && '/' + String(initial.sample_file)}</p>}
+      </div>}
+      <p className="mb-3 text-sm">{workSetup
+        ? workSetup.verify ?? 'Confirm this is the dedicated work account before submitting it to the owner.'
         : 'Check the signed-in account and site above before continuing.'}</p>
-      {provider.id === 'slack' && <p className="mb-3 text-sm">Invite the bot to {String(sampleField ? values.sample : connection.metadata.sample)} in Slack before verifying access.
+      {provider.id === 'slack' && <p className="mb-3 text-sm">{delegated ? 'Conversation to verify' : 'Invite the bot before verifying access'} · {String(sampleField ? values.sample : connection.metadata.sample)}
         {sampleField && Boolean(connection.metadata.receive_messages) && ' Incoming messages will use this channel.'}</p>}
       {Boolean(connection.metadata.renewal_stage) && onDiscard && <p className="mb-3 text-sm">Your current login stays active until you confirm. The replacement expires 30 minutes after sign-in starts.</p>}
       <RateLimitButton type="submit" disabled={busy || requestBlocked} className="rounded-lg bg-sp-action px-4 py-2 text-sm text-sp-on-action disabled:opacity-40">{delegated ? 'Verify and send for review' : request ? 'Confirm account and approve' : connection.metadata.renewal_stage ? 'Confirm and replace login' : 'Confirm account and enable access'}</RateLimitButton>
     </div>}
-    <div className="connections-form-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg px-4 py-2 text-sm text-sp-muted hover:bg-sp-ink/5 hover:text-sp-ink disabled:opacity-40">Cancel</button>
+    <div className={'connections-form-actions mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end' + (delegated && !awaitingConfirmation ? ' sticky bottom-0 border-t border-sp-line bg-sp-panel py-2' : '')}>
+      <button type="button" onClick={onCancelSignIn ?? onCancel} disabled={busy && !onCancelSignIn} className="rounded-lg px-4 py-2 text-sm text-sp-muted hover:bg-sp-ink/5 hover:text-sp-ink disabled:opacity-40">{onCancelSignIn ? 'Cancel sign-in' : 'Cancel'}</button>
       {connection && Boolean(connection.metadata.renewal_stage) && onDiscard &&
         <RateLimitButton type="button" disabled={busy} onClick={() => void onDiscard(connection.id)} className="rounded-lg px-4 py-2 text-sm text-sp-danger disabled:opacity-40">Discard replacement</RateLimitButton>}
       {awaitingConfirmation && onRevise ? <button type="button" disabled={busy} onClick={onRevise}>Change details or account</button> :
-      <RateLimitButton type="submit" value="restart" disabled={busy || requestBlocked || (choosingSavedAccount ? !selectedAccount : blocked || Boolean(microsoft && !microsoft.redirect_uri.startsWith('https://')))}
+      <RateLimitButton type="submit" value={consentFirst ? 'consent' : 'restart'} disabled={busy || requestBlocked || (choosingSavedAccount ? !selectedAccount : blocked || Boolean(microsoft && !microsoft.redirect_uri.startsWith('https://')))}
         className={'flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ' + (awaitingConfirmation ? 'border border-sp-line text-sp-muted hover:bg-sp-ink/5' : 'bg-sp-action text-sp-on-action')}>
         {busy && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
-        {busy ? 'Connecting…' : submitLabel()}
+        {busy ? 'Connecting…' : consentFirst ? consentLabel : submitLabel()}
       </RateLimitButton>}
     </div>
     {microsoft && !choosingSavedAccount && !awaitingConfirmation && !prepare && <div className="mt-3 text-right text-sm">
       {(!connection?.metadata.authorization_confirmed || Boolean(connection.metadata.sign_in_issue)) &&
         connection?.metadata.setup_stage !== 'consent_returned' &&
-        <RateLimitButton type="submit" value="consent" disabled={busy || requestBlocked || !microsoft.redirect_uri.startsWith('https://')} className="underline underline-offset-4">Grant admin consent in Microsoft</RateLimitButton>}
+        <RateLimitButton type="submit" value={consentFirst ? 'restart' : 'consent'} disabled={busy || requestBlocked || !microsoft.redirect_uri.startsWith('https://')} className="underline underline-offset-4">
+          {consentFirst ? 'Already approved? ' + submitLabel() : consentLabel}
+        </RateLimitButton>}
       {company && !delegated && Boolean(connection?.metadata.authorization_confirmed) && !connection?.metadata.next_certificate &&
         <RateLimitButton type="submit" value="rotate" disabled={busy || requestBlocked} className="underline underline-offset-4">Prepare replacement certificate</RateLimitButton>}
     </div>}

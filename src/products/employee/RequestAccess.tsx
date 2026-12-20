@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { guides } from '../../platform/ToolPreparation';
+
 export type Service = { provider: string; name: string; send: boolean; receive: boolean; note: string };
 
 const input = 'block mt-1 min-w-0 w-full rounded-lg border border-sp-line bg-sp-panel p-3 text-sp-ink focus-visible:outline-2 focus-visible:outline-sp-accent';
@@ -29,7 +31,12 @@ export function RequestAccess({ ownerId, name, available, busy, save, cancel }: 
   }
   const [selected, setSelected] = useState<string[]>([]);
   const [profile, setProfile] = useState('teams');
+  const [sending, setSending] = useState<string[]>([]);
   const chosen = available.filter(service => selected.includes(service.provider));
+  const items = chosen.map(({ provider, send }) => ({
+    provider, allow_send: send && sending.includes(provider) && !(provider === 'm365' && profile === 'mail'),
+    ...(provider === 'm365' ? { profile } : {}),
+  }));
   const steps = [
     { title: 'Which tools does ' + name + ' need?', action: 'Review permissions' },
     { title: 'What permissions should ' + name + ' have?', action: 'Choose who connects' },
@@ -44,49 +51,67 @@ export function RequestAccess({ ownerId, name, available, busy, save, cancel }: 
     }
     if (!who || !verified) return;
     const fields = new FormData(event.currentTarget);
-    const items = chosen.map(({ provider, send }) => ({
-      provider, allow_send: send && fields.has('send-' + provider), ...(provider === 'm365' ? { profile } : {}),
-    }));
     const recipient = self ? { recipient: ownerId } : { recipient_username: String(fields.get('recipient')).trim() };
     void save({ action: 'issue', ...recipient, items });
   }}>
     <h2 ref={heading} tabIndex={-1}>{steps[step].title}</h2>
     <fieldset disabled={busy} className="min-w-0">
       <div hidden={step !== 0}>
-        <p>Select the tools your teammate needs. You or a colleague in IT will connect them later.</p>
+        <p>Choose tools one person can set up. If another admin handles other tools, create this checklist first, then choose Add another tool.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {available.map(({ name, provider }) => <label key={provider} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-sp-line p-3 has-checked:border-sp-accent">
             <input type="checkbox" name={provider} checked={selected.includes(provider)}
-              onChange={event => setSelected(event.target.checked ? [...selected, provider] : selected.filter(id => id !== provider))} />{provider === 'm365' ? 'Microsoft 365 (Teams, Outlook)' : name}</label>)}
+              onChange={event => {
+                setSelected(event.target.checked ? [...selected, provider] : selected.filter(id => id !== provider));
+                if (!event.target.checked) setSending(sending.filter(id => id !== provider));
+              }} />
+            <span>{provider === 'm365' ? 'Microsoft 365 (Teams, Outlook)' : name}
+              <span className="block text-sm text-sp-muted">{guides[provider]?.benefit} · {guides[provider]?.role}</span>
+            </span></label>)}
         </div>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer">Missing a tool?</summary>
+          <p>Tell your Sapiens admin the tool and company domain, tenant, GitHub owner, Slack workspace ID or site URL. For SSH include the host, port and restricted user. For Work Browser include the expected account ID and allowed pages. Never send credentials.</p>
+        </details>
       </div>
       <div hidden={step !== 1}>
-        <p>Your company provides the work accounts, such as atlas@example.com for Atlas. Sapiens won’t create them automatically.</p>
+        <p>Review the access below. Your company provides any required accounts, such as atlas@example.com for Atlas. The checklist guides setup without asking you to paste tokens.</p>
         {chosen.some(service => service.provider === 'm365') && <label className="block">Microsoft 365 access
-          <select className={input} name="profile" value={profile} onChange={event => setProfile(event.target.value)}>
+          <select className={input} name="profile" value={profile} onChange={event => {
+            setProfile(event.target.value);
+            if (event.target.value === 'mail') setSending(sending.filter(id => id !== 'm365'));
+          }}>
             <option value="teams">Teams chats</option><option value="mail">Outlook mail</option><option value="work">Teams and Outlook</option>
           </select>
         </label>}
         {chosen.map(service => <div className="mt-3 border-t border-sp-line pt-1" key={service.provider}>
           <p className="text-sm"><strong>{service.name}</strong> · {service.note || 'Use a dedicated work account.'}</p>
           {service.send && !(service.provider === 'm365' && profile === 'mail') &&
-            <label className="block"><input type="checkbox" name={'send-' + service.provider} /> Allow sending through {service.provider === 'm365' ? 'Teams' : service.name}</label>}
+            <label className="block"><input type="checkbox" checked={sending.includes(service.provider)}
+              onChange={event => setSending(event.target.checked ? [...sending, service.provider] : sending.filter(id => id !== service.provider))} /> Allow sending through {service.provider === 'm365' ? 'Teams' : service.name}</label>}
         </div>)}
       </div>
       <div hidden={step !== 2}>
-        <p>Choose who can set up {chosen.map(service => service.name).join(', ')} for {name}. You’ll approve each connection.</p>
+        <p>One person sets up access for {name}. You have seven days from creation to approve each tool.</p>
+        <ul className="mb-3 space-y-1 text-sm">
+          {items.map(({ provider, allow_send, profile }, index) => <li key={provider}>
+            <strong>{profile ? (profile === 'work' ? 'Teams and Outlook' : profile === 'mail' ? 'Outlook' : 'Teams') : chosen[index].name}</strong>
+            {' · '}{provider === 'ssh' ? 'Run commands' : allow_send ? (profile ? 'Read with sending in Teams only' : 'Read and send') : 'Read only'}
+          </li>)}
+        </ul>
+        {chosen.length > 1 && <button className="setup-link" type="button" onClick={() => { setVerified(false); setStep(0); }}>Change tools for this admin</button>}
         <fieldset className="grid gap-2 sm:grid-cols-2">
           <legend className="sr-only">Who will connect the tools?</legend>
           <label className="setup-choice">
             <input type="radio" name="setup" checked={self} onChange={() => choose('self')} />
-            <span><strong className="block">I’ll connect them</strong>I manage these company accounts.</span>
+            <span><strong className="block">I’ll connect them</strong>I have the required access.</span>
           </label>
           <label className="setup-choice">
             <input type="radio" name="setup" checked={invite} onChange={() => choose('admin')} />
-            <span><strong className="block">Ask someone in IT</strong>They manage our company accounts.</span>
+            <span><strong className="block">Ask someone in IT</strong>They can set up these tools.</span>
           </label>
         </fieldset>
-        {self && <p>Open the checklist with your Sapiens login. When a tool asks you to sign in, use the work account created for {name}. You have seven days to finish and approve access.</p>}
+        {self && <p>Open the checklist with your Sapiens login. Each tool shows which work account to use.</p>}
         {invite && <>
           <AdminUsername required={step === 2} onChange={() => setVerified(false)} />
           <p id="recipient-help" className="text-sm">Enter the person’s own Sapiens sign-in name. For example, if Ravi in IT signs in as <strong>ravi.it</strong>, enter <strong>ravi.it</strong>.</p>

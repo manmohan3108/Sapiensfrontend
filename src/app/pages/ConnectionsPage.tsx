@@ -11,7 +11,7 @@ import {
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { useSapiensStore } from '../core/state/sapiensStore';
 import { ConnectionRequestError, connectionsService } from '../core/services/connectionsService';
-import { authorizeConnection, usesBrowserAuthorization } from '../core/services/browserAuthorization';
+import { authorizeConnection, signInIssue, usesBrowserAuthorization } from '../core/services/browserAuthorization';
 import { SapiensBrandMark } from '../components/customer/SapiensBrandMark';
 import '../../styles/connections.css';
 import type {
@@ -90,6 +90,7 @@ function ConnectionsContent() {
   const provider = data?.providers.find(item => item.id === activeProvider);
   const request = data?.requests.find(item => item.id === activeRequest);
   const connectionToEdit = data?.connections.find(item => item.id === activeConnection);
+  const signInError = formError || (!busyKey && signInIssue(connectionToEdit));
   const pending = data?.requests.filter(item => item.status === 'pending') ?? [];
   const denied = data?.requests.filter(item => item.status === 'denied') ?? [];
   const confirmationRequest = confirm?.kind === 'deny' ? data?.requests.find(item => item.id === confirm.id) : undefined;
@@ -346,8 +347,8 @@ function ConnectionsContent() {
         <p role="status" aria-live="polite">{authorizationStage}</p>
         <button type="button" className="mt-3 rounded-lg border border-sp-line px-3 py-2" onClick={() => authorizationAbort.current?.abort('owner_cancelled')}>Cancel sign-in</button>
       </div>}
-        {formError && <p ref={formErrorRef} tabIndex={-1} role="alert" className="rounded-lg border border-sp-line p-4 text-sp-danger">{formError}</p>}
-        <ProviderForm savedOnly={data.managed} key={`${provider.id}-${activeRequest ?? 'none'}-${connectionToEdit?.id ?? 'new'}-${connectionToEdit?.metadata.authorization_attempt ?? ''}`} provider={provider} request={request} connection={connectionToEdit} connections={data.connections.filter(item => item.provider === provider.id && (!data.managed || item.status === 'connected'))} approvalHint={approvalHint} onApprovalHintChange={setApprovalHint} onConfirm={finishAuthorization} onDiscard={id => finishAuthorization(id, undefined, true)} onFulfill={fulfillRequest} onEditConnection={id => openForm(provider.id, activeRequest, id)} busy={Boolean(busyKey)} onCancel={closeForm} onSubmit={payload => connectionToEdit ? updateConnection(payload as UpdateConnectionPayload) : create(payload as CreateConnectionPayload)} />
+        {signInError && <p ref={formErrorRef} tabIndex={-1} role="alert" className="rounded-lg border border-sp-line p-4 text-sp-danger">{signInError}</p>}
+        <ProviderForm authorizationPath={connectionsService.authorizationPath(sapienId)} savedOnly={data.managed} key={`${provider.id}-${activeRequest ?? 'none'}-${connectionToEdit?.id ?? 'new'}-${connectionToEdit?.metadata.authorization_attempt ?? ''}`} provider={provider} request={request} connection={connectionToEdit} connections={data.connections.filter(item => item.provider === provider.id && (!data.managed || item.status === 'connected'))} approvalHint={approvalHint} onApprovalHintChange={setApprovalHint} onConfirm={finishAuthorization} onDiscard={id => finishAuthorization(id, undefined, true)} onFulfill={fulfillRequest} onEditConnection={id => openForm(provider.id, activeRequest, id)} busy={Boolean(busyKey)} onCancel={closeForm} onSubmit={payload => connectionToEdit ? updateConnection(payload as UpdateConnectionPayload) : create(payload as CreateConnectionPayload)} />
       </DialogContent>}
     </Dialog>
     <AlertDialog open={Boolean(confirm)} onOpenChange={open => { if (!open && !busyKey) setConfirm(null); }}><AlertDialogContent onCloseAutoFocus={event => {

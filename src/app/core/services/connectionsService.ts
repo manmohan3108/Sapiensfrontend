@@ -14,7 +14,8 @@ interface RequestResponse { request: SapiensConnectionRequest }
 export interface AuthorizationStart extends ConnectionResponse { authorization_url: string; state: string }
 
 export class ConnectionRequestError extends Error {
-  constructor(message: string, public readonly connection?: SapiensConnection) {
+  constructor(message: string, public readonly connection?: SapiensConnection, public readonly field?: string,
+    public readonly status?: number) {
     super(message);
     this.name = 'ConnectionRequestError';
   }
@@ -25,31 +26,35 @@ export async function connectionFetch<T>(path: string, options?: RequestInit): P
     ...options,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
   });
-  const contentType = response.headers.get('content-type') ?? '';
-  const body = contentType.includes('application/json') ? await response.json() : null;
+  const json = response.headers.get('content-type')?.includes('application/json');
   if (!response.ok) {
-    throw new ConnectionRequestError(body?.error ?? `Request failed (HTTP ${response.status})`, body?.connection);
+    // Preserve the HTTP status even if a gateway returns an incomplete error body.
+    const body = json ? await response.json().catch(() => null) : null;
+    throw new ConnectionRequestError(body?.error ?? `Request failed (HTTP ${response.status})`, body?.connection, body?.field, response.status);
   }
-  return body as T;
+  return (json ? await response.json() : null) as T;
 }
 
 const collectionPath = (sapienId: number) => `/sapien/${sapienId}/connections`;
 
+const authorizationPath = (sapienId: number) => `${collectionPath(sapienId)}/authorization`;
+
 export const connectionsService = {
+  authorizationPath,
   prepareApp(sapienId: number, payload: UpdateConnectionPayload): Promise<ConnectionResponse> {
-    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+    return connectionFetch(authorizationPath(sapienId), {
       method: 'POST', body: JSON.stringify({ ...payload, action: 'prepare_app' }),
     });
   },
 
   startAuthorization(sapienId: number, payload: UpdateConnectionPayload): Promise<AuthorizationStart> {
-    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+    return connectionFetch(authorizationPath(sapienId), {
       method: 'POST', body: JSON.stringify({ ...payload, action: 'start' }),
     });
   },
 
   cancelAuthorization(sapienId: number, connectionId: number, state: string): Promise<ConnectionResponse> {
-    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+    return connectionFetch(authorizationPath(sapienId), {
       method: 'POST', body: JSON.stringify({ action: 'cancel', connection_id: connectionId, state }),
     });
   },
@@ -59,13 +64,13 @@ export const connectionsService = {
   },
 
   discardAuthorization(sapienId: number, connectionId: number, attempt: string): Promise<ConnectionResponse> {
-    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+    return connectionFetch(authorizationPath(sapienId), {
       method: 'POST', body: JSON.stringify({ action: 'discard', connection_id: connectionId, attempt }),
     });
   },
 
   confirmAuthorization(sapienId: number, connectionId: number, attempt: string, requestId?: number, approvalHint = '', sample?: string): Promise<ConnectionResponse> {
-    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+    return connectionFetch(authorizationPath(sapienId), {
       method: 'POST', body: JSON.stringify({ action: 'confirm', attempt, sample, connection_id: connectionId, request_id: requestId, approval_hint: approvalHint }),
     });
   },

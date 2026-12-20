@@ -21,7 +21,7 @@ function ConnectionField({ field, value, error, editing, busy, compactHelp, onCh
   const discloseHelp = compactHelp && field.type !== 'boolean' && !(editing && secret);
   const describedBy = [compactHelp && choice?.description ? id + '-choice' : '', help && !discloseHelp ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
   const style = 'w-full rounded-lg border border-sp-line bg-sp-panel px-3 py-2.5 text-sm text-sp-ink disabled:opacity-40';
-  return <div className={field.type === 'boolean' || field.type === 'url' || (compactHelp && field.name === 'host_fingerprint') ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
+  return <div className={field.type === 'boolean' || field.type === 'url' || (!compactHelp && ['target', 'file_path', 'workspace'].includes(field.name)) || (compactHelp && field.name === 'host_fingerprint') ? 'min-w-0 sm:col-span-2' : 'min-w-0'}>
     <label htmlFor={id} className="mb-1.5 block text-sm">{field.label}{required && <span className="ml-1 text-sp-danger">*</span>}</label>
     {field.type === 'boolean'
       ? <input id={id} name={field.name} type="checkbox" checked={Boolean(value)} disabled={busy}

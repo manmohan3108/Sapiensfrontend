@@ -1,3 +1,4 @@
+import { microsoftIssues } from './microsoftSetup';
 import { apiConfig } from '../config/apiConfig';
 import { ConnectionRequestError, connectionsService, type AuthorizationStart } from './connectionsService';
 import type { ConnectionProvider, SapiensConnection, UpdateConnectionPayload } from '../../types/connectionTypes';
@@ -57,6 +58,22 @@ function ownerClient(sapienId: number): AuthorizationClient {
   };
 }
 
+const providerIssues: Record<string, string> = {
+  gitlab_mcp: 'Ask the GitLab admin to check MCP for this group or instance, including the get_user and get_repository_file tools. Then sign in again.',
+  github_owner: 'Sign in as the personal repository owner or ask an organization owner to authorize the app.',
+  github_installation: 'Ask the GitHub owner to check that the app is installed, active and allowed to read this repository. Then sign in again.',
+  google_access: 'Choose the requested Google Workspace account and grant the requested access. If blocked, ask your Workspace admin to approve the app.',
+  slack_workspace: 'Ask the Slack installer to add the bot to the selected workspace with the requested permissions.',
+  jira_site: 'Choose the requested Jira Cloud site and grant read access. If it is missing, contact your Jira admin.',
+  work_account: 'Sign in with the assigned work account. Ask the owner for a new request to change an approved account.',
+  provider: 'Check the selected work account and provider permissions. If blocked, ask your administrator to check the app registration.',
+};
+
+export function signInIssue(connection?: SapiensConnection): string | undefined {
+  const code = String(connection?.metadata.sign_in_issue);
+  return providerIssues[code] ?? microsoftIssues[code]?.message;
+}
+
 async function waitForAccount(client: AuthorizationClient, started: AuthorizationStart,
   signal: AbortSignal): Promise<SapiensConnection> {
   const deadline = Date.now() + 10 * 60 * 1000;
@@ -69,14 +86,7 @@ async function waitForAccount(client: AuthorizationClient, started: Authorizatio
       throw new ConnectionRequestError('A newer sign-in replaced this attempt. Review the saved account.', connection);
     const stage = connection.metadata.setup_stage;
     if (stage === 'awaiting_confirmation' || stage === 'consent_returned') return connection;
-    const issues: Record<string, string> = {
-      provider: 'Check the selected work account, provider consent and sample access. For an app installation, check the approved workspace or repository.',
-      approval: 'Microsoft approval is required. Ask a directory administrator to grant consent, then sign in again.',
-      cancelled: 'Microsoft sign-in was cancelled or blocked. Check company policy or request admin approval.',
-      identity: 'Check the signed-in account and its directory user ID. Use the assigned work account.',
-      configuration: 'Check the tenant, app registration, redirect URI and delegated permissions in Entra. For a company app, check the uploaded certificate.',
-    };
-    const issue = issues[String(connection.metadata.sign_in_issue)];
+    const issue = signInIssue(connection);
     if (issue) throw new ConnectionRequestError(issue, connection);
     if (stage !== 'awaiting_sign_in')
       throw new ConnectionRequestError(connection.guidance?.description ?? 'Sign-in did not complete. Review the saved account and try again.', connection);
@@ -102,7 +112,7 @@ export async function authorizeConnection(scope: number | AuthorizationClient, p
     const url = new URL(started.authorization_url);
     if (url.protocol !== 'https:') throw new Error('The service returned an invalid sign-in address.');
     popup.location.href = url.href;
-    onStage(payload.admin_consent ? 'Complete admin approval in Microsoft. You will sign in with the work account separately.'
+    onStage(payload.admin_consent ? 'Choose a directory administrator in Microsoft to grant consent. Work account sign-in comes next.'
       : 'Complete sign-in in the opened window, then return here to review and confirm the account.');
     return await waitForAccount(client, started, signal);
   } catch (error) {

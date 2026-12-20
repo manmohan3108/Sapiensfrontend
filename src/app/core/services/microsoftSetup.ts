@@ -1,5 +1,43 @@
 import type { SapiensConnection, UpdateConnectionPayload } from '../../types/connectionTypes';
 
+export const microsoftIssues: Record<string, { message: string; next: string; consentFirst?: boolean }> = {
+  admin_identity: {
+    message: 'The administrator account doesn’t match the requested directory.',
+    next: 'Retry consent with a directory administrator from the selected tenant.',
+    consentFirst: true,
+  },
+  admin_failed: {
+    message: 'Microsoft admin consent could not be confirmed.',
+    next: 'Check the tenant and app permissions in Entra, then retry as a directory administrator.',
+    consentFirst: true,
+  },
+  admin_cancelled: {
+    message: 'Microsoft admin consent was cancelled or declined.',
+    next: 'If approval is needed, a directory administrator can retry consent. Otherwise, sign in with the Sapien’s work account.',
+  },
+  approval: {
+    message: 'Microsoft requires administrator approval.',
+    next: 'Grant consent as a directory administrator. Then sign in with the Sapien’s work account.',
+    consentFirst: true,
+  },
+  consent: {
+    message: 'Microsoft needs consent from the work account.',
+    next: 'Choose the Sapien’s work account and review the permissions Microsoft requests.',
+  },
+  cancelled: {
+    message: 'Microsoft sign-in was cancelled or declined.',
+    next: 'When ready, retry with the Sapien’s work account.',
+  },
+  identity: {
+    message: 'Microsoft could not verify the assigned work account.',
+    next: 'Choose the Sapien’s work account in the correct directory.',
+  },
+  configuration: {
+    message: 'Microsoft sign-in failed.',
+    next: 'Check the tenant and app permissions in Entra. For a company app, check the redirect URI and uploaded certificate.',
+  },
+};
+
 export function microsoftSetupPayload(company: boolean, connection: SapiensConnection | undefined,
   form: HTMLFormElement, action?: string | null): UpdateConnectionPayload {
   const app: UpdateConnectionPayload = { app_mode: company ? 'company' : 'shared' };
