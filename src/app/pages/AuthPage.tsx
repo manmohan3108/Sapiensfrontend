@@ -27,6 +27,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const intent = readAuthIntent(location.search, location.state);
+  const itSetup = typeof intent === 'string' && intent.startsWith('/it/setup/');
+  const employee = intent === '/home?product=employee' || intent === '/setup/employee' || intent === '/employee/access' || intent === '/employee/workspace';
+  const context = itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,12 +77,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <img src="/concepts/sapiens-core-orange.png" width="440" height="440" alt="" />
         </div>
         <div className="auth-story-copy">
-          <p className="customer-eyebrow">AN AI INDIVIDUAL</p>
-          <h2>{isRegister ? 'An individual, shaped by experience.' : 'An individual to return to.'}</h2>
-          <p className="auth-story-description">{isRegister ? 'We’re building AI that notices, asks, understands and acts. Create your Sapiens and begin exploring.' : 'Bring a new question, an idea or something that matters to you. Continue with the same Sapiens.'}</p>
+          <p className="customer-eyebrow">{context || 'AN AI INDIVIDUAL'}</p>
+          <h2>{itSetup ? 'Connect tools for a teammate' : employee ? 'Set up your AI teammate' : isRegister ? 'An individual, shaped by experience.' : 'An individual to return to.'}</h2>
+          <p className="auth-story-description">{itSetup ? 'The owner chose the tools. You connect the work accounts and the owner approves access.' : employee ? 'Choose a Sapien, select your company tools and decide who connects them.' : isRegister ? 'We’re building AI that notices, asks, understands and acts. Create your Sapiens and begin exploring.' : 'Bring a new question, an idea or something that matters to you. Continue with the same Sapiens.'}</p>
         </div>
       </section>
-      <div className="auth-form-shell"><span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span><h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1><p className="customer-form-description">{isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
+      <div className="auth-form-shell"><span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span><h1>{isRegister ? 'Create your account' : context ? 'Sign in for ' + context : 'Welcome back'}</h1>
+        <p className="customer-form-description">{itSetup ? 'Use the Sapiens account the owner invited. Only that account can open this checklist.' : employee ? 'Use your own Sapiens account. You’ll set up work logins for your AI teammate later.' : isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
         <form onSubmit={submit} noValidate>
           {notice && !error && <p role="status" className="customer-notice">{notice}</p>}
           <div className="customer-field"><label htmlFor="auth-username">Username</label><input id="auth-username" autoFocus autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} aria-required="true" /></div>

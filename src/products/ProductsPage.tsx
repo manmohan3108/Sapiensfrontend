@@ -29,7 +29,7 @@ export function ProductsPage() {
       <ul>
         {[...products, teaching].map(({ id, name, entryPath, description, Icon }) => (
           <li key={id}>
-            <Link to={entryPath}>
+            <Link to={id === 'employee' ? '/home?product=employee' : entryPath}>
               <Icon size={32} strokeWidth={1.6} aria-hidden="true" />
               <div><h2>{name}</h2><p>{description}</p></div>
               <ArrowUpRight size={22} aria-hidden="true" />

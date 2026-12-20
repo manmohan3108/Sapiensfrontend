@@ -57,8 +57,9 @@ When renewing access, the owner can choose a different IT admin. Approval
 updates the renewal contact for that tool alone. Declining or letting the
 invitation expire leaves the approved connection and its contact unchanged.
 
-The public /products directory links to each registered entryPath without requiring
-a session. The signed-in /experience selector manages a specific Sapien. A direct
+The public /products directory takes Employee users to /home?product=employee
+through the existing sign-in guard. The public story stays at /employee.
+Other products keep their entry paths. The signed-in /experience selector manages a specific Sapien. A direct
 setup link keeps its product through initial selection or the picker directory link.
 Switching an already selected Sapien opens the new individual's saved experience.
 

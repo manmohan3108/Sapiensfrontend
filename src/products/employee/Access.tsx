@@ -75,14 +75,14 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
   const requesting = data.employee && available.length > 0 && (!items.length || draft);
   return <>
     <div className="flex flex-wrap justify-between gap-2 text-sm text-sp-muted">
-      <span>You own {name} · {user?.username}</span>
+      <span>Owner · You ({user?.username})</span>
       {!!accounts.length && <span>{approved} of {accounts.length} approved</span>}
     </div>
     {!data.employee && <p><Link to="/setup/employee">Choose Employee</Link> before inviting IT.</p>}
     {data.employee && !data.services.length && !items.length && <p role="status">
       Ask your Sapiens administrator to enable work integrations. <button type="button" onClick={() => void reload()}>Check again</button>
     </p>}
-    {step && !approved && <p className="text-sm">Approve one connected tool to start your first task.</p>}
+    {!approved && data.employee && !step && <p>To open the Employee workspace, connect and approve at least one tool.</p>}
     {requesting ? <>
       {!items.length && data.grants.length > 0 && <p>Previous requests have closed. You can request these tools again.</p>}
       <RequestAccess ownerId={user?.user_id} name={name} available={available} busy={busy} save={change}
@@ -112,17 +112,18 @@ function ShareLink({ grant, self }: { grant: Grant; self: boolean }) {
   const path = '/it/setup/' + grant.id;
   const waiting = grant.items.filter(item => item.state === 'waiting');
   return <div>
-    <p>One checklist covers {waiting.map(item => item.label).join(', ')}.</p>
+    <p>Still to connect · {waiting.map(item => item.label).join(', ')}</p>
     {self ? <>
-      <h2>Connect the tools yourself</h2>
-      <p>Your Sapiens login opens the checklist. Use {grant.name}’s dedicated work accounts for tool sign-in. Then return here to approve access.</p>
-      <a className="setup-primary" href={path} target="_blank" rel="noopener noreferrer">Open IT checklist in a new tab</a>
+      <h2>Open your setup checklist</h2>
+      <p>Your Sapiens login opens the checklist. Use {grant.name}’s dedicated work accounts for tool sign-in.</p>
+      <a className="setup-primary" href={path} target="_blank" rel="noopener noreferrer">Open checklist in a new tab</a>
     </> : <>
-      <h2>Send this link to your IT admin</h2>
-      <p>No invitation was sent. Copy the link and send it privately to the admin you chose. Ask them to tell you when setup is ready for your approval.</p>
+      <h2>Send the checklist to {grant.recipient_username ?? 'your IT admin'}</h2>
+      <p>Copy the link and send it privately. Sapiens won’t send it for you. Your colleague signs in to Sapiens, connects {grant.name}’s work accounts and submits them for review.</p>
       <PublicConnectionValue label="Setup link" value={location.origin + path}
         help_text={'Only ' + (grant.recipient_username ?? grant.recipient) + ' can open this link in Sapiens.'} />
     </>}
+    <p>Return here to approve each tool. You can open the workspace after the first approval.</p>
   </div>;
 }
 

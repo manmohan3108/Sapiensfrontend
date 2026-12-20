@@ -23,12 +23,12 @@ function Checklist({ path }: { path: string }) {
   const current = items.find(item => item.id === focused) ?? pending[0] ?? review[0] ?? items[0];
   const repairs = items.filter(item => item.state === 'repair');
   return <main className="product-surface science-product-theme product-setup employee-setup">
-    <h1>IT setup{data && ' · ' + data.name}</h1>
+    <h1>{data ? 'Set up work tools for ' + data.name : 'IT setup'}</h1>
     {error ? <><p role="alert">{error}</p><button onClick={() => void reload()}>Retry</button></>
       : !data ? <p role="status">Loading checklist…</p> : <>
-        <p className="text-sm text-sp-muted">Owner · {data.owner_username ?? 'Sapien owner'}</p>
+        <p className="text-sm text-sp-muted"><strong>{data.owner_username ?? 'The owner'}</strong> asked you to connect these tools for their AI teammate, {data.name}.</p>
         <div role="status">
-          <h2>{pending.length ? 'Connect each tool' : review.length ? 'Ready for owner approval' : 'Setup finished'}</h2>
+          <h2>{pending.length ? 'Connect one tool at a time' : review.length ? 'Ready for owner approval' : repairs.length ? 'Reconnection needed' : 'Setup finished'}</h2>
           {repairs.length > 0 && <p>Ask the owner to reconnect {repairs.map(item => item.label).join(', ')} in Work access.</p>}
           <p>{pending.length} to connect · {review.length} awaiting approval · {items.filter(item => item.state === 'ready').length} approved</p>
           {review.length > 0 && <p>Ask {data.owner_username ?? 'the owner'} to approve {review.map(item => item.label).join(', ')} in Work access. If you’re the owner, return to your setup tab.</p>}
@@ -37,7 +37,7 @@ function Checklist({ path }: { path: string }) {
           <ToolPicker items={items} current={current} choose={setFocused} />
           <WorkRow key={current.id} item={current}>
             {current.form ? <>
-              <p>Use {data.name}’s work login. For app installations, use an authorized admin account.</p>
+              <p>Your Sapiens login opens this checklist. Use {data.name}’s dedicated company account when signing in to a tool. For app installations, use an authorized admin account.</p>
               <button className="setup-primary" onClick={() => select(current)}>{current.connection ? 'Resume ' : 'Set up '}{current.label}</button>
             </> : pending.length > 0 && <button onClick={() => setFocused(undefined)}>Continue with {pending[0].label}</button>}
           </WorkRow>
