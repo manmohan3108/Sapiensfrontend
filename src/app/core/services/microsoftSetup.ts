@@ -1,3 +1,18 @@
+import type { SapiensConnection, UpdateConnectionPayload } from '../../types/connectionTypes';
+
+export function microsoftSetupPayload(company: boolean, connection: SapiensConnection | undefined,
+  form: HTMLFormElement, action?: string | null): UpdateConnectionPayload {
+  const app: UpdateConnectionPayload = { app_mode: company ? 'company' : 'shared' };
+  if (company) {
+    app.app_id = connection ? String(connection.metadata.app_id) : String(new FormData(form).get('app_id')).trim();
+    if (!connection || action === 'rotate') app.action = 'prepare_app';
+    const staged = connection?.metadata.next_certificate as { certificate_sha256?: string } | undefined;
+    if (staged?.certificate_sha256) app.certificate_sha256 = staged.certificate_sha256;
+  }
+  if (action === 'consent') app.admin_consent = true;
+  return app;
+}
+
 /** Accept links copied from Teams without retaining the message or tenant query. */
 export function teamsChatId(input: string): string {
   const value = input.trim();

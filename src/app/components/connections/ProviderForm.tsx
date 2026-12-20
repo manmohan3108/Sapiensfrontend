@@ -3,7 +3,8 @@ import { AlertCircle, CheckCircle2, Clock3, KeyRound, Loader2, XCircle } from 'l
 import { RateLimitButton } from '../shared/RateLimitButton';
 import { secondsRemaining } from '../../core/api/rateLimits';
 import { DialogDescription, DialogTitle } from '../ui/dialog';
-import { teamsChatId } from '../../core/services/microsoftSetup';
+import { usesBrowserAuthorization } from '../../core/services/browserAuthorization';
+import { microsoftSetupPayload, teamsChatId } from '../../core/services/microsoftSetup';
 import { MicrosoftApp } from './MicrosoftApp';
 import { ConnectionFields } from './ConnectionFields';
 import { ConnectionGuidance } from './ConnectionGuidance';
@@ -61,7 +62,7 @@ export function RequestDetails({ request }: { request: SapiensConnectionRequest 
   </div>;
 }
 
-export function ProviderForm({ delegated = false, onRevise, savedOnly = false, provider, request, connection, connections = [], approvalHint = '', onApprovalHintChange, busy, onCancel, onSubmit, onFulfill, onEditConnection, onConfirm }: {
+export function ProviderForm({ delegated = false, onRevise, savedOnly = false, provider, request, connection, connections = [], approvalHint = '', onApprovalHintChange, busy, onCancel, onSubmit, onFulfill, onEditConnection, onConfirm, onDiscard }: {
   delegated?: boolean;
   onRevise?: () => void;
   savedOnly?: boolean;
@@ -72,7 +73,8 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
   approvalHint?: string;
   onApprovalHintChange?: (hint: string) => void;
   onFulfill?: (connectionId: number) => Promise<void>;
-  onConfirm: (connectionId: number) => Promise<void>;
+  onConfirm: (connectionId: number, sample?: string) => Promise<void>;
+  onDiscard?: (connectionId: number) => Promise<void>;
   onEditConnection?: (connectionId: number) => void;
   busy: boolean;
   onCancel: () => void;
@@ -103,25 +105,35 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
   const [generationId] = useState(() => crypto.randomUUID());
   const generatesKey = Boolean(provider.capabilities?.key_generation);
   const ssh = provider.id === 'ssh';
-  const browserAuthorization = Boolean(provider.capabilities?.browser_authorization && (!provider.browser_setup || microsoft) && (!provider.provider_login || login));
-  const unfinished = browserAuthorization && selectedAccount && (!provider.browser_setup || selectedAccount.metadata.app_mode) && (!provider.provider_login || selectedAccount.metadata.oauth_client) && !selectedAccount.metadata.authorization_confirmed;
+  const browserAuthorization = usesBrowserAuthorization(provider, connection);
+  const unfinished = selectedAccount && usesBrowserAuthorization(provider, selectedAccount) && !selectedAccount.metadata.authorization_confirmed;
+  const sampleField = !delegated && login
+    ? fields.find(field => field.name === (provider.id === 'github' ? 'sample_file' : 'sample'))
+    : undefined;
   const awaitingConfirmation = browserAuthorization && connection?.metadata.setup_stage === 'awaiting_confirmation';
   const [validation, setValidation] = useState<Record<string, string>>({});
 
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (requestBlocked || busy || secondsRemaining('api_write') > 0) return;
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
+    if (awaitingConfirmation && connection && action !== 'restart') {
+      const sample = sampleField && String(values[sampleField.name] ?? '').trim();
+      await onConfirm(connection.id, sampleField && sample !== initial[sampleField.name] ? sample : undefined);
+      return;
+    }
     if (choosingSavedAccount) {
       if (!selectedAccount) return;
       if (unfinished && selectedAccount) onEditConnection?.(selectedAccount.id);
       else await onFulfill?.(selectedAccount.id);
       return;
     }
+    const inputs = awaitingConfirmation ? initial : values;
     const errors: Record<string, string> = {};
     fields.forEach(field => {
-      if (field.required && field.type !== 'boolean' && !(connection && (field.type === 'password' || field.source === 'credential')) && !String(values[field.name] ?? '').trim()) errors[field.name] = `${field.label} is required`;
-      if (field.type === 'url' && values[field.name] && !String(values[field.name]).trim().startsWith('https://')) errors[field.name] = 'Use a secure https:// URL';
-      if (field.choices?.length && values[field.name] && !field.choices.includes(String(values[field.name]))) errors[field.name] = `Choose a supported ${field.label.toLowerCase()}`;
+      if (field.required && field.type !== 'boolean' && !(connection && (field.type === 'password' || field.source === 'credential')) && !String(inputs[field.name] ?? '').trim()) errors[field.name] = `${field.label} is required`;
+      if (field.type === 'url' && inputs[field.name] && !String(inputs[field.name]).trim().startsWith('https://')) errors[field.name] = 'Use a secure https:// URL';
+      if (field.choices?.length && inputs[field.name] && !field.choices.includes(String(inputs[field.name]))) errors[field.name] = `Choose a supported ${field.label.toLowerCase()}`;
     });
     if (blocked) return;
     const chat = delegated && microsoft && fields.some(field => field.name === 'target') ? teamsChatId(String(values.target ?? '')) : undefined;
@@ -133,35 +145,25 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
       requestAnimationFrame(() => form.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${Object.keys(errors)[0]}"]`)?.focus());
       return;
     }
-    const app: UpdateConnectionPayload = {};
-    if (login && !delegated && typeof connection?.metadata.authorization_attempt === 'string')
-      app.previous_attempt = connection.metadata.authorization_attempt;
-    if (microsoft) {
-      app.app_mode = company ? 'company' : 'shared';
-      if (company) app.app_id = connection ? String(connection.metadata.app_id) : String(new FormData(event.currentTarget).get('app_id')).trim();
-      const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
-      if (prepare || action === 'rotate') app.action = 'prepare_app';
-      if (action === 'consent') app.admin_consent = true;
-      const staged = connection?.metadata.next_certificate as { certificate_sha256?: string } | undefined;
-      if (staged?.certificate_sha256) app.certificate_sha256 = staged.certificate_sha256;
-      if (!delegated && typeof connection?.metadata.authorization_attempt === 'string')
-        app.previous_attempt = connection.metadata.authorization_attempt;
+    const payload: UpdateConnectionPayload = microsoft
+      ? microsoftSetupPayload(company, connection, event.currentTarget, action) : {};
+    if (browserAuthorization && !delegated && typeof connection?.metadata.authorization_attempt === 'string')
+      payload.previous_attempt = connection.metadata.authorization_attempt;
+    if (generatesKey && !connection) {
+      payload.action = 'generate_key';
+      payload.generation_id = generationId;
     }
+    const label = accountLabel.trim();
+    if (label !== (connection?.account_label ?? '')) payload.account_label = label;
+    for (const field of fields) {
+      const value = inputs[field.name];
+      const secret = field.type === 'password' || field.source === 'credential';
+      if ((!connection || secret) && typeof value !== 'boolean' && !String(value ?? '').trim()) continue;
+      payload[field.name] = value;
+    }
+    if (chat) payload.target = chat;
     try {
-      if (connection) {
-        const update: UpdateConnectionPayload = {};
-        if (accountLabel.trim() !== connection.account_label) update.account_label = accountLabel.trim();
-        fields.forEach(field => {
-          const value = values[field.name];
-          if ((field.type === 'password' || field.source === 'credential') && !String(value ?? '').trim()) return;
-          update[field.name] = value;
-        });
-        if (chat) update.target = chat;
-        await onSubmit({ ...update, ...app });
-      } else {
-        await onSubmit({ provider: provider.id, ...app, ...(generatesKey ? { action: 'generate_key', generation_id: generationId } : {}), ...(accountLabel.trim() ? { account_label: accountLabel.trim() } : {}), ...Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === 'boolean' || String(value).trim())),
-          ...(chat ? { target: chat } : {}) });
-      }
+      await onSubmit(connection ? payload : { ...payload, provider: provider.id });
       if (microsoft || login) return;
       setValues(initial); // Clears password/token fields immediately after submission.
       setAccountLabel('');
@@ -171,6 +173,22 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
       setValues(current => Object.fromEntries(Object.entries(current).map(([key, value]) => [key, fields.some(f => f.name === key && (f.type === 'password' || f.source === 'credential')) ? '' : value])));
     }
   };
+
+  function submitLabel() {
+    if (choosingSavedAccount) return unfinished ? 'Finish account setup' : 'Verify and approve';
+    if (prepare) return 'Prepare public certificate';
+    if (microsoft) return 'Sign in with Microsoft';
+    if (login && provider.id === 'slack') return 'Add to Slack';
+    if (login) return 'Sign in with ' + (provider.id === 'jira' ? 'Atlassian' : provider.label);
+    if (delegated && provider.id === 'work_browser')
+      return connection && connection.metadata.setup_stage !== 'browser_pending' ? 'Verify and send for review' : 'Open secure browser';
+    if (browserAuthorization) return connection ? 'Sign in again' : provider.setup?.action_label ?? 'Connect ' + provider.label;
+    if (delegated && (connection || !generatesKey)) return 'Verify and send for review';
+    if (connection) return request ? 'Save, verify and approve' : 'Save and verify';
+    if (provider.setup?.action_label) return provider.setup.action_label;
+    if (generatesKey) return 'Generate access key';
+    return request ? 'Approve and connect' : 'Connect ' + provider.label;
+  }
 
   const accountLabelField = <label className="sm:col-span-2"><span className="mb-1.5 block text-sm text-sp-muted">Account label (optional)</span><input name="account_label" autoComplete="off" value={accountLabel} onChange={e => setAccountLabel(e.target.value)} disabled={busy} placeholder={ssh ? 'e.g. Backend server…' : 'e.g. Product team…'} className="w-full rounded-lg border border-sp-line bg-sp-panel px-3 py-2.5 text-sm text-sp-ink placeholder:text-sp-muted" /></label>;
   return <form onSubmit={submit} className="connections-form">
@@ -217,11 +235,11 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
         <button type="button" disabled={busy} onClick={onRevise} className="text-sm underline underline-offset-4">Change details and start over</button>}
       {microsoft && <MicrosoftApp setup={microsoft} connection={connection} company={company} onChange={setCompany}
         busy={busy} preset={String(values.preset ?? '')} />}
-      {!awaitingConfirmation && <div className="grid gap-4 sm:grid-cols-2">
+      {(!awaitingConfirmation || sampleField) && <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <ConnectionFields fields={ssh ? fields.map(field => ['port', 'access_note'].includes(field.name) ? { ...field, advanced: true } : field) : fields}
-            values={values} errors={validation} compactHelp optionalContent={delegated ? undefined : accountLabelField}
-            editing={Boolean(connection)} busy={busy || ((browserAuthorization || provider.id === 'work_browser') && Boolean(connection))} onChange={(name, value) => {
+          <ConnectionFields fields={awaitingConfirmation && sampleField ? [sampleField] : ssh ? fields.map(field => ['port', 'access_note'].includes(field.name) ? { ...field, advanced: true } : field) : fields}
+            values={values} errors={validation} compactHelp optionalContent={delegated || awaitingConfirmation ? undefined : accountLabelField}
+            editing={Boolean(connection)} busy={busy || (!awaitingConfirmation && (browserAuthorization || provider.id === 'work_browser') && Boolean(connection))} onChange={(name, value) => {
               setValues(current => ({ ...current, [name]: value }));
               setValidation(current => ({ ...current, [name]: '' }));
             }} />
@@ -243,23 +261,20 @@ export function ProviderForm({ delegated = false, onRevise, savedOnly = false, p
       <p className="mb-3 text-sm">{delegated && !['github', 'slack'].includes(provider.id)
         ? 'Confirm this is the dedicated work account before submitting it to the owner.'
         : 'Check the signed-in account and site above before continuing.'}</p>
-      {provider.id === 'slack' && <p className="mb-3 text-sm">Invite the bot to {String(connection.metadata.sample)} in Slack before verifying access.</p>}
-      <RateLimitButton type="button" disabled={busy || requestBlocked} onClick={() => void onConfirm(connection.id)} className="rounded-lg bg-sp-action px-4 py-2 text-sm text-sp-on-action disabled:opacity-40">{delegated ? 'Verify and send for review' : request ? 'Confirm account and approve' : connection.metadata.renewal_stage ? 'Confirm and replace login' : 'Confirm account and enable access'}</RateLimitButton>
+      {provider.id === 'slack' && <p className="mb-3 text-sm">Invite the bot to {String(sampleField ? values.sample : connection.metadata.sample)} in Slack before verifying access.
+        {sampleField && Boolean(connection.metadata.receive_messages) && ' Incoming messages will use this channel.'}</p>}
+      {Boolean(connection.metadata.renewal_stage) && onDiscard && <p className="mb-3 text-sm">Your current login stays active until you confirm. The replacement expires 30 minutes after sign-in starts.</p>}
+      <RateLimitButton type="submit" disabled={busy || requestBlocked} className="rounded-lg bg-sp-action px-4 py-2 text-sm text-sp-on-action disabled:opacity-40">{delegated ? 'Verify and send for review' : request ? 'Confirm account and approve' : connection.metadata.renewal_stage ? 'Confirm and replace login' : 'Confirm account and enable access'}</RateLimitButton>
     </div>}
     <div className="connections-form-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg px-4 py-2 text-sm text-sp-muted hover:bg-sp-ink/5 hover:text-sp-ink disabled:opacity-40">Cancel</button>
+      {connection && Boolean(connection.metadata.renewal_stage) && onDiscard &&
+        <RateLimitButton type="button" disabled={busy} onClick={() => void onDiscard(connection.id)} className="rounded-lg px-4 py-2 text-sm text-sp-danger disabled:opacity-40">Discard replacement</RateLimitButton>}
       {awaitingConfirmation && onRevise ? <button type="button" disabled={busy} onClick={onRevise}>Change details or account</button> :
-      <RateLimitButton type="submit" disabled={busy || requestBlocked || (choosingSavedAccount ? !selectedAccount : blocked || Boolean(microsoft && !microsoft.redirect_uri.startsWith('https://')))}
+      <RateLimitButton type="submit" value="restart" disabled={busy || requestBlocked || (choosingSavedAccount ? !selectedAccount : blocked || Boolean(microsoft && !microsoft.redirect_uri.startsWith('https://')))}
         className={'flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ' + (awaitingConfirmation ? 'border border-sp-line text-sp-muted hover:bg-sp-ink/5' : 'bg-sp-action text-sp-on-action')}>
         {busy && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
-        {busy ? 'Connecting…' : choosingSavedAccount ? (unfinished ? 'Finish account setup' : 'Verify and approve')
-          : prepare ? 'Prepare public certificate' : microsoft ? 'Sign in with Microsoft'
-          : login ? (provider.id === 'slack' ? 'Add to Slack' : 'Sign in with ' + (provider.id === 'jira' ? 'Atlassian' : provider.label))
-          : delegated && provider.id === 'work_browser' ? (connection && connection.metadata.setup_stage !== 'browser_pending' ? 'Verify and send for review' : 'Open secure browser')
-          : delegated && ssh && connection ? 'Verify and send for review'
-          : browserAuthorization ? (connection ? 'Sign in again' : provider.setup?.action_label ?? 'Connect ' + provider.label)
-          : connection ? (request ? 'Save, verify and approve' : 'Save and verify')
-          : delegated ? 'Verify and send for review' : provider.setup?.action_label ?? (generatesKey ? 'Generate access key' : request ? 'Approve and connect' : 'Connect ' + provider.label)}
+        {busy ? 'Connecting…' : submitLabel()}
       </RateLimitButton>}
     </div>
     {microsoft && !choosingSavedAccount && !awaitingConfirmation && !prepare && <div className="mt-3 text-right text-sm">

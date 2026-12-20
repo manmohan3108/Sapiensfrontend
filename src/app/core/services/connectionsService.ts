@@ -58,9 +58,15 @@ export const connectionsService = {
     return connectionFetch(`${collectionPath(sapienId)}/${connectionId}`, { signal });
   },
 
-  confirmAuthorization(sapienId: number, connectionId: number, attempt: string, requestId?: number, approvalHint = ''): Promise<ConnectionResponse> {
+  discardAuthorization(sapienId: number, connectionId: number, attempt: string): Promise<ConnectionResponse> {
     return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
-      method: 'POST', body: JSON.stringify({ action: 'confirm', attempt, connection_id: connectionId, request_id: requestId, approval_hint: approvalHint }),
+      method: 'POST', body: JSON.stringify({ action: 'discard', connection_id: connectionId, attempt }),
+    });
+  },
+
+  confirmAuthorization(sapienId: number, connectionId: number, attempt: string, requestId?: number, approvalHint = '', sample?: string): Promise<ConnectionResponse> {
+    return connectionFetch(`${collectionPath(sapienId)}/authorization`, {
+      method: 'POST', body: JSON.stringify({ action: 'confirm', attempt, sample, connection_id: connectionId, request_id: requestId, approval_hint: approvalHint }),
     });
   },
 

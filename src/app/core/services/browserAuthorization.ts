@@ -1,6 +1,14 @@
 import { apiConfig } from '../config/apiConfig';
 import { ConnectionRequestError, connectionsService, type AuthorizationStart } from './connectionsService';
-import type { SapiensConnection, UpdateConnectionPayload } from '../../types/connectionTypes';
+import type { ConnectionProvider, SapiensConnection, UpdateConnectionPayload } from '../../types/connectionTypes';
+
+export function usesBrowserAuthorization(provider?: ConnectionProvider, account?: SapiensConnection): boolean {
+  if (!provider?.capabilities?.browser_authorization) return false;
+  if (!account) return true;
+  if (provider.browser_setup) return Boolean(account.metadata.app_mode);
+  if (provider.provider_login) return Boolean(account.metadata.oauth_client);
+  return true;
+}
 
 function bindBrowser(popup: Window, signal: AbortSignal): Promise<string> {
   const url = new URL(`${apiConfig.baseUrl}/connections/authorization/browser`);

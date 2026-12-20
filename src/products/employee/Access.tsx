@@ -52,7 +52,8 @@ function Owner({ name, path, embedded }: { name: string; path: string; embedded:
     </>}
     {error ? <><p role="alert">{error}</p><button onClick={() => void reload()}>Retry</button></>
       : !data ? <p role="status">Loading access…</p> : <>
-        {items.length > 0 && <p>{approved} of {accounts.length} approved. {review ? 'Check the accounts below.' : approved === accounts.length ? 'You can start work.' : 'Return here to finish setup.'}</p>}
+        {items.length > 0 && accounts.length === 0 && <p>The original account was disconnected. Revoke the replacement link below to request access again.</p>}
+        {accounts.length > 0 && <p>{approved} of {accounts.length} approved. {review ? 'Check the accounts below.' : approved === accounts.length ? 'You can start work.' : 'Return here to finish setup.'}</p>}
         {data.grants.length > current.length && <p>Previous requests have closed. You can request disconnected or expired services again.</p>}
         {!data.employee && <p><Link to="/setup/employee">Choose Employee</Link> before inviting IT.</p>}
         {data.employee && !data.services.length && !items.length && <p role="status">

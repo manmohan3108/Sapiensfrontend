@@ -38,6 +38,9 @@ export function MicrosoftApp({ setup, connection, company, onChange, busy, prese
     </>}
     {metadata?.setup_stage === 'consent_returned' && <p role="status">Microsoft returned from admin approval. Sign in with the work account to verify access.</p>}
     {staged && <p role="status">Upload the replacement alongside the old certificate. Remove the old one in Entra after the new sign-in is confirmed.</p>}
+    {staged && metadata?.setup_stage === 'awaiting_certificate' && typeof metadata.renewal_expires_at === 'string' &&
+      <p role="status">You have 30 minutes after preparing the replacement to upload it and start sign-in.
+        {' '}Start by <time dateTime={metadata.renewal_expires_at}>{new Date(metadata.renewal_expires_at).toLocaleString()}</time>.</p>}
     {!reviewing && typeof certificate === 'string' && <div className="space-y-2">
       {!staged && !metadata?.authorization_confirmed && !metadata?.reconnect_id &&
         <p>Upload this public certificate to your Entra app under Certificates &amp; secrets before signing in.</p>}
@@ -46,7 +49,7 @@ export function MicrosoftApp({ setup, connection, company, onChange, busy, prese
       <a className="inline-block font-medium text-sp-ink underline underline-offset-4"
         download={'sapiens-' + connection?.id + '.cer'}
         href={'data:application/pkix-cert;charset=utf-8,' + encodeURIComponent(certificate)}>Download public certificate</a>
-      <p className="text-sp-muted">Expires {new Date(String(registration?.certificate_expiry)).toLocaleDateString()}</p>
+      <p className="text-sp-muted">Certificate valid until {new Date(String(registration?.certificate_expiry)).toLocaleDateString()}</p>
       <details><summary className="cursor-pointer">SHA-256 fingerprint</summary><code className="break-all">{String(registration?.certificate_sha256)}</code></details>
     </div>}
     {(setup.permissions || reviewing) && <p aria-live="polite" className="text-sp-muted">Delegated Graph permissions · {permissions}</p>}
