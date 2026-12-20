@@ -304,7 +304,7 @@ export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelS
       {!awaitingConfirmation && (login || gitlab) && <p className="my-3 text-sm">
         {workSetup ? workSetup.connect ?? 'Sign in with the Sapien’s dedicated work account. Switch accounts if the provider shows your own login.'
           : login?.note || 'Sign in through ' + provider.label + ' and review the verified account here.'}
-      </p>
+      </p>}
       {!login && !(delegated && browserAuthorization) && <ConnectionGuidance guidance={connection?.guidance ?? provider.setup} disclosure
         showStatus={Boolean(connection && connection.status !== 'connected')} description={provider.description} />}
       {connection && !connection.metadata.reconnect_id && !awaitingConfirmation && onRevise && <>
