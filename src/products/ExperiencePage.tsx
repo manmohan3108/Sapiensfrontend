@@ -28,8 +28,12 @@ function ExperienceSetup({ sapienId, name }: { sapienId: string; name: string })
   const step = product?.steps[steps.length];
   const Content = active || !steps.length ? step?.Content : product?.steps[0]?.Content;
   const opening = product?.singlePage || !step || (active && steps.length === (product?.steps.length ?? 0) - 1);
+  const employee = product?.id === 'employee';
+  const guided = employee && !!Content;
+  const needsAccess = employee && active && !step && !data?.employee_ready;
   const action = opening ? (product?.id === 'memory' ? 'Open companion' : 'Open workspace')
-    : !active && steps.length ? 'Resume setup' : step?.id === 'tools' ? 'Continue to first task' : 'Continue';
+    : !active && steps.length ? 'Resume setup' : !employee ? 'Continue'
+    : step?.id === 'tools' ? 'Continue to first task' : 'Choose tools';
   const advance = async () => {
     if (!product || !data) return;
     const next = product.singlePage ? product.steps.map(item => item.id)
@@ -37,28 +41,30 @@ function ExperienceSetup({ sapienId, name }: { sapienId: string; name: string })
     const result = await save(product.id, product.version, next);
     if (result && next.length === product.steps.length) navigate(product.destination, { state: location.state });
   };
-  return <main className="product-surface science-product-theme product-setup">
-    <header><p>Experience for {name}</p><h1>{product?.name ?? 'Choose an experience'}</h1></header>
+  const nextButton = <button className="setup-primary" disabled={busy} onClick={() => void advance()}>
+    {busy ? 'Saving…' : action}
+  </button>;
+  return <main className={'product-surface science-product-theme product-setup' + (employee ? ' employee-setup' : '')}>
+    {employee ? <h1>Employee setup · {name}</h1> : <header><p>Experience for {name}</p><h1>{product?.name ?? 'Choose an experience'}</h1></header>}
     {issue ? <div role="alert"><p>{issue}</p><button onClick={reload}>Reload setup</button></div>
       : !data ? <p role="status">Loading setup…</p>
       : product && <section aria-label="Setup">
-        {!product.singlePage && <ol className="setup-steps">{product.steps.map((item, index) => <li key={item.id} aria-current={index === steps.length ? 'step' : undefined}>
-          <span aria-hidden="true">{index < steps.length ? '✓' : index + 1}</span>{item.label}
+        {!product.singlePage && !needsAccess && <ol className="setup-steps">{product.steps.map((item, index) => <li key={item.id} aria-current={index === (employee && !active ? 0 : steps.length) ? 'step' : undefined}>
+          <span aria-hidden="true">{index < steps.length && (!employee || active) ? '✓' : index + 1}</span>{item.label}
         </li>)}</ol>}
         <div className="setup-content">
           {product.singlePage ? product.steps.map(({ id, Content: Section }) => <Section key={id} />)
-            : Content ? <Content /> : <><h2>Setup reviewed</h2><p>You can continue with {name}. Connected tools retain their own access and verification status.</p>{product.accessPath && <Link to={product.accessPath}>Manage work access</Link>}</>}
+            : needsAccess ? <><h2>Connect a work tool</h2><p>{name} needs at least one approved connection to open the Employee workspace.</p><Link className="setup-primary" to="/employee/access">Review work access</Link></>
+            : Content ? <Content>{guided && nextButton}</Content> : <><h2>Setup reviewed</h2><p>You can continue with {name}. Connected tools retain their own access and verification status.</p>{product.accessPath && <Link to={product.accessPath}>Manage work access</Link>}</>}
         </div>
-        {!active && <p>Use this experience for {name}. Existing memories, tools and progress in other experiences are preserved.</p>}
-        <button className={active && step?.id === 'tools' ? '' : 'setup-primary'} disabled={busy} onClick={() => void advance()}>
-          {busy ? 'Saving…' : action}
-        </button>
+        {!active && !employee && <p>Use this experience for {name}. Existing memories, tools and progress in other experiences are preserved.</p>}
+        {!guided && !needsAccess && nextButton}
         <span className="sr-only" role="status">{busy ? 'Saving setup progress…' : ''}</span>
       </section>}
-    <nav className="setup-products" aria-label="Choose another experience">
+    {!employee && <nav className="setup-products" aria-label="Choose another experience">
       {products.map(item => busy ? <span key={item.id}>{item.name}</span> : <Link key={item.id} to={'/setup/' + item.id}>{item.name}</Link>)}
-    </nav>
-    <Link to="/home">Back to your Sapiens</Link>
+    </nav>}
+    <footer><Link to="/home">Back to your Sapiens</Link>{employee && <> · <Link to="/products">All products</Link></>}</footer>
   </main>;
 }
 export function ExperiencePage() {

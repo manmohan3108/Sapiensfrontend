@@ -5,7 +5,7 @@ import { ProviderForm } from '../app/components/connections/ProviderForm';
 import { authorizeConnection } from '../app/core/services/browserAuthorization';
 import { connectionFetch, ConnectionRequestError } from '../app/core/services/connectionsService';
 import type { SapiensConnection, UpdateConnectionPayload } from '../app/types/connectionTypes';
-import { useChecklist, WorkRow, type Grant, type WorkItem } from './workAccess';
+import { useChecklist, ToolPicker, WorkRow, type Grant, type WorkItem } from './workAccess';
 import '../styles/connections.css';
 
 export function ITSetup() {
@@ -16,19 +16,35 @@ export function ITSetup() {
 function Checklist({ path }: { path: string }) {
   const [selected, select] = useState<WorkItem>();
   const { data, error, reload } = useChecklist<Grant>(path, Boolean(selected));
-  const submitted = data?.items.filter(item => item.state === 'review' || item.state === 'ready').length ?? 0;
-  return <main className="product-surface science-product-theme product-setup">
-    <h1>Work access{data && ' for ' + data.name}</h1>
+  const [focused, setFocused] = useState<string>();
+  const items = data?.items.filter(item => item.state !== 'closed') ?? [];
+  const pending = items.filter(item => item.form);
+  const review = items.filter(item => item.state === 'review');
+  const current = items.find(item => item.id === focused) ?? pending[0] ?? review[0] ?? items[0];
+  const repairs = items.filter(item => item.state === 'repair');
+  return <main className="product-surface science-product-theme product-setup employee-setup">
+    <h1>IT setup{data && ' · ' + data.name}</h1>
     {error ? <><p role="alert">{error}</p><button onClick={() => void reload()}>Retry</button></>
       : !data ? <p role="status">Loading checklist…</p> : <>
-        <h2>{submitted === data.items.length ? 'Setup submitted' : submitted + ' of ' + data.items.length + ' submitted'}</h2>
-        <p>Use a dedicated work account for {data.name} or install the requested app. Grant only the access shown.</p>
-        <p>Return with this link until {new Date(data.expires_at).toLocaleString()}. The owner approves each account.</p>
-        {data.items.map(item => <WorkRow key={item.id} item={item}>
-          {item.form && <button className="setup-primary" onClick={() => select(item)}>{item.connection ? 'Resume ' : 'Set up '}{item.label}</button>}
-        </WorkRow>)}
+        <p className="text-sm text-sp-muted">Owner · {data.owner_username ?? 'Sapien owner'}</p>
+        <div role="status">
+          <h2>{pending.length ? 'Connect each tool' : review.length ? 'Ready for owner approval' : 'Setup finished'}</h2>
+          {repairs.length > 0 && <p>Ask the owner to reconnect {repairs.map(item => item.label).join(', ')} in Work access.</p>}
+          <p>{pending.length} to connect · {review.length} awaiting approval · {items.filter(item => item.state === 'ready').length} approved</p>
+          {review.length > 0 && <p>Ask {data.owner_username ?? 'the owner'} to approve {review.map(item => item.label).join(', ')} in Work access. If you’re the owner, return to your setup tab.</p>}
+        </div>
+        {current && <>
+          <ToolPicker items={items} current={current} choose={setFocused} />
+          <WorkRow key={current.id} item={current}>
+            {current.form ? <>
+              <p>Use {data.name}’s work login. For app installations, use an authorized admin account.</p>
+              <button className="setup-primary" onClick={() => select(current)}>{current.connection ? 'Resume ' : 'Set up '}{current.label}</button>
+            </> : pending.length > 0 && <button onClick={() => setFocused(undefined)}>Continue with {pending[0].label}</button>}
+          </WorkRow>
+        </>}
+        {(pending.length > 0 || review.length > 0) && <p className="text-sm text-sp-muted">Complete setup and approval by {new Date(data.expires_at).toLocaleString()}.</p>}
       </>}
-    {selected?.form && <SetupForm item={selected} path={path + '/' + selected.id} close={() => select(undefined)} />}
+    {selected?.form && <SetupForm item={selected} path={path + '/' + selected.id} close={() => { select(undefined); setFocused(undefined); }} />}
   </main>;
 }
 

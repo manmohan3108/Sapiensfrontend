@@ -33,7 +33,9 @@ export interface WorkItem {
 export interface Grant {
   id: string;
   name: string;
+  owner_username?: string | null;
   recipient: string;
+  recipient_username?: string | null;
   expires_at: string;
   active: boolean;
   items: WorkItem[];
@@ -67,13 +69,28 @@ export function useChecklist<T>(path: string, editing = false) {
   return { data, error, reload };
 }
 
-const labels = { waiting: 'Waiting for IT', review: 'Waiting for owner', ready: 'Approved', closed: 'Closed', repair: 'Reconnect required' };
+const labels = { waiting: 'Setup required', review: 'Awaiting owner approval', ready: 'Approved', closed: 'Closed', repair: 'Reconnect required' };
+export function ToolPicker({ items, current, choose }: {
+  items: WorkItem[]; current: WorkItem; choose: (id: string) => void;
+}) {
+  if (items.length < 2) return null;
+  return <label className="my-3 flex items-center gap-3">Tool
+    <select className="min-h-11 min-w-0 flex-1 rounded-lg border border-sp-line bg-sp-panel px-3"
+      value={current.id} onChange={event => choose(event.target.value)}>
+      {items.map(item => <option key={item.id} value={item.id}>
+        {item.label}{item.reconnect ? ' renewal' : ''} · {labels[item.state]}
+      </option>)}
+    </select>
+  </label>;
+}
+
 export function WorkRow({ item, children }: { item: WorkItem; children: ReactNode }) {
   return <section className="border-t border-sp-line py-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">{item.label}</h3>
       <span className="text-sm text-sp-muted">{labels[item.state]}</span>
     </div>
+    {!item.reconnect && item.form?.description && <p className="text-sm">{item.form.description}</p>}
     {item.reconnect && item.provider === 'ssh' && <p>Install the new public key alongside the old one. Remove the old key from the server after approval.</p>}
     {item.reconnect && <p>Renewing the existing account. The current connection stays in place until approval.</p>}
     <p>{item.provider === 'ssh' ? 'Command access limited by the server account' :
@@ -87,7 +104,7 @@ export function WorkRow({ item, children }: { item: WorkItem; children: ReactNod
         <dd className="break-all">{item.app_mode === 'company' ? 'Company' : 'Sapiens'} · {item.app_id}</dd></>}
       <dt className="text-sp-muted">Sample resource</dt><dd className="break-all">{item.target}{item.sample_file && '/' + item.sample_file}</dd>
       {item.pages && <><dt className="text-sp-muted">Allowed pages</dt><dd className="break-words">{item.pages.join(', ')}</dd></>}
-      {item.actor && <><dt className="text-sp-muted">Account ID</dt><dd className="break-all">{item.actor}</dd></>}
+      {item.actor && <><dt className="text-sp-muted">Tool account ID</dt><dd className="break-all">{item.actor}</dd></>}
     </dl>}
     {item.identity && item.verified_at && <p className="break-words">Verified {item.identity.mail || item.identity.userPrincipalName || item.identity.username || item.identity.displayName || item.identity.id} · Access checked {new Date(item.verified_at).toLocaleString()}</p>}
     {children}

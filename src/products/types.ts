@@ -1,8 +1,8 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, PropsWithChildren } from 'react';
 export interface OnboardingStep {
   id: string;
   label: string;
-  Content: ComponentType;
+  Content: ComponentType<PropsWithChildren>;
 }
 export interface ProductManifest {
   id: string;

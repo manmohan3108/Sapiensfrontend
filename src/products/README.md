@@ -46,7 +46,16 @@ General and Memory display all registered setup steps together. One explicit
 action saves the ordered step IDs and opens the selected product. Employee
 embeds the same work-access checklist used at /employee/access. IT enters site,
 actor and sample resource details using the shared connection form at the
-recipient-bound /it/setup/:grantId route. Approval remains with the owner.
+recipient-bound /it/setup/:grantId route. The owner can invite an admin by exact
+Sapiens username or handle setup personally. The link remains bound to that
+account. Employee setup checks eligibility before selection and requires at
+least one approved, connected tool to advance past Tools and finish setup.
+For Employee, the experience response includes `employee_ready` from current
+connections. Workspace entry checks it even after setup is complete. Losing
+the last approved connection sends the owner to Work access and preserves progress.
+When renewing access, the owner can choose a different IT admin. Approval
+updates the renewal contact for that tool alone. Declining or letting the
+invitation expire leaves the approved connection and its contact unchanged.
 
 The public /products directory links to each registered entryPath without requiring
 a session. The signed-in /experience selector manages a specific Sapien. A direct

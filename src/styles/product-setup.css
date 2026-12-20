@@ -25,3 +25,29 @@
 .product-setup :is(a,button) { touch-action:manipulation; }
 .product-setup a:hover { text-decoration-thickness:2px; }
 .product-setup button:not(:disabled):hover { border-color:var(--sp-accent); }
+
+/* Employee setup and the delegated IT checklist share one compact workspace. */
+.product-setup.employee-setup { max-width:680px; padding:clamp(16px,3vw,26px); line-height:1.45; }
+.employee-setup h1 { font-size:clamp(23px,3vw,30px); margin:0 0 14px; }
+.employee-setup h2 { font-size:23px; margin:12px 0 8px; }
+.employee-setup p { margin:9px 0; }
+.employee-setup .setup-steps { gap:8px 18px; font-size:15px; }
+.employee-setup .setup-steps span { width:24px; height:24px; }
+.employee-setup .setup-steps [aria-current] span { background:var(--sp-action); color:var(--sp-on-action); }
+.employee-setup .setup-content { background:var(--sp-panel); margin:14px 0; padding:clamp(12px,2vw,20px); border:1px solid var(--sp-line); }
+.employee-setup .setup-content > h2:first-child { margin-top:0; }
+.employee-setup .setup-choice { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--sp-line); border-radius:8px; cursor:pointer; }
+.employee-setup .setup-choice:has(:checked) { background:var(--sp-recessed); border-color:var(--sp-accent); }
+.employee-setup input[type=radio] { accent-color:var(--sp-accent); width:18px; height:18px; }
+.employee-setup .setup-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:16px; }
+.employee-setup .setup-actions button { margin:0; }
+.employee-setup .setup-link { color:var(--sp-accent); text-decoration:underline; text-underline-offset:4px; border-color:transparent; }
+.employee-setup :is(select,input):focus-visible { outline:2px solid var(--sp-accent); outline-offset:3px; }
+.employee-setup button:disabled { cursor:not-allowed; }
+.employee-setup footer { border-top:1px solid var(--sp-line); padding-top:12px; font-size:15px; }
+@media(max-width:480px) {
+  .product-setup.employee-setup { margin:10px; padding:14px; }
+  .employee-setup .setup-steps { gap:6px 12px; }
+  .employee-setup .setup-steps li:not([aria-current]) { display:none; }
+  .employee-setup .setup-steps:not(:has([aria-current])) { display:none; }
+}
