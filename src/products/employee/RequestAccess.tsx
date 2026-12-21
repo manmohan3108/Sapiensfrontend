@@ -16,8 +16,8 @@ export function AdminUsername({ initial, required = true, onChange }: {
   </label>;
 }
 
-export function RequestAccess({ ownerId, name, available, busy, save, cancel }: {
-  ownerId?: string; name: string; available: Service[]; busy: boolean; save: Change; cancel?: () => void;
+export function RequestAccess({ ownerId, name, available, busy, waiting, save, cancel }: {
+  ownerId?: string; name: string; available: Service[]; busy: boolean; waiting?: boolean; save: Change; cancel?: () => void;
 }) {
   const [step, setStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,7 +49,7 @@ export function RequestAccess({ ownerId, name, available, busy, save, cancel }: 
       if (chosen.length) setStep(step + 1);
       return;
     }
-    if (!who || !verified) return;
+    if (waiting || !who || !verified) return;
     const fields = new FormData(event.currentTarget);
     const recipient = self ? { recipient: ownerId } : { recipient_username: String(fields.get('recipient')).trim() };
     void save({ action: 'issue', ...recipient, items });
@@ -123,9 +123,12 @@ export function RequestAccess({ ownerId, name, available, busy, save, cancel }: 
         </>}
         {who && <label className="mt-3 block"><input required={step === 2} checked={verified} onChange={event => setVerified(event.target.checked)} type="checkbox" /> {invite && 'I verified my colleague’s username. '}I understand that {name} will permanently use only approved work accounts.</label>}
       </div>
+      <p role="status" className="text-sm text-sp-muted">
+        {step === 2 && waiting && !busy && <>{name} is finishing another task. Your choices will stay here. We’ll check again automatically.</>}
+      </p>
       <div className="setup-actions">
         {step > 0 && <button type="button" onClick={() => { setVerified(false); setStep(step - 1); }}>Back</button>}
-        {(step !== 2 || who) && <button type="submit" className="setup-primary" disabled={!chosen.length || (step === 2 && self && !ownerId)}>
+        {(step !== 2 || who) && <button type="submit" className="setup-primary" disabled={!chosen.length || (step === 2 && (waiting || (self && !ownerId)))}>
           {steps[step].action}
         </button>}
         {cancel && <button type="button" className="setup-link" onClick={cancel}>Cancel</button>}

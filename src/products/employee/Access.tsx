@@ -9,7 +9,7 @@ import { useChecklist, ToolPicker, WorkRow, type Grant, type WorkItem } from '..
 import { AdminUsername, RequestAccess, type Service, type Change } from './RequestAccess';
 
 type AccessProps = PropsWithChildren<{ step?: 'introduction' | 'tools' | 'review' }>;
-type Checklist = { grants: Grant[]; employee: boolean; services: Service[]; blocker?: string };
+type Checklist = { grants: Grant[]; employee: boolean; services: Service[]; blocker?: string; setup_busy?: boolean };
 
 export function Access(props: AccessProps) {
   const sapien = useSapiensStore(state => state.currentSapiens);
@@ -33,6 +33,14 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
   useEffect(() => () => request.current?.abort(), []);
   const { data, error, reload } = useChecklist<Checklist>(path, saving);
   const busy = saving || Boolean(error);
+  useEffect(() => {
+    if (busy || !data?.employee || !data.setup_busy || step === 'introduction') return;
+    // Recheck after each response. Only an explicit submit can create a checklist.
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) void reload();
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [busy, data, reload, step]);
   const change: Change = async body => {
     if (busy) return;
     const controller = new AbortController();
@@ -53,7 +61,7 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
   };
   if (error && !data) return <div role="alert"><p>{error}</p><button onClick={() => void reload()}>Retry</button></div>;
   if (!data) return <p role="status">Checking work access…</p>;
-  if (data.blocker) return <div>
+  if (data.blocker && !data.setup_busy) return <div>
     <h2>Before you continue</h2>
     <p>{data.blocker}</p>
     <div className="setup-actions">
@@ -101,7 +109,7 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
     </p>}
     {!approved && data.employee && !step && <p>To open the Employee workspace, connect and approve at least one tool.</p>}
     {requesting ? <>
-      <RequestAccess ownerId={user?.user_id} name={name} available={available} busy={busy} save={change}
+      <RequestAccess ownerId={user?.user_id} name={name} available={available} busy={busy} waiting={data.setup_busy} save={change}
         cancel={items.length ? () => setDraft(false) : undefined} />
     </> : item && grant && <>
       <ToolPicker items={items} current={item} choose={setFocused} />
@@ -115,7 +123,7 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
         <p>This affects the checklist for {grant.recipient === user?.user_id ? 'you' : grant.recipient_username ?? 'your IT administrator'}. {pendingTools && <>This deletes pending credentials for {pendingTools}. </>}Approved accounts stay connected.</p>
         <button disabled={busy} onClick={() => void change({ action: 'revoke', grant: grant.id })}>Revoke link</button></details>}
     </>}
-    <div role="status">{saving ? 'Updating access…' : feedback}</div>
+    <div role="status">{saving ? 'Updating access…' : !data.setup_busy && feedback}</div>
     {!requesting && <div className="setup-actions">
       {item?.state === 'waiting' && <button disabled={busy} onClick={() => void reload()}>Refresh status</button>}
       {data.employee && available.length > 0 && <button disabled={busy} onClick={() => { setFeedback(''); setDraft(true); }}>Add another tool</button>}
