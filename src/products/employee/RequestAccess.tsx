@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { guides } from '../../platform/ToolPreparation';
+import { AccountHelp, guides } from '../../platform/ToolPreparation';
+import { workAccessLabel } from '../../platform/workAccess';
 
 export type Service = { provider: string; name: string; send: boolean; receive: boolean; note: string };
 
@@ -39,7 +40,7 @@ export function RequestAccess({ ownerId, name, available, busy, waiting, save, c
   }));
   const steps = [
     { title: 'Which tools does ' + name + ' need?', action: 'Review permissions' },
-    { title: 'What permissions should ' + name + ' have?', action: 'Choose who connects' },
+    { title: 'What can ' + name + ' do?', action: 'Continue' },
     { title: 'Who will connect the tools?', action: self ? 'Create my checklist' : 'Create IT invitation link' },
   ];
   useEffect(() => { heading.current?.focus(); }, [step]);
@@ -75,20 +76,22 @@ export function RequestAccess({ ownerId, name, available, busy, waiting, save, c
         </details>
       </div>
       <div hidden={step !== 1}>
-        <p>Review the access below. Your company provides any required accounts, such as atlas@example.com for Atlas. The checklist guides setup without asking you to paste tokens.</p>
-        {chosen.some(service => service.provider === 'm365') && <label className="block">Microsoft 365 access
-          <select className={input} name="profile" value={profile} onChange={event => {
-            setProfile(event.target.value);
-            if (event.target.value === 'mail') setSending(sending.filter(id => id !== 'm365'));
-          }}>
-            <option value="teams">Teams chats</option><option value="mail">Outlook mail</option><option value="work">Teams and Outlook</option>
-          </select>
-        </label>}
-        {chosen.map(service => <div className="mt-3 border-t border-sp-line pt-1" key={service.provider}>
-          <p className="text-sm"><strong>{service.name}</strong> · {service.note || 'Use a dedicated work account.'}</p>
+        <p className="text-sm text-sp-muted">You’ll choose who sets this up next. {name} gets access only after you approve it.</p>
+        {chosen.map(service => <div className="mt-3 border-t border-sp-line pt-3" key={service.provider}>
+          <h3 className="font-semibold">{service.provider === 'm365' ? 'Microsoft 365' : service.name}</h3>
+          {service.provider === 'm365' && <label className="block text-sm">What should {name} read?
+            <select className={input} name="profile" value={profile} onChange={event => {
+              setProfile(event.target.value);
+              if (event.target.value === 'mail') setSending(sending.filter(id => id !== 'm365'));
+            }}>
+              <option value="teams">Teams chats</option><option value="mail">Outlook mail</option><option value="work">Teams and Outlook</option>
+            </select>
+          </label>}
+          <p className="mt-1 text-sm">{guides[service.provider] ? workAccessLabel({ provider: service.provider, profile, allow_send: false }) : service.note}</p>
           {service.send && !(service.provider === 'm365' && profile === 'mail') &&
             <label className="block"><input type="checkbox" checked={sending.includes(service.provider)}
-              onChange={event => setSending(event.target.checked ? [...sending, service.provider] : sending.filter(id => id !== service.provider))} /> Allow sending through {service.provider === 'm365' ? 'Teams' : service.name}</label>}
+              onChange={event => setSending(event.target.checked ? [...sending, service.provider] : sending.filter(id => id !== service.provider))} /> Allow {name} to {service.provider === 'gmail' ? 'send email from this mailbox' : service.provider === 'slack' ? 'send messages as the Slack bot' : 'send Teams messages'}</label>}
+          <AccountHelp name={name} provider={service.provider} />
         </div>)}
       </div>
       <div hidden={step !== 2}>
@@ -111,10 +114,10 @@ export function RequestAccess({ ownerId, name, available, busy, waiting, save, c
             <span><strong className="block">Ask someone in IT</strong>They can set up these tools.</span>
           </label>
         </fieldset>
-        {self && <p>Open the checklist with your Sapiens login. Each tool shows which work account to use.</p>}
+        {self && <p>Use your Sapiens login to open the checklist. Each tool will show which account or app to connect for {name}.</p>}
         {invite && <>
           <AdminUsername required={step === 2} onChange={() => setVerified(false)} />
-          <p id="recipient-help" className="text-sm">Enter the person’s own Sapiens sign-in name. For example, if Ravi in IT signs in as <strong>ravi.it</strong>, enter <strong>ravi.it</strong>.</p>
+          <p id="recipient-help" className="text-sm">Enter your colleague’s own Sapiens login name. They’ll connect {name}’s tools after opening the link.</p>
           <details>
             <summary className="cursor-pointer">How does my colleague find it?</summary>
             <p>Ask them to sign in to Sapiens and open My profile → Sapiens username for IT setup. If they’re new, they’ll need to create their own account first.</p>

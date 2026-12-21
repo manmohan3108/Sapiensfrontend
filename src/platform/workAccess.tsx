@@ -92,13 +92,18 @@ export function ToolPicker({ items, current, choose }: {
   </label>;
 }
 
-export function workAccessLabel(item: WorkItem) {
-  if (item.provider === 'gitlab') return 'Read-only access to all repositories this GitLab user can read';
-  if (item.provider === 'm365') return item.label + (item.allow_send ? ' · Can send Teams messages' : ' · Read only');
+export function workAccessLabel(item: { provider: string; profile?: string; allow_send: boolean }) {
+  if (item.provider === 'gitlab') return 'Read code in every repository the assigned GitLab account can access. No code changes.';
+  if (item.provider === 'm365') {
+    if (item.profile === 'mail') return 'Read the assigned Outlook mailbox';
+    const mail = item.profile === 'work' || item.profile === 'work-send';
+    return 'Read all Teams chats the assigned account can access' + (mail ? ' and its Outlook mail' : '') +
+      (item.allow_send ? '. Send messages in Teams only' : '');
+  }
   if (item.provider === 'jira') return 'Read issues available to the assigned Jira account';
   if (item.provider === 'gmail') return item.allow_send ? 'Read and send mail as the assigned user' : 'Read the assigned mailbox';
   if (item.provider === 'slack') return item.allow_send ? 'Read conversations and send messages as the bot' : 'Read conversations available to the bot';
-  if (item.provider === 'ssh') return 'Command access limited by the server account';
+  if (item.provider === 'ssh') return 'Run commands allowed by the assigned server account';
   if (item.provider === 'github') return 'Read files and issues in one repository';
   if (item.provider === 'gdrive') return 'Read all files available to the assigned Google account';
   if (item.provider === 'work_browser') return 'Read approved text pages only';

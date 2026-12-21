@@ -95,7 +95,7 @@ function Owner({ name, path, step, children }: AccessProps & { name: string; pat
       <button className="setup-link" onClick={() => void reload()}>Retry refresh</button>
     </div>}
     <div className="flex flex-wrap justify-between gap-2 text-sm text-sp-muted">
-      <span>Owner · You ({user?.username})</span>
+      <span>You approve access for {name} · Sapiens login {user?.username}</span>
       {!!accounts.length && <span>{approved} of {accounts.length} approved</span>}
     </div>
     {!data.employee && <p><Link to="/setup/employee">Choose Employee</Link> before inviting IT.</p>}
@@ -141,11 +141,11 @@ function ShareLink({ grant, self }: { grant: Grant; self: boolean }) {
     {waiting.some(item => item.reason === 'declined') && <p>{self ? 'Reopen your checklist to correct the returned tool.' : 'Ask your colleague to retry the returned tool using this same link.'}</p>}
     {self ? <>
       <h2>Open your setup checklist</h2>
-      <p>Open the checklist with your Sapiens login. Follow each tool’s instructions for account sign-in or app installation.</p>
+      <p>Use your Sapiens login{grant.recipient_username && <strong> ({grant.recipient_username})</strong>} to open the checklist. Then connect the accounts or apps assigned to {grant.name}.</p>
       <a className="setup-primary" href={path} target="_blank" rel="noopener noreferrer">Open checklist in a new tab</a>
     </> : <>
       <h2>Send the checklist to {grant.recipient_username ?? 'your IT admin'}</h2>
-      <p>Copy the link and send it privately. Sapiens won’t send it for you. Your colleague signs in to Sapiens, sets up the tools for {grant.name} and submits them for your review.</p>
+      <p>Send this link privately. Your colleague opens it with their own Sapiens login and connects {grant.name}’s tools for your review.</p>
       <PublicConnectionValue label="Setup link" value={location.origin + path}
         help_text={'Only ' + (grant.recipient_username ?? grant.recipient) + ' can open this link in Sapiens.'} />
     </>}

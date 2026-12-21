@@ -3,7 +3,7 @@ import type { WorkItem } from './workAccess';
 type Guide = {
   benefit: string;
   role: string;
-  connect?: string;
+  connect: (name: string) => string;
   verify?: string;
   steps: string[];
   admin: string;
@@ -16,12 +16,14 @@ const googleApproval = 'If Google blocks the connection, ask your Workspace admi
 export const guides: Record<string, Guide> = {
   m365: {
     benefit: 'Follow chats and mail', role: 'Microsoft 365 admin',
+    connect: name => `IT creates or assigns a separate Microsoft 365 account for ${name}. A Microsoft admin grants company consent if needed. Then sign in as ${name}.`,
     steps: [],
     admin: 'For a company app, you need permission to register an app and upload a certificate in Entra. The next screen provides the redirect URI and lets you generate the public certificate.',
     docs: 'https://learn.microsoft.com/en-us/microsoft-365/admin/add-users/add-users',
   },
   jira: {
     benefit: 'Track issues and progress', role: 'Atlassian and Jira project admins',
+    connect: name => `Invite a separate Atlassian account for ${name} to the approved Jira projects. Sign in with that account.`,
     steps: [
       'In Atlassian Administration, invite the Sapien’s separate work email under Users and grant Jira access. Accept the invitation with that account.',
       'Have a project admin grant access to the required projects. Open an issue as that user and copy its key, for example PAY-42.',
@@ -32,6 +34,7 @@ export const guides: Record<string, Guide> = {
   },
   gmail: {
     benefit: 'Read or send email', role: 'Google Workspace admin',
+    connect: name => `Use the Google account IT assigned to ${name}. Check that Gmail opens ${name}’s inbox before connecting.`,
     steps: [
       googleUser,
       'Enable Gmail for this user and confirm the inbox opens. A forwarding alias alone cannot sign in.',
@@ -42,6 +45,7 @@ export const guides: Record<string, Guide> = {
   },
   gdrive: {
     benefit: 'Read shared documents', role: 'Google Workspace admin and file owner',
+    connect: name => `Share approved files with ${name}’s Google account. Select that account when Google asks you to sign in.`,
     steps: [
       googleUser,
       'Enable Drive. Open a Doc, Sheet, Slides presentation or text file and share it with that address as Viewer.',
@@ -52,7 +56,7 @@ export const guides: Record<string, Guide> = {
   },
   slack: {
     benefit: 'Follow channel conversations', role: 'Workspace app installer',
-    connect: 'Use an account allowed to install apps in this workspace. The Sapien uses the bot.',
+    connect: name => `Sign in with a Slack account that can install apps. ${name} uses the installed bot.`,
     verify: 'Confirm the workspace and bot. In Slack, open the channel name → Agents & apps and add the installed app before checking history.',
     steps: [
       'Choose a workspace where you can install apps. Each bot installation belongs to one Sapien.',
@@ -64,7 +68,7 @@ export const guides: Record<string, Guide> = {
   },
   github: {
     benefit: 'Read code and issues', role: 'Repository or organization owner',
-    connect: 'Enter the repository below. Install the matching app, then sign in as the repository or organization owner.',
+    connect: name => `The repository or organization owner installs the GitHub App and signs in to verify it. ${name} uses the app.`,
     verify: 'Check the repository and file. The Sapien uses the GitHub App installation.',
     steps: [
       'Ask the personal repository owner or GitHub organization owner to complete this checklist. The Sapien uses the app’s installation.',
@@ -76,7 +80,7 @@ export const guides: Record<string, Guide> = {
   },
   gitlab: {
     benefit: 'Read repositories', role: 'GitLab admin and project maintainer',
-    connect: 'Use the Sapien’s GitLab login. Switch accounts if GitLab shows your own login. No personal token is needed.',
+    connect: name => `IT assigns ${name} a separate GitLab user with access only to approved projects. Sign in as that user. Switch accounts if GitLab shows your own login.`,
     verify: 'Confirm the GitLab username. The sample file does not limit access to that project.',
     steps: [
       'Confirm your Sapiens admin has enabled the exact GitLab site URL and your GitLab admin has enabled MCP. Ask IT for a separate company email. If your company uses single sign-on, assign GitLab to that identity.',
@@ -88,6 +92,7 @@ export const guides: Record<string, Guide> = {
   },
   ssh: {
     benefit: 'Run server commands', role: 'Server and Sapiens admins',
+    connect: name => `Use the restricted Linux username the server admin assigned to ${name}. The admin installs the public key for that user.`,
     steps: [
       'Ask the server admin for a restricted Linux username, hostname and SSH port. The Sapiens admin must approve that combination for this Sapien.',
       'Generate the key here. Have the server admin install only the public key in the user’s authorized_keys file. Sapiens keeps the private key encrypted.',
@@ -97,6 +102,7 @@ export const guides: Record<string, Guide> = {
   },
   work_browser: {
     benefit: 'Read approved web pages', role: 'Website and Sapiens admins',
+    connect: name => `In the secure browser, sign in with the website account approved for ${name}. Check the account ID before saving.`,
     steps: [
       'Ask the website admin for a dedicated login. Send the site URL, expected account ID and allowed page list to the Sapiens admin for approval. Never send passwords.',
       'Once the Sapiens admin configures the site, choose it and open the secure browser. Sign in on the website and finish any login challenge there.',
@@ -105,6 +111,15 @@ export const guides: Record<string, Guide> = {
     admin: 'The Sapiens admin configures the website, expected account and allowed pages. If the site is missing or the login does not match, check those settings first.',
   },
 };
+
+export function AccountHelp({ name, provider }: { name: string; provider: string }) {
+  const guide = guides[provider];
+  if (!guide) return null;
+  return <details className="my-2 text-sm">
+    <summary className="cursor-pointer font-medium">Which account do I use?</summary>
+    <p className="mt-1">{guide.connect(name)}</p>
+  </details>;
+}
 
 function microsoftGuide(item: WorkItem): Guide {
   const teams = item.profile !== 'mail';

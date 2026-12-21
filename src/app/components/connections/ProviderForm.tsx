@@ -116,7 +116,7 @@ function GitHubInstallation({ path, repository, busy }: { path: string; reposito
 
 export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelSignIn, savedOnly = false, provider, request, connection, connections = [], approvalHint = '', onApprovalHintChange, busy, onCancel, onSubmit, onFulfill, onEditConnection, onConfirm, onDiscard }: {
   onCancelSignIn?: () => void;
-  workSetup?: { access: string; connect?: string; verify?: string };
+  workSetup?: { name: string; access: string; connect?: string; verify?: string };
   authorizationPath: string;
   onRevise?: () => void;
   savedOnly?: boolean;
@@ -253,7 +253,7 @@ export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelS
   function submitLabel() {
     if (choosingSavedAccount) return unfinished ? 'Finish account setup' : 'Verify and approve';
     if (prepare) return 'Generate public certificate';
-    if (microsoft) return delegated ? 'Sign in as the Sapien' : 'Sign in with Microsoft';
+    if (microsoft) return workSetup ? 'Sign in with ' + workSetup.name + '’s Microsoft account' : 'Sign in with Microsoft';
     if (login && provider.id === 'slack') return 'Add to Slack';
     if (login && delegated && ['gmail', 'gdrive'].includes(provider.id)) return 'Sign in with Google';
     if (login) return 'Sign in with ' + (provider.id === 'jira' ? 'Atlassian' : provider.label);
@@ -301,7 +301,7 @@ export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelS
     {!choosingSavedAccount && <div className="connection-review-section">
       {connection && (!delegated || awaitingConfirmation || !browserAuthorization) && <ConnectionAccountDetails connection={connection} provider={provider} compact />}
       {blocked && <p role="alert" className="my-3 text-sm">{login ? 'Ask your administrator to enable provider sign-in.' : 'Connect Jira Cloud again through Atlassian to replace this legacy login.'}</p>}
-      {!awaitingConfirmation && (login || gitlab) && <p className="my-3 text-sm">
+      {!awaitingConfirmation && (login || gitlab || workSetup?.connect) && <p className="my-3 text-sm">
         {workSetup ? workSetup.connect ?? 'Sign in with the Sapien’s dedicated work account. Switch accounts if the provider shows your own login.'
           : login?.note || 'Sign in through ' + provider.label + ' and review the verified account here.'}
       </p>}
@@ -349,7 +349,7 @@ export function ProviderForm({ workSetup, authorizationPath, onRevise, onCancelS
         {provider.id !== 'slack' && initial.sample && <p>Check access · {String(initial.sample)}{initial.sample_file && '/' + String(initial.sample_file)}</p>}
       </div>}
       <p className="mb-3 text-sm">{workSetup
-        ? workSetup.verify ?? 'Confirm this is the dedicated work account before submitting it to the owner.'
+        ? workSetup.verify ?? 'Check that this account belongs to ' + workSetup.name + ' before sending it for review.'
         : 'Check the signed-in account and site above before continuing.'}</p>
       {provider.id === 'slack' && <p className="mb-3 text-sm">{delegated ? 'Conversation to verify' : 'Invite the bot before verifying access'} · {String(sampleField ? values.sample : connection.metadata.sample)}
         {sampleField && Boolean(connection.metadata.receive_messages) && ' Incoming messages will use this channel.'}</p>}

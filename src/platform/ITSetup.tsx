@@ -7,7 +7,7 @@ import { authorizeConnection, signInIssue } from '../app/core/services/browserAu
 import { connectionFetch, ConnectionRequestError } from '../app/core/services/connectionsService';
 import type { UpdateConnectionPayload } from '../app/types/connectionTypes';
 import { useChecklist, ToolPicker, WorkRow, workAccessLabel, type Grant, type WorkItem } from './workAccess';
-import { guides, ToolPreparation } from './ToolPreparation';
+import { AccountHelp, guides, ToolPreparation } from './ToolPreparation';
 import '../styles/connections.css';
 
 export function ITSetup() {
@@ -46,7 +46,7 @@ function Checklist({ path }: { path: string }) {
       <button onClick={() => void logout()}>Sign out and switch Sapiens account</button>
     </div></>
       : !data ? <p role="status">Loading checklist…</p> : <>
-        <p className="text-sm text-sp-muted">{self ? 'You’re setting up your AI teammate’s work access.' : (data.owner_username ?? 'The owner') + ' asked you to set up these tools.'} Your Sapiens login opens this checklist. Follow the account instructions for each tool.</p>
+        <p className="text-sm text-sp-muted">Your Sapiens login{data.recipient_username && <strong> ({data.recipient_username})</strong>} opens this checklist. {self ? 'You approve' : (data.owner_username ?? 'The owner') + ' approves'} each tool before {data.name} can use it.</p>
         <div role="status">
           <h2>{checklistTitle(current)}</h2>
           {repairs.length > 0 && <p>{self ? 'Reconnect' : 'Ask the owner to reconnect'} {repairs.map(item => item.label).join(', ')} in Work access.</p>}
@@ -57,6 +57,7 @@ function Checklist({ path }: { path: string }) {
           <ToolPicker items={items} current={current} choose={setFocused} />
           <WorkRow key={current.id} item={current}>
             {current.form ? <>
+              <AccountHelp name={data.name} provider={current.provider} />
               <ToolPreparation item={current} />
               <button className="setup-primary" onClick={() => select(current.id)}>{current.connection ? 'Resume ' : 'Connect '}{current.label}</button>
             </> : pending.length > 0 && <button onClick={() => setFocused(undefined)}>Continue with {pending[0].label}</button>}
@@ -64,11 +65,12 @@ function Checklist({ path }: { path: string }) {
         </>}
         {(pending.length > 0 || review.length > 0) && <p className="text-sm text-sp-muted">Complete setup and approval by {new Date(data.expires_at).toLocaleString()}.</p>}
       </>}
-    {selected?.form && <SetupForm item={selected} stale={Boolean(error)} reload={reload} path={path + '/' + selected.id} close={() => { select(undefined); setFocused(undefined); }} />}
+    {data && selected?.form && <SetupForm name={data.name} item={selected} stale={Boolean(error)} reload={reload} path={path + '/' + selected.id} close={() => { select(undefined); setFocused(undefined); }} />}
   </main>;
 }
 
-function SetupForm({ item, path, close, reload, stale }: {
+function SetupForm({ name, item, path, close, reload, stale }: {
+  name: string;
   item: WorkItem; path: string; close: () => void; reload: () => Promise<void>; stale: boolean;
 }) {
   const candidate = item.connection;
@@ -168,7 +170,7 @@ function SetupForm({ item, path, close, reload, stale }: {
       </div>}
       {guidance && <p className="break-words" role="alert">{guidance}</p>}
       <fieldset className="contents" disabled={stale}>
-        <ProviderForm key={replacing ? 'edit-' + savedStep : savedStep} workSetup={{ access: workAccessLabel(item), connect: guides[item.provider]?.connect, verify: guides[item.provider]?.verify }}
+        <ProviderForm key={replacing ? 'edit-' + savedStep : savedStep} workSetup={{ name, access: workAccessLabel(item), connect: guides[item.provider]?.connect(name), verify: guides[item.provider]?.verify }}
           authorizationPath={path} provider={form} onCancelSignIn={cancelSignIn}
           connection={account} busy={busy} onCancel={close} onSubmit={run}
           onConfirm={() => run({}, true)} onRevise={item.reconnect ? undefined : () => { setEditingStep(savedStep); setError(''); }} />
