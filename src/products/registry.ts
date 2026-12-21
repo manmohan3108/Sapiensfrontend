@@ -8,6 +8,21 @@ export const products: readonly ProductManifest[] = [general, employee, memory];
 export function findProduct(id: string | null | undefined) {
   return products.find(product => product.id === id);
 }
+
+export function productForPath(path: string) {
+  path = path.replace(/\/+$/, '');
+  if (path.startsWith('/setup/')) return findProduct(path.slice('/setup/'.length));
+  return products.find(product => product.destination === path || product.accessPath === path);
+}
+
+export function directoryPath(product: ProductManifest) {
+  return '/home?product=' + product.id;
+}
+
+export function setupPath(product: ProductManifest) {
+  return product.id === 'memory' ? product.destination : '/setup/' + product.id;
+}
+
 export function completedSteps(product: ProductManifest, progress?: SetupProgress): string[] {
   if (!progress) return [];
   if (progress.version !== product.version || progress.completed_steps.length > product.steps.length

@@ -37,7 +37,7 @@ export function ProductsPage() {
           </li>
         ))}
       </ul>
-      {user && <Link className="directory-setup" to="/experience">Manage an existing Sapien’s experience</Link>}
+      {user && <Link className="directory-setup" to="/experience">View setup for an existing Sapien</Link>}
     </main>
   </div>;
 }

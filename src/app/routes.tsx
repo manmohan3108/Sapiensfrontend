@@ -3,6 +3,7 @@ import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirect
 import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
 import { createBrowserRouter, Navigate, useSearchParams } from 'react-router';
+import { memoryEntryRoute } from '../products/memory/routes';
 import { productPublicRoutes, productProtectedRoutes } from '../products/routes';
 import { findProduct } from '../products/registry';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -27,14 +28,16 @@ function RoleHome() {
   const { user } = useAuth();
   const { adminView } = usePresentation();
   const [params] = useSearchParams();
-  return adminView && !findProduct(params.get('product')) ? <Navigate to="/admin" replace /> : <CustomerHomePage key={user?.user_id} />;
+  const product = findProduct(params.get('product'));
+  return adminView && !product ? <Navigate to="/admin" replace /> : <CustomerHomePage key={user?.user_id + ':' + (product?.id ?? 'all')} />;
 }
 
 const ITSetup = lazyView(() => import('../platform/ITSetup').then(module => ({ default: module.ITSetup })));
 
 export const router = createBrowserRouter([
   ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
-  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
+  { path: '/companion', Component: () => <Navigate to={memoryEntryRoute.path} replace /> },
+  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ ...memoryEntryRoute, ErrorBoundary }, { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },

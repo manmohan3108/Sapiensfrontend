@@ -1,3 +1,4 @@
+import { WhatsAppNumber } from '../../products/memory/WhatsAppNumber';
 import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, RefreshCw, Search } from 'lucide-react';
@@ -81,6 +82,26 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
   const { id: sapienId, name } = sapien;
   const { refresh } = useSapienActivity(sapien, true);
   useEffect(() => {
+    // Phone keyboards can shrink the visible viewport without changing 100dvh.
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const style = document.documentElement.style;
+    const resize = () => {
+      if (viewport.scale !== 1) return;
+      style.setProperty('--companion-height', viewport.height + 'px');
+      style.setProperty('--companion-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
+      style.removeProperty('--companion-height');
+      style.removeProperty('--companion-bottom');
+    };
+  }, []);
+  useEffect(() => {
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', visible);
     return () => document.removeEventListener('visibilitychange', visible);
@@ -90,8 +111,9 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
   const [draftSuggestion, setDraftSuggestion] = useState<string | null>(null);
   const clearSuggestion = useCallback(() => setDraftSuggestion(null), []);
 
-  function closeMemories() {
-    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('view'); return next; });
+  function closeView() {
+    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('view'); return next; },
+      { replace: true, state: { companionId: sapienId } });
     document.querySelector<HTMLButtonElement>('.app-menu-button')?.focus();
   }
 
@@ -100,13 +122,14 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
       ? 'I’d like to correct this saved memory. Please help me clarify what should change:'
       : 'I’d like you to forget this saved memory. Please explain what you can actually remove or update:';
     setDraftSuggestion(`${request}\n\n${memory.content}\n\nSaved memory reference: ${memory.id}`);
-    closeMemories();
+    closeView();
   }
 
   return <main className="product-surface workspace-shell personal-chat companion-shell">
     <h1 className="sr-only">Your companion, {name}</h1>
+    {searchParams.get('view') === 'whatsapp' && <WhatsAppNumber onClose={closeView} />}
     <div className="companion-content">
-      {showingMemories ? <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} onClose={closeMemories} />
+      {showingMemories ? <CompanionMemories sapienId={sapienId} onRequest={requestMemoryChange} onClose={closeView} />
         : <ChatWindow personalChat companion draftSuggestion={draftSuggestion} onDraftSuggestionApplied={clearSuggestion} />}
     </div>
   </main>;

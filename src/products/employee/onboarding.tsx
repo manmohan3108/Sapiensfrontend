@@ -6,10 +6,10 @@ import { Access } from './Access';
 export function Introduction({ children }: PropsWithChildren) {
   const name = useSapiensStore(state => state.currentSapiens?.name);
   return <Access step="introduction">
-    <h2>Set up {name} as your AI teammate?</h2>
+    <h2>Set up your AI teammate, {name}</h2>
     <p>You’re the owner. Choose the tools {name} needs to answer product questions, then connect them yourself or ask IT.</p>
     <p>Your company provides the accounts or app installations each tool needs. You approve each tool before {name} can use it. Creating a checklist makes this Sapien work-only permanently.</p>
-    <Link to="/home?product=employee&create=1">Create a separate Sapien for work instead</Link>
+    <Link to="/home?product=employee&create=1">Create another AI teammate</Link>
     <div>{children}</div>
   </Access>;
 }

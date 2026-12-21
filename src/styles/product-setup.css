@@ -18,7 +18,7 @@
 .product-setup :where(.work-access, .work-access *) fieldset { min-width:0; }
 .product-setup :where(.work-access, .work-access *) input[type=checkbox] { width:18px; height:18px; accent-color:var(--sp-accent); vertical-align:middle; }
 .product-setup :where(.work-access, .work-access *) input:focus-visible { outline:2px solid var(--sp-accent); outline-offset:3px; }
-.setup-products { display:flex; flex-wrap:wrap; gap:16px; padding:24px 0; margin-top:16px; border-top:1px solid var(--sp-line); }
+
 @media(max-width:600px) { .product-setup { margin:16px; } .setup-content { padding:16px; } }
 
 .product-setup :is(h1,h2) { text-wrap:balance; }

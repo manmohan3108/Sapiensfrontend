@@ -37,11 +37,32 @@ export interface Grant {
   id: string;
   name: string;
   owner_username?: string | null;
-  recipient: string;
+  recipient: string | null;
+  invited_email?: string;
+  unclaimed?: boolean;
+  shared_link?: boolean;
+  requester?: { id: string; username: string } | null;
+  delivery?: string;
+  resend_at?: string | null;
   recipient_username?: string | null;
   expires_at: string;
   active: boolean;
   items: WorkItem[];
+}
+
+export function ResendButton({ until, disabled, onClick, children }: {
+  until?: string | null; disabled: boolean; onClick: () => void; children: ReactNode;
+}) {
+  const [now, setNow] = useState(Date.now);
+  const retryAt = until ? Date.parse(until) : 0;
+  useEffect(() => {
+    if (retryAt <= now) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt, now]);
+  return <button type="button" className="setup-link" disabled={disabled || retryAt > now} onClick={onClick}>
+    {children}{retryAt > now && ' after ' + new Date(retryAt).toLocaleTimeString()}
+  </button>;
 }
 
 export function useChecklist<T>(path: string, editing = false) {

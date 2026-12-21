@@ -107,6 +107,7 @@ class SapiensService {
       API_ENDPOINTS.createSapiens,
       {
         name: request.name,
+        ...(request.product ? { product: request.product } : {}),
         ...(request.feature_overrides ? { feature_overrides: request.feature_overrides } : {}),
         ...(request.role ? { role: request.role } : {}),
         ...(request.simulation_enabled !== undefined
@@ -288,10 +289,12 @@ class SapiensService {
     });
   }
 
-  async listSapiens(): Promise<Sapiens[]> {
-    const response = await apiClient.get<{ sapiens: BackendSapiens[] }>(
-      API_ENDPOINTS.listSapiens, { signal: AbortSignal.timeout(ACCESS_CHECK_TIMEOUT_MS) }
+  async listSapiens(product?: string): Promise<Sapiens[]> {
+    const endpoint = API_ENDPOINTS.listSapiens + (product ? '?product=' + encodeURIComponent(product) : '');
+    const response = await apiClient.get<{ sapiens: BackendSapiens[]; product?: string }>(
+      endpoint, { signal: AbortSignal.timeout(ACCESS_CHECK_TIMEOUT_MS) }
     );
+    if (product && response.data.product !== product) throw new Error('Product directory unavailable.');
     return response.data.sapiens.map(transformSapiens);
   }
 

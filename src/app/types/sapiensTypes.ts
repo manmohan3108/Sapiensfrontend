@@ -45,6 +45,7 @@ export interface Sapiens {
 }
 
 export interface CreateSapiensRequest {
+  product?: string;
   feature_overrides?: Record<string, boolean>;
   name: string;
   role?: string;

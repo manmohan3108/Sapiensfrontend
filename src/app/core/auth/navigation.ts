@@ -1,4 +1,4 @@
-import { findProduct, products } from '../../../products/registry';
+import { findProduct, productForPath } from '../../../products/registry';
 import type { AuthUser } from '../../types/authTypes';
 import { canAnalyzeAndSimulate } from './permissions';
 
@@ -10,16 +10,15 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   const [path, query = ''] = requested.split('?');
   if (/^\/it\/setup\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)) return requested;
   if (path.includes('%') || path.includes('#')) return fallback;
-  if (['/', '/workspace', '/companion', '/connections', '/integrations', '/employee/access'].includes(path) && !query) return path;
+  if (['/', '/memory', '/companion', '/connections', '/integrations'].includes(path) && !query) return path;
   if (user.role === 'admin' && path === '/admin') return requested;
   if (canAnalyzeAndSimulate(user)) {
     if (/^\/analyse(?:\/[^/?#]+)?$/.test(path)) return requested;
     if (['/engram', '/engine-bus'].includes(path) && !query) return path;
     if (/^\/admin(?:\/analyse(?:\/[^/?#]+)?|\/simulations(?:\/[^/?#]+\/world(?:\/[^?#]*)?)?)$/.test(path)) return requested;
   }
-  if ((products.some(product => product.destination === path) || path === '/experience') && !query) return path;
+  if ((productForPath(path) || path === '/experience') && !query) return path;
   if (path === '/experience' && query === 'open=1') return '/experience?open=1';
-  if (path.startsWith('/setup/') && !query && findProduct(path.slice('/setup/'.length))) return path;
   if (path === '/home') {
     const params = new URLSearchParams(query);
     const product = findProduct(params.get('product'));

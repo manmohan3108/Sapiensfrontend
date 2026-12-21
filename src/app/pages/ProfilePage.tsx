@@ -42,8 +42,8 @@ export function ProfilePage() {
   return <main className="account-profile product-surface science-product-theme">
     <div className="account-profile-content">
       <h1>My profile</h1>
-      {user && <details><summary className="cursor-pointer">Sapiens username for IT setup</summary>
-        <PublicConnectionValue label="Sapiens username" value={user.username} help_text="Share this exact username privately with the teammate inviting you to set up work accounts." />
+      {user && <details><summary className="cursor-pointer">Your Sapiens username</summary>
+        <PublicConnectionValue label="Sapiens username" value={user.username} help_text="Use this login to reopen your checklists. If the owner shared a private link, confirm this username with them." />
       </details>}
       <p>Help your Sapiens know who you are. These optional details are shared with your Sapiens when they next think or respond.</p>
       <form onSubmit={submit} aria-busy={busy}>

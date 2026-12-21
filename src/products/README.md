@@ -34,9 +34,18 @@ are needed for these offerings.
 
 | Experience | Entry | Setup | Working screen |
 | --- | --- | --- | --- |
-| General | / | /setup/general | /workspace; /companion remains available |
+| General | / | /setup/general | /workspace |
 | Employee | /employee; /product remains compatible | /setup/employee | /employee/workspace |
-| Memory companion | /memory | /setup/memory | /memory/companion |
+| Companion | /memory | None | /memory/companion |
+
+After authentication, /memory opens the owner's only Companion or creates a chat-only
+Companion on an empty account. The header and directory use the owner's saved
+Companions only. Selection rechecks that list before opening chat and never changes
+the assigned product. A new Companion always starts in chat-only mode.
+Bookmarks re-enter through /memory. In-app navigation retains the selected ID and
+checks its saved product before displaying any conversation. The directory offers
+a separate chat-only Companion with an optional name via POST /companion/start.
+The optional WhatsApp number belongs to the signed-in account and is unverified.
 
 Employee currently reuses the shared workspace; Memory reuses the existing
 companion and voice functionality. They do not yet have dedicated operational
@@ -57,18 +66,21 @@ When renewing access, the owner can choose a different IT admin. Approval
 updates the renewal contact for that tool alone. Declining or letting the
 invitation expire leaves the approved connection and its contact unchanged.
 
+The registry maps product paths and builds setup and directory links.
+The shared destination guard checks the verified Sapien's assignment before
+opening Employee or Companion. Employee also requires approved work access.
 The public /products directory takes Employee users to /home?product=employee
 through the existing sign-in guard. The public story stays at /employee.
-Other products keep their entry paths. The signed-in /experience selector manages a specific Sapien. A direct
-setup link keeps its product through initial selection or the picker directory link.
-Switching an already selected Sapien opens the new individual's saved experience.
-
-Entry links carry a bounded product query through registration/login to /home.
-Choose or create a Sapien, then explicitly choose the experience in setup.
-`/experience` resumes the saved active setup and offers switching;
-`/experience?open=1` opens the saved product destination or unfinished setup.
+Product directories request /get-all-sapiens with a product ID and check the
+returned scope before showing results. Creation fixes the product immediately.
+Choose another Sapien or create a new one to use a different product. A setup
+link for a different product opens its directory without changing the selection.
+`/experience` resumes the assigned setup. `/experience?open=1` opens the saved
+product destination or unfinished setup.
 No saved profile means General and preserves legacy direct-workspace behavior.
-Direct legacy links continue to work; a product route is not a permission boundary.
+Legacy /workspace links follow the selected Sapien's assigned product, including
+unfinished setup and Employee readiness checks. /companion re-enters through
+/memory to resolve the signed-in owner's Companion. API authorization remains separate.
 
 Account, profile, Connections and Integrations remain shared. The Experience
 navigation entry brings customers back after external provider authorization.
@@ -82,8 +94,8 @@ Session and selected Sapien remain in existing shared state. The experience hook
 loads per Sapien; requests are aborted on unmount/switch, response IDs checked,
 and writes serialized. Only acknowledged server responses update progress.
 Errors and revision conflicts require reload; uncertain writes are never replayed.
-The backend persists active product plus progress for every chosen product, so
-switching does not erase earlier onboarding. No local-storage-only completion flag.
+The backend preserves prior progress and accepts updates only for the assigned
+product. An assignment conflict returns HTTP 409.
 
 The backend catalog owns allowed IDs, versions and ordered steps. Frontend step IDs
 must match it. Unknown products or versions show an error, never silently become
@@ -124,7 +136,7 @@ before this frontend is deployed. Backend architecture and rollout details are i
 `my-memory-keeper/product_experiences/README.md`. No infra-builder change is required.
 
 Manually check entry -> sign-in -> create/select -> setup -> shared tools -> resume;
-profile-save recovery; all three products and switching; reload/another device;
+profile-save recovery; all three products and blocked reassignment; reload/another device;
 two-tab conflicts; denied access and unavailable backend; mobile/desktop, both
 themes and keyboard focus. Confirm existing General, admin and direct links still
 work. Do not treat source review as browser or corporate integration verification.

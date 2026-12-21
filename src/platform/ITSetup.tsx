@@ -6,7 +6,7 @@ import { ProviderForm, workSetupTitle } from '../app/components/connections/Prov
 import { authorizeConnection, signInIssue } from '../app/core/services/browserAuthorization';
 import { connectionFetch, ConnectionRequestError } from '../app/core/services/connectionsService';
 import type { UpdateConnectionPayload } from '../app/types/connectionTypes';
-import { useChecklist, ToolPicker, WorkRow, workAccessLabel, type Grant, type WorkItem } from './workAccess';
+import { useChecklist, ResendButton, ToolPicker, WorkRow, workAccessLabel, type Grant, type WorkItem } from './workAccess';
 import { AccountHelp, guides, ToolPreparation } from './ToolPreparation';
 import '../styles/connections.css';
 
@@ -24,10 +24,72 @@ function checklistTitle(item?: WorkItem) {
   return 'Step 1 of 3 · Prepare ' + item.label;
 }
 
+type Invitation = { claim_required: true; shared_link?: boolean; requested?: boolean };
+
+function AcceptInvitation({ path, reload, invitation }: { path: string; reload: () => Promise<void>; invitation: Invitation }) {
+  const { user, logout } = useAuth();
+  const [sent, setSent] = useState(false);
+  const [retryAt, setRetryAt] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(code?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await connectionFetch<{ accepted?: boolean; sent?: boolean; resend_at?: string }>(path, {
+        method: 'POST', body: JSON.stringify(invitation.shared_link ? { action: 'request_access' }
+          : code ? { action: 'accept', code } : { action: 'code' }),
+      });
+      if (invitation.shared_link || result.accepted) await reload();
+      else if (result.sent) {
+        setSent(true);
+        setRetryAt(result.resend_at);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Check your connection and try again.');
+    } finally { setBusy(false); }
+  }
+  return <main className="product-surface science-product-theme product-setup employee-setup">
+    <h1>{invitation.shared_link ? (invitation.requested ? 'Waiting for the owner' : 'Request checklist access') : 'Accept your setup invitation'}</h1>
+    <p>Signed in to Sapiens as <strong>{user?.username}</strong>. Use your own login to manage this checklist.</p>
+    <button disabled={busy} className="setup-link" onClick={() => void logout()}>Switch Sapiens account</button>
+    {invitation.shared_link ? <>
+      {invitation.requested ? <>
+        <p>Tell the owner your Sapiens username through the channel they used to send this link. After they confirm it, reopen this link or check below.</p>
+        <button className="setup-primary" onClick={() => void reload()}>Check access</button>
+      </> : <>
+        <p>The owner will see your Sapiens username. You can open the checklist once they confirm it.</p>
+        <button className="setup-primary" disabled={busy} onClick={() => void submit()}>{busy ? 'Requesting…' : 'Request access'}</button>
+      </>}
+    </> : <>
+    <p>{sent ? 'Check the inbox that received the invitation. The code expires in 10 minutes or when the invitation expires.' :
+      'We’ll send a code to the work inbox that received the invitation.'}</p>
+    {sent && <form onSubmit={event => {
+      event.preventDefault();
+      void submit(String(new FormData(event.currentTarget).get('code')));
+    }}>
+      <label className="block">Six-digit email code
+        <input className="block w-full rounded-lg border border-sp-line bg-sp-panel p-3" name="code" type="text"
+          inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} />
+      </label>
+      <button className="setup-primary" disabled={busy}>Accept with this account</button>
+    </form>}
+    {sent ? <ResendButton until={retryAt} disabled={busy} onClick={() => void submit()}>Send a new code</ResendButton>
+      : <button className="setup-primary" disabled={busy} onClick={() => void submit()}>
+        {busy ? 'Please wait…' : 'Send verification code'}
+      </button>}
+    {!sent && <button className="setup-link" disabled={busy} onClick={() => setSent(true)}>I already have a code</button>}
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </main>;
+}
+
 function Checklist({ path }: { path: string }) {
   const { logout } = useAuth();
   const [editing, select] = useState<string>();
-  const { data, error, reload } = useChecklist<Grant>(path, Boolean(editing));
+  const { data: result, error, reload } = useChecklist<Grant | Invitation>(path, Boolean(editing));
+  const data = result && !('claim_required' in result) ? result : undefined;
   const selected = data?.items.find(item => item.id === editing);
   useEffect(() => {
     if (editing && !selected?.form) select(undefined);
@@ -38,6 +100,7 @@ function Checklist({ path }: { path: string }) {
   const review = items.filter(item => item.state === 'review');
   const current = items.find(item => item.id === focused) ?? pending[0] ?? review[0] ?? items[0];
   const self = data?.owner_username && data.owner_username === data.recipient_username;
+  if (result && 'claim_required' in result && !error) return <AcceptInvitation path={path} reload={reload} invitation={result} />;
   const repairs = items.filter(item => item.state === 'repair');
   return <main className="product-surface science-product-theme product-setup employee-setup">
     <h1>{data ? 'Set up work tools for ' + data.name : 'IT setup'}</h1>

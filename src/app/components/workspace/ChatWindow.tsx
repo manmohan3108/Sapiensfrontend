@@ -444,11 +444,11 @@ const MessageBubble = memo(function MessageBubble({
 // ─── Empty state ──────────────────────────────────────────────────────────────
 function EmptyState({ name, onHint, recent, onResume, loading, companion = false }: { name: string; onHint: (h: string) => void; recent?: ChatHistoryItem; onResume: () => void; loading: boolean; companion?: boolean }) {
   if (companion) return <div className="companion-welcome">
-    <SapiensPresence tone="orange" size={64} className="mx-auto" />
-    <h2>What’s on your mind?</h2>
-    <p>Talk with {name} about your day, or something you’d like to remember. Type or use the microphone below.</p>
+    <SapiensPresence tone="orange" size={48} className="mx-auto" />
+    <h2>What’s on your mind today?</h2>
+    <p>Type or tap the microphone. You can review your words before sending.</p>
     <div>{recent && <button type="button" onClick={onResume} disabled={loading}>Continue your last conversation</button>}
-      <button type="button" onClick={() => onHint('Something I’d like you to remember: ')}>Share something to remember</button>
+      <button type="button" onClick={() => onHint('Today I ')}>Talk about my day</button>
       <button type="button" onClick={() => onHint('What do you remember about me?')}>Ask about a memory</button>
     </div>
   </div>;
@@ -677,8 +677,9 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   useEffect(() => {
     if (!companion || searchParams.get('history') !== '1') return;
     setHistoryOpen(true);
-    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('history'); next.delete('view'); return next; }, { replace: true });
-  }, [companion, searchParams, setSearchParams]);
+    setSearchParams(previous => { const next = new URLSearchParams(previous); next.delete('history'); next.delete('view'); return next; },
+      { replace: true, state: { companionId: currentSapiens?.id } });
+  }, [companion, currentSapiens?.id, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!draftSuggestion) { appliedSuggestion.current = null; return; }
@@ -809,7 +810,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     const t = input.trim();
     if (voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
     if (warningOpen && !confirmed) return;
-    if (paused && !confirmed && !hasSeenPausedChatWarning(pausedWarningKey)) {
+    if (paused && !companion && !confirmed && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
       setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version: resourceSession.version });
       return;
@@ -873,7 +874,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
               {chatWarning?.confirmation
                 ? 'Your message may change what this Sapien remembers and how it answers. This run will be marked as assisted and excluded from the overall score.'
                 : <>Replies use stored knowledge. External tools and autonomous work are disabled.{' '}
-                  {companion ? 'To use tools, open Workspace from the menu and resume the Sapien; this also enables autonomous work.' : 'To use tools, resume the Sapien from the activity controls; this also enables autonomous work.'}</>}
+                  To use tools, resume the Sapien from the activity controls. This also enables autonomous work.</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -942,7 +943,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           </button>
         </>}
       </div>}
-      {paused && <p id={pausedNoticeId} role="status"
+      {paused && companion && <p id={pausedNoticeId} className="companion-mode">Chat only · External tools are off</p>}
+      {paused && !companion && <p id={pausedNoticeId} role="status"
         className="mx-3 my-2 max-w-xl self-center rounded-lg border border-sp-warning/20 bg-sp-warning/5 px-3 py-2 text-center text-sm leading-snug text-sp-warning break-words">
         <AlertCircle className="mr-1.5 inline-block h-4 w-4 align-text-bottom" aria-hidden="true" />
         <span className="font-medium">{currentSapiens?.name ?? 'This Sapien'} is paused.</span>{' '}
@@ -992,7 +994,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
       {inactive && <p role="status" className="px-4 py-2 text-sm text-sp-muted">
         {currentSapiens?.activityUnavailableReason === 'deletion_pending'
           ? 'This Sapien is being deleted. New messages are unavailable.'
-          : `This Sapien is inactive. Choose “Chat only” ${companion ? 'in Workspace, available from the menu,' : personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
+          : companion ? 'This companion is inactive. Tap its name above, then choose More → Chat only beside it to resume chatting.'
+          : `This Sapien is inactive. Choose “Chat only” ${personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
       </p>}
       <div className="workspace-composer flex-shrink-0 relative p-2" style={{ background: 'var(--sp-recessed, rgba(0,0,0,0.25))', borderTop: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)' }}>
         {quote && <div className="mb-1 flex min-w-0 items-center gap-2 px-2">
@@ -1024,7 +1027,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             <DocumentAttachments key={currentSapiens?.id} draft={documents} disabled={detailLoading || isProcessing || inactive || documentsUnavailable} />
           </div>
         )}
-        <div className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
+        <div data-companion-composer={companion || undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
           style={{
             background: 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.03)',
             border: `1px solid ${focused ? 'rgb(var(--sp-accent-rgb, 124 58 237) / 0.45)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.07)'}`,
@@ -1048,7 +1051,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
 
           <textarea ref={textareaRef} value={input} onChange={onInputChange} onKeyDown={onKey}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
+            placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
             disabled={detailLoading || isProcessing || inactive} rows={1}
