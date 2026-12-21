@@ -69,7 +69,8 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const { adminView: admin, analysisAccess } = usePresentation();
   const accountName = user?.profile?.preferred_name || [user?.profile?.first_name, user?.profile?.last_name].filter(Boolean).join(' ') || user?.username || 'Account';
   const destinations = appDestinations(admin, analysisAccess)
-    .filter(item => productDirectory ? item.id === 'directory'
+    .filter(item => area === 'accounting' ? ['directory', 'integrations'].includes(item.id)
+      : productDirectory ? item.id === 'directory'
       : companion ? item.id === 'directory'
       : !product?.accessPath || !['companion', 'integrations'].includes(item.id));
   if (product?.accessPath) destinations.splice(3, 0, {
@@ -130,6 +131,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     <ChevronDown size={16} aria-hidden="true" />
   </>;
   const sapienPicker = productDirectory ? <Link className="app-sapien-picker" to="/products">All products</Link>
+    : area === 'accounting' && product ? <Link className="app-sapien-picker" to={directoryPath(product)} aria-label="Choose an accounting Sapien">{pickerContent}</Link>
     : companion && product ? <Link className="app-sapien-picker" to={directoryPath(product)} aria-label="Choose or create a companion">
         {pickerContent}
       </Link>
@@ -137,7 +139,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
         {pickerContent}
       </button>;
 
-  return <WorkspaceClockProvider sapien={area === 'workspace' || companion ? selected : null} canReadRuns={analysisAccess}>
+  return <WorkspaceClockProvider sapien={area === 'workspace' || area === 'accounting' || companion ? selected : null} canReadRuns={analysisAccess}>
   <div className="app-shell" data-app-area={area || 'other'} data-mobile-navigation={mobile || undefined}>
     <header ref={header} data-preview-controls={user?.role === 'admin' || undefined} className="app-navigation product-surface science-product-theme">
       {!mobile && !companion && <Link to="/" className="app-brand" aria-label="Sapiens website"><SapiensBrandMark /></Link>}

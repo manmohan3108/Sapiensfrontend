@@ -30,9 +30,10 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const intent = readAuthIntent(location.search, location.state);
   const itSetup = typeof intent === 'string' && intent.startsWith('/it/setup/');
   const product = typeof intent === 'string' ? productForPath(intent) : undefined;
+  const accounting = intent === '/home?product=accounting' || product?.id === 'accounting';
   const employee = intent === '/home?product=employee' || product?.id === 'employee';
   const companion = intent === '/memory' || product?.id === 'memory';
-  const context = companion ? 'Companion' : itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
+  const context = accounting ? 'Accounting & CA' : companion ? 'Companion' : itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -81,8 +82,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </div>
         <div className="auth-story-copy">
           <p className="customer-eyebrow">{context || 'AN AI INDIVIDUAL'}</p>
-          <h2>{companion ? 'What’s on your mind?' : itSetup ? 'Connect tools for a teammate' : employee ? 'Set up your AI teammate' : isRegister ? 'An individual, shaped by experience.' : 'An individual to return to.'}</h2>
-          <p className="auth-story-description">{companion ? 'Talk about your day or pick up a conversation where you left off.' : itSetup ? 'The owner chose the tools. You connect the work accounts and the owner approves access.' : employee ? 'Choose a Sapien, select your company tools and decide who connects them.' : isRegister ? 'We’re building AI that notices, asks, understands and acts. Create your Sapiens and begin exploring.' : 'Bring a new question, an idea or something that matters to you. Continue with the same Sapiens.'}</p>
+          <h2>{accounting ? 'Your firm’s client register' : companion ? 'What’s on your mind?' : itSetup ? 'Connect tools for a teammate' : employee ? 'Set up your AI teammate' : isRegister ? 'An individual, shaped by experience.' : 'An individual to return to.'}</h2>
+          <p className="auth-story-description">{accounting ? 'Track outstanding documents, review work and prepare client follow-ups with your accounting Sapien.' : companion ? 'Talk about your day or pick up a conversation where you left off.' : itSetup ? 'The owner chose the tools. You connect the work accounts and the owner approves access.' : employee ? 'Choose a Sapien, select your company tools and decide who connects them.' : isRegister ? 'We’re building AI that notices, asks, understands and acts. Create your Sapiens and begin exploring.' : 'Bring a new question, an idea or something that matters to you. Continue with the same Sapiens.'}</p>
         </div>
       </section>
       <div className="auth-form-shell"><span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span><h1>{isRegister ? 'Create your account' : context ? 'Sign in for ' + context : 'Welcome back'}</h1>

@@ -6,6 +6,8 @@ import { generalWorkspaceRoute } from './general/routes';
 import { lazyView } from '../app/components/navigation/lazyView';
 import { employeePublicRoutes, employeeAccessRoute, employeeWorkspaceRoute } from './employee/routes';
 import { memoryChatRoute } from './memory/routes';
+import { accounting } from './accounting/manifest';
+const AccountingPage = lazyView(() => import('./accounting/AccountingPage'));
 const ProductsPage = lazyView(() => import('./ProductsPage').then(module => ({ default: module.ProductsPage })));
 const ExperiencePage = lazyView(() => import('./ExperiencePage').then(module => ({ default: module.ExperiencePage })));
 export const productPublicRoutes = [{ path: '/products', Component: ProductsPage }, ...employeePublicRoutes,
@@ -29,7 +31,7 @@ function AssignedProduct() {
 
 export const productProtectedRoutes = [
   employeeAccessRoute,
-  { Component: AssignedProduct, children: [generalWorkspaceRoute, employeeWorkspaceRoute, memoryChatRoute] },
+  { Component: AssignedProduct, children: [generalWorkspaceRoute, employeeWorkspaceRoute, memoryChatRoute, { path: accounting.destination, Component: AccountingPage }] },
   { path: '/experience', Component: ExperiencePage },
   { path: '/setup/:productId', Component: ExperiencePage },
 ];

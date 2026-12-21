@@ -1,6 +1,6 @@
 import { productForPath } from '../../../products/registry';
 
-export type AppArea = 'directory' | 'experience' | 'work-access' | 'workspace' | 'companion' | 'integrations' | 'connections' | 'analyse' | 'simulations';
+export type AppArea = 'accounting' | 'directory' | 'experience' | 'work-access' | 'workspace' | 'companion' | 'integrations' | 'connections' | 'analyse' | 'simulations';
 export const appDestinations = (admin: boolean, analysisAccess: boolean) => [
   { id: 'directory' as AppArea, label: 'Your Sapiens', path: admin ? '/admin' : '/home', needsSapien: false },
   { id: 'experience' as AppArea, label: 'Experience', path: '/experience', needsSapien: true },
@@ -19,6 +19,7 @@ export function appArea(path: string): AppArea | null {
   if (path === '/experience' || path.startsWith('/setup/')) return 'experience';
   const product = productForPath(path);
   if (product?.accessPath === path) return 'work-access';
+  if (product?.id === 'accounting') return 'accounting';
   if (product?.id === 'memory') return 'companion';
   if (product) return 'workspace';
   if (path === '/integrations') return 'integrations';

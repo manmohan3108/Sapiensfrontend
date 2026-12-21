@@ -16,6 +16,7 @@ function ExperienceSetup({ sapienId, name }: { sapienId: string; name: string })
     const requested = findProduct(productId);
     return <Navigate to={requested ? directoryPath(requested) : '/products'} replace />;
   }
+  if (product && !product.steps.length) return <Navigate to={product.destination} replace />;
   let steps: string[] = [];
   let contractError = '';
   if (data && product) {

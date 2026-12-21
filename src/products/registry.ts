@@ -1,10 +1,11 @@
+import { accounting } from './accounting/manifest';
 import { employee } from './employee/manifest';
 import { memory } from './memory/manifest';
 import { general } from './general/manifest';
 import type { ProductManifest } from './types';
 import type { SetupProgress } from '../platform/experiences/types';
 
-export const products: readonly ProductManifest[] = [general, employee, memory];
+export const products: readonly ProductManifest[] = [general, employee, accounting, memory];
 export function findProduct(id: string | null | undefined) {
   return products.find(product => product.id === id);
 }
@@ -20,7 +21,7 @@ export function directoryPath(product: ProductManifest) {
 }
 
 export function setupPath(product: ProductManifest) {
-  return product.id === 'memory' ? product.destination : '/setup/' + product.id;
+  return product.id === 'memory' || !product.steps.length ? product.destination : '/setup/' + product.id;
 }
 
 export function completedSteps(product: ProductManifest, progress?: SetupProgress): string[] {

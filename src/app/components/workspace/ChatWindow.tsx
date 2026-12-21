@@ -528,8 +528,8 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
 });
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
-export function ChatWindow({ personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied }: {
-  personalChat?: boolean; companion?: boolean; draftSuggestion?: string | null; onDraftSuggestionApplied?: () => void;
+export function ChatWindow({ personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied, onDraftConflict }: {
+  personalChat?: boolean; companion?: boolean; draftSuggestion?: string | null; onDraftSuggestionApplied?: () => void; onDraftConflict?: () => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const retrySeconds = useRateLimitCountdown('api_write');
@@ -685,10 +685,15 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     if (!draftSuggestion) { appliedSuggestion.current = null; return; }
     if (!chatReady || detailLoading || openingError || appliedSuggestion.current === draftSuggestion) return;
     appliedSuggestion.current = draftSuggestion;
+    if (onDraftConflict && (hasContent || attachmentsPending || quote)) {
+      onDraftConflict();
+      textareaRef.current?.focus();
+      return;
+    }
     setInput(previous => previous + (previous ? '\n\n' : '') + draftSuggestion);
     onDraftSuggestionApplied?.();
     textareaRef.current?.focus();
-  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied]);
+  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied, onDraftConflict, hasContent, attachmentsPending, quote]);
 
   const selectChat = async (threadId: string) => {
     if (detailLoading || isProcessing) return;

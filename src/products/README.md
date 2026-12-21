@@ -37,6 +37,13 @@ are needed for these offerings.
 | General | / | /setup/general | /workspace |
 | Employee | /employee; /product remains compatible | /setup/employee | /employee/workspace |
 | Companion | /memory | None | /memory/companion |
+| Accounting & CA | /home?product=accounting | None | /accounting |
+
+The accounting directory uses the firm name for the Sapien. Client files,
+deadlines, communication notes and review states belong to that Sapien's
+owner-only register. The chat panel shares the firm's conversation. Summary
+and follow-up actions insert an editable draft containing up to 20 register
+entries and indicate omissions. The accountant chooses whether to submit it.
 
 After authentication, /memory opens the owner's only Companion or creates a chat-only
 Companion on an empty account. The header and directory use the owner's saved
