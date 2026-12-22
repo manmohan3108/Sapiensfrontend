@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, BookOpenCheck, CalendarDays, ChevronRight, ClipboardList, Files, MessagesSquare, Plus, RotateCcw, Search, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ChevronRight, Ellipsis, FolderOpen, ListChecks, MessageCircle, Pin, Plus, Search, UserRound, X } from 'lucide-react';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
+import { SapiensPresence } from '../../app/components/customer/SapiensPresence';
 import { accounting } from './manifest';
 import { ClientFile, type Tab } from './ClientFile';
-import { followUp, nextAction, rollForward, format, monthly, next, sampleFirm, sections, status, type Client, type FileCase, type Firm, type Section } from './sample';
+import { attention, canDraftRequest, nextAction, summaryIssue, rollForward, format, monthly, next, sampleFirm, status, target, type Client, type FileCase, type Firm, type Message } from './sample';
+import { ask } from './sampleChat';
 import '../../styles/science-product-theme.css';
 import './accounting.css';
 import './sample.css';
 
-const icons = [CalendarDays, Users, ClipboardList, Files, MessagesSquare];
 const storage = 'sapiens:accounting:sample:1';
 function restore(): Firm {
   try {
@@ -67,54 +68,67 @@ export default function SamplePractice() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Client>();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('');
+
   const [notice, setNotice] = useState('');
   const [temporary, setTemporary] = useState(false);
   const main = useRef<HTMLElement>(null);
+  const list = useRef<HTMLButtonElement>(null);
+  const feed = useRef<HTMLDivElement>(null);
+  const settings = useRef<HTMLDetailsElement>(null);
   const months = Array.from(new Set(firm.cases.map(f => f.month))).sort();
   const latest = months[months.length - 1];
-  const month = months.find(m => m === params.get('month')) || latest;
-  const section = sections.find(s => s === params.get('view')) || 'Today';
-  const tab = (['Documents','Communication','History'] as Tab[]).find(t => t === params.get('tab')) || 'Checklist';
-  const current = firm.cases.find(f => f.month === month && f.client === Number(params.get('client')));
-  const profile = (file: FileCase) => firm.clients.find(c => c.id === file.client)!;
-  const find = (file: FileCase) => section === 'Clients' && file.month === latest ? profile(file) : file.profile;
-  const listMonth = months.find(m => m === params.get('from')) || month;
-  const previous = firm.cases.filter(f => f.month < month && f.review !== 'Completed');
-  const files = firm.cases.filter(f => f.month === month);
-  const open = [...previous, ...files.filter(f => f.review !== 'Completed')];
-  const target = (file: FileCase) => file.work.reduce((day, job) =>
-    !job.done && job.due && job.due < day ? job.due : day, file.due);
-  const late = (file: FileCase) => target(file) < firm.today && file.review !== 'Completed';
-  const waiting = (f: FileCase) => f.docs.some(d => d.state !== 'Verified');
-  const reviews = open.filter(f => f.review === 'In review');
-  const [spotlight] = open.map(file => ({ file, ...nextAction(file, firm.today) })).sort((a,b) => b.score - a.score);
-  const reminders = open.filter(f => followUp(f) && followUp(f) <= firm.today);
+  const client = firm.clients.find(c => c.id === Number(params.get('client')));
+  const id = client?.id || 0;
+  const available = months.filter(m => !client || firm.cases.some(f => f.client === id && f.month === m));
+  const month = available.find(m => m === params.get('month')) || latest;
+  const current = firm.cases.find(f => f.client === id && f.month === month);
+  const panel = client ? (['Details','Checklist','Documents','Communication','History'] as const).find(p => p === params.get('tab')) : undefined;
+  const directory = params.has('list');
+  const messages = firm.messages || [];
+  const history = messages.filter(m => m.thread === id);
+  const draftKey = month + ':' + id;
+  const draft = firm.drafts?.[draftKey] || '';
+  const open = firm.cases.filter(f => f.month <= month && f.review !== 'Completed' && (!id || f.client === id));
+  const priorities = firm.cases.filter(f => f.month <= month).filter(f => attention(f, firm.today)).sort((a,b) =>
+    nextAction(b, firm.today).score - nextAction(a, firm.today).score);
+  const urgent = id ? priorities.filter(f => f.client === id) : priorities;
+  const focus = priorities;
+  const [showBriefing, setShowBriefing] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+
   useEffect(() => {
     try { sessionStorage.setItem(storage, JSON.stringify(firm)); }
     catch { setTemporary(true); }
   }, [firm]);
   useEffect(() => {
-    setNotice('');
-    main.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }, [params]);
+    setExpanded(false); setShowBriefing(true);
+    if (settings.current) settings.current.open = false;
+    if (directory) list.current?.focus();
+    else main.current?.focus({ preventScroll: true });
+    if (main.current) main.current.scrollTop = 0;
+  }, [params, directory]);
+  useEffect(() => {
+    const stream = feed.current;
+    if (!stream) return;
+    stream.scrollTop = stream.scrollHeight;
+    if (!showBriefing) stream.querySelector('.chat-width > div:last-of-type')?.scrollIntoView({ block: 'nearest' });
+  }, [id, month, panel, history.length, directory, showBriefing]);
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 3500);
+    const timer = window.setTimeout(() => setNotice(''), 3000);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  function go(view: Section, period = month, id?: number, panel: Tab = 'Checklist', doc?: number) {
-    if (view !== section || (!id && period !== listMonth)) { setQuery(''); setFilter(''); }
-    navigate(id ? { view, month: period, from: view === section ? listMonth : period, client: String(id), tab: panel, ...(doc === undefined ? {} : { doc: String(doc) }) } : { view, month: period });
-  }
-  function openFile(file: FileCase, panel: Tab = 'Checklist') {
-    go(section, file.month, file.client, panel);
+
+  function go(thread: number, period = month, view?: Tab | 'Details', doc?: number) {
+    navigate({ month: period, ...(thread ? { client: String(thread) } : {}),
+      ...(view ? { tab: view } : {}), ...(doc === undefined ? {} : { doc: String(doc) }) });
   }
   function update(patch: Partial<FileCase>, event: string) {
     if (!current) return;
-    setFirm({ ...firm, cases: firm.cases.map(file => file === current
-      ? { ...file, ...patch, history: event ? [event, ...file.history] : file.history } : file) });
+    const activity: Message = { thread: id, day: firm.today, month, text: event, activity: true };
+    setFirm({ ...firm, messages: event ? [...messages, activity] : messages,
+      cases: firm.cases.map(file => file === current
+        ? { ...file, ...patch, history: event ? [event, ...file.history] : file.history } : file) });
     if (event) setNotice(event);
   }
   function add(data: Omit<Client,'id'>) {
@@ -130,105 +144,194 @@ export default function SamplePractice() {
     setFirm({ ...firm, clients: [...firm.clients, client],
       cases: [...firm.cases, ...months.filter(m => m >= month).map(m => monthly(client, m))] });
     setAdding(false);
-    go('Clients', month, client.id);
+    setQuery(''); go(client.id);
     return true;
   }
   function startMonth() {
     const period = next(latest);
     setFirm({ ...firm, today: [firm.today, next(period) + '-01'].sort()[1],
-      cases: [...firm.cases, ...firm.clients.map(c => rollForward(c, period, files.find(f => f.client === c.id)))] });
-    go('Today', period);
+      cases: [...firm.cases, ...firm.clients.map(c => rollForward(c, period, firm.cases.find(f => f.month === latest && f.client === c.id)))] });
+    go(id, period);
   }
   function reset() {
     if (!window.confirm('Reset this sample firm? Your changes in this tab will be lost.')) return;
-    setFilter(''); setQuery(''); setFirm(sampleFirm());
-    go('Today', '2026-11');
+    setQuery(''); setFirm(sampleFirm());
+    go(0, '2026-11');
   }
-  const match = (...values: string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase());
-  const scope = section === 'Today' ? open : files;
-  const shown = scope.filter(file => {
-    const c = find(file);
-    return match(c.name, c.contact, file.owner || c.owner, file.service || c.service, ...file.work.map(w => w.title + ' ' + (w.owner || '')), ...file.docs.map(d => d.name), ...file.notes.map(n => n.text)) &&
-      (!filter || (filter === 'Overdue' ? late(file) : filter === 'Documents pending' ? waiting(file) : status(file) === filter));
-  }).sort((a,b) => section === 'Clients' ? find(a).name.localeCompare(find(b).name) : target(a).localeCompare(target(b)));
-  const stats: [string, number][] = [['Open files', open.length], ['Overdue', open.filter(late).length],
-    ['Documents pending', open.filter(waiting).length], ['In review', reviews.length]];
-  return <div className="ca ca-demo product-surface science-product-theme">
-    <a href="#sample-main" className="ca-skip">Skip to work</a>
-    <div className="demo-bar">
-      <Link to="/products">← Products</Link><strong>Accounting &amp; CA</strong><span>Sample firm · No live actions</span>
-      <Link to={accounting.entryPath}>Live workspace <ArrowRight size={15} /></Link><ThemeToggle />
-    </div>
-    <aside className="ca-rail">
-      <div className="ca-brand"><BookOpenCheck size={21} /><span>Sharma &amp; Co.<small>Bhubaneswar</small></span></div>
-      <nav aria-label="Firm navigation">{sections.map((key, i) => {
-        const Icon = icons[i];
-        return <button key={key} aria-current={section === key ? 'page' : undefined} onClick={() => go(key)}>
-          <Icon size={18} aria-hidden="true" />{key}</button>;
-      })}</nav>
-      <button onClick={reset}><RotateCcw size={16} />Reset demo</button>
-    </aside>
-    <main ref={main} id="sample-main" tabIndex={-1}>
-      <div className="ca-top">
-        <time>Demo date · {format(firm.today)}</time>
-        <button onClick={() => {
-          const tomorrow = new Date(firm.today + 'T00:00:00Z');
-          tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-          setFirm({ ...firm, today: tomorrow.toISOString().slice(0, 10) });
-        }}>Advance one day</button>
-        <label>Work period <select value={month} onChange={e => go(section, e.target.value)}>{months.map(m => <option key={m} value={m}>{format(m)}</option>)}</select></label>
-        {!current && month === latest && <button onClick={startMonth}>Start {format(next(month))}</button>}
-      </div>
-      {temporary && <p role="alert">Changes will be lost on refresh because tab storage is unavailable.</p>}
-      <div role="status" className={notice ? 'demo-toast' : 'sr-only'}>{notice}</div>
-      {current ? <ClientFile key={month + ':' + current.client + ':' + params.get('doc')} edit={() => setEditing(profile(current))}
-        documentIndex={params.has('doc') ? Number(params.get('doc')) : undefined} client={current.profile} today={firm.today} file={current} tab={tab}
-        show={(panel, index) => go(section, month, current.client, panel, index)} update={update} back={() => go(section, listMonth)} /> : <>
-      <header className="ca-title"><div><h1>{section}</h1><p>Sharma &amp; Co. · {section === 'Today' ? 'Open work through ' : files.length + ' clients · '}{format(month)}</p></div>
-        <button className="ca-primary" onClick={() => setAdding(true)}><Plus size={17} />Add client</button>
-      </header>
-      {section === 'Today' && <>
-        {spotlight && <section className="demo-guide"><div><small>Sapien · Simulated next step</small>
-          <h2>{find(spotlight.file).name} · {format(spotlight.file.month)} · {status(spotlight.file)}</h2>
-          <p>{spotlight.text}</p></div>
-          <button className="ca-primary" onClick={() => openFile(spotlight.file, spotlight.panel)}>Open file <ArrowRight size={16} /></button>
-        </section>}
-        {!!reminders.length && <section className="demo-earlier"><h2>Follow-ups due</h2>
-          {reminders.map(f => <button key={f.month + f.client} onClick={() => openFile(f, 'Communication')}>
-            {find(f).name} · {format(f.month)} · {format(followUp(f))}</button>)}</section>}
-        <div className="demo-stats">{stats.map(([label, count], i) => <button key={label} aria-pressed={filter === (i ? label : '')}
-          onClick={() => { setQuery(''); setFilter(i ? label : ''); }}><strong>{count}</strong>{label}</button>)}</div>
-        {!!previous.length && <p className="demo-foot">Includes {previous.length} unfinished {previous.length === 1 ? 'file' : 'files'} from earlier periods.</p>}
-      </>}
-      <section className="ca-register">
-        <div className="ca-toolbar"><h2>{section === 'Today' ? 'Work by target date' : section === 'Documents' ? 'Document register' : section === 'Communication' ? 'Client conversations' : section === 'Work' ? 'Monthly checklists' : 'Client directory'}</h2>
-          <label><Search size={15} /><input type="search" value={query} aria-label="Search client files" placeholder="Search…" onChange={e => setQuery(e.target.value)} /></label>
-          <select aria-label="Filter work" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="">All statuses</option>
-            {Array.from(new Set(['Overdue', 'Documents pending', ...scope.map(status), filter])).filter(Boolean).map(s => <option key={s}>{s}</option>)}
-          </select>
+
+  function send(value: string, shortcut = false) {
+    if (!value.trim()) return;
+    setShowBriefing(false);
+    const result = ask(firm, id, month, value);
+    setFirm(shortcut ? result : { ...result, drafts: { ...firm.drafts, [draftKey]: '' } });
+  }
+  const people = firm.clients.filter(c => (c.name + ' ' + c.contact).toLowerCase().includes(query.trim().toLowerCase()));
+  function suggestions() {
+    const askAbout = (question: string) => <button onClick={() => send(question, true)}>{question}</button>;
+    const visit = (label: string, tab: Tab) => <button onClick={() => go(id, month, tab)}>{label}</button>;
+    if (!current) {
+      const canDraft = open.some(f => f.month === month && canDraftRequest(f, firm.today));
+      return <>
+        <button onClick={() => setAdding(true)}>Add client</button>
+        {!!open.length && askAbout(urgent.length ? 'What needs my attention?' : 'What’s pending?')}
+        {canDraft ? askAbout('Draft follow-ups for all') : open.some(f => target(f) < firm.today) && askAbout('What’s overdue?')}
+      </>;
+    }
+    const { review, docs, work } = current;
+    if (review === 'Completed') return <>{visit('View delivered work', 'Checklist')}{visit('Activity history', 'History')}</>;
+    if (review === 'Approved' || review === 'In review') return <>
+      {visit(review === 'Approved' ? 'Confirm delivery' : 'Review work', 'Checklist')}
+      {visit('Check evidence', 'Documents')}
+    </>;
+    const nextStep = nextAction(current, firm.today);
+    const ready = work.every(job => job.done);
+    const workLabel = ready ? (summaryIssue(current) ? 'Edit summary' : 'Review and submit') : 'Open checklist';
+    return <>
+      {current.draft?.trim() ? visit('Review draft', 'Communication') :
+        canDraftRequest(current, firm.today) &&
+        askAbout(docs.some(d => d.state === 'Requested') ? 'Draft follow-up' : 'Draft document request')}
+      {nextStep.panel === 'Checklist' ? visit(workLabel, 'Checklist') :
+        nextStep.panel === 'Communication' && !current.draft?.trim() ? visit('View follow-up', 'Communication') : visit('Review files', 'Documents')}
+      {askAbout(nextStep.panel === 'Checklist' ? 'What’s next?' : 'Which files are pending?')}
+    </>;
+  }
+  const page = panel === 'Communication' ? 'Documents' : panel === 'History' ? 'Checklist' : panel;
+  return <div className="ca ca-demo product-surface science-product-theme" data-list={directory}>
+    <a className="ca-skip" href="#sample-main">Skip to conversation</a>
+    <header className="demo-bar">
+      <Link to="/products"><ArrowLeft size={16} />Products</Link>
+      <strong>Sharma &amp; Co.</strong><span>Sample firm</span>
+      <ThemeToggle />
+      <details ref={settings}>
+        <summary aria-label="Sample settings"><Ellipsis /></summary>
+        <div>
+          <small>Demo date · {format(firm.today)}</small>
+          <button onClick={() => {
+            const tomorrow = new Date(firm.today + 'T00:00:00Z');
+            tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+            setFirm({ ...firm, today: tomorrow.toISOString().slice(0, 10) });
+          }}>Advance one day</button>
+          <button onClick={startMonth}>Start {format(next(latest))}</button>
+          <button onClick={reset}>Reset sample</button>
+          <Link to={accounting.entryPath}>Open live workspace</Link>
         </div>
-        {shown.map(file => {
-          const c = find(file);
-          const last = file.notes[file.notes.length - 1];
-          const progress = file.work.filter(t => t.done).length;
-          const detail = section === 'Communication' ? file.draft ? 'Unsent draft · ' + file.draft : last ? last.from + ' · ' + last.text : 'No messages yet'
-            : section === 'Clients' ? c.contact + ' · ' + c.service : file.service + ' · ' + file.owner;
-          if (section === 'Documents') return <div className="demo-group" key={file.client}>
-            <h3>{c.name}</h3>{file.docs.map((doc, i) => <button key={i} className="ca-row" onClick={() => go(section, file.month, file.client, 'Documents', i)}>
-              <span>{doc.name}<small>{doc.file || 'Awaiting upload'}</small></span><span data-warn={doc.wrong}>{doc.wrong ? 'Wrong period' : doc.state}</span>
-              <span>{file.owner}</span><ChevronRight size={16} /></button>)}</div>;
-          return <button className="ca-row" key={file.month + ':' + c.id} onClick={() => openFile(file, section === 'Communication' ? 'Communication' : 'Checklist')}>
-            <span>{c.name}<small>{section === 'Today' && format(file.month) + ' · '}{detail}</small>{section === 'Work' && <small>{progress}/{file.work.length} tasks complete</small>}</span>
-            <span className="ca-status" data-state={status(file)}>{status(file)}</span>
-            <span data-warn={late(file)}>{late(file) ? 'Overdue · ' : 'Target '}{format(target(file))}</span>
-            <ChevronRight size={16} /></button>;
+      </details>
+    </header>
+    <aside className="thread-list" aria-label="Conversations">
+      <div className="thread-heading"><h1>Conversations</h1><button aria-label="Add client" title="Add client" onClick={() => setAdding(true)}><Plus size={21}/></button></div>
+      <label className="thread-search"><Search size={17}/><input type="search" aria-label="Search clients" placeholder="Search clients…" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <button className="thread" ref={list} aria-current={!id ? 'page' : undefined} onClick={() => go(0)}>
+        <SapiensPresence size={40} tone="orange"/><span><b>General · Sapien</b><small>Across all clients</small></span><Pin size={15}/>
+      </button>
+      <div className="thread-scroll">
+        {!!priorities.length && !query && <details className="attention" open>
+          <summary>Needs your attention · {priorities.length}</summary>
+          {priorities.slice(0,3).map(f => <button key={f.month + f.client} onClick={() => go(f.client, f.month)}>
+            <span>{f.profile.name}<small>{status(f)} · {format(f.month)}</small></span><ChevronRight size={15}/></button>)}
+          
+        </details>}
+        <h2>Clients · {people.length}</h2>
+        {people.map(c => {
+          const file = firm.cases.find(f => f.client === c.id && f.month === month);
+          const last = [...messages].reverse().find(m => m.thread === c.id);
+          const needs = firm.cases.some(f => f.client === c.id && f.month <= month && attention(f, firm.today));
+          return <button key={c.id} className="thread" aria-current={c.id === id ? 'page' : undefined} onClick={() => go(c.id)}>
+            <span className="initials" aria-hidden="true">{initials(c)}</span>
+            <span><b>{c.name}</b><small>{firm.drafts?.[month + ':' + c.id] ? 'Draft · ' + firm.drafts?.[month + ':' + c.id] : last?.text || (file ? status(file) : 'Open latest period')}</small></span>
+            {needs && <span className="signal" role="img" aria-label="Needs attention"/>}
+          </button>;
         })}
-        {!shown.length && <div className="ca-empty">{filter || query ? <button onClick={() => { setQuery(''); setFilter(''); }}>No matches · Clear filters</button> : 'All work through this month is complete.'}</div>}
-      </section>
-      <p className="demo-foot">Fictional records only. Changes stay in this browser tab. Target dates are internal planning dates.</p>
+        {!people.length && <p>No clients found.</p>}
+      </div>
+    </aside>
+    <main id="sample-main" ref={main} tabIndex={-1} aria-label={client?.name || 'General Sapien'}>
+      <header className="conversation-head">
+        <button className="threads-back" aria-label="Conversations" onClick={() => navigate({ month, list: '1' })}><ArrowLeft size={19}/></button>
+        {client ? <span className="initials">{initials(client)}</span> : <SapiensPresence size={42} tone="orange"/>}
+        <div><h2>{client?.name || 'General · Sapien'}</h2><small>{client ? 'Private chat with Sapien' : 'Firm-wide conversation'}</small></div>
+        <select aria-label="Work period" value={month} onChange={e => go(id, e.target.value, panel)}>
+          {available.map(m => <option key={m} value={m}>{format(m)}</option>)}
+        </select>
+      </header>
+      {client && <nav className="case-nav" aria-label="Client views">
+        <button aria-current={!page ? 'page' : undefined} onClick={() => go(id)}><MessageCircle size={16}/>Chat</button>
+        <button aria-current={page === 'Details' ? 'page' : undefined} onClick={() => go(id, month, 'Details')}><UserRound size={16}/>Details</button>
+        <button aria-current={page === 'Documents' ? 'page' : undefined} onClick={() => go(id, month, 'Documents')}><FolderOpen size={16}/>Files</button>
+        <button aria-current={page === 'Checklist' ? 'page' : undefined} onClick={() => go(id, month, 'Checklist')}><ListChecks size={16}/>Work</button>
+      </nav>}
+      {temporary && <p role="alert">Tab storage unavailable. Changes will be lost on refresh.</p>}
+      <div role="status" className={notice ? 'demo-toast' : 'sr-only'}>{notice}</div>
+      {panel && current && client ? <div className="case-pane" key={panel + month + id}>
+        {panel === 'Details' ? <section className="ca-register demo-detail">
+          <h2>Client details</h2>
+          <dl>{[['Business', client.name], ['Contact', client.contact], ['Email', client.email || 'Not provided'],
+            ['Monthly service', client.service], ['File owner', client.owner]].map(([label,value]) =>
+              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          <button className="ca-primary" onClick={() => setEditing(client)}>Edit client</button>
+          <h2>Monthly files</h2>
+          {firm.cases.filter(f => f.client === id).reverse().map(f => <button className="file-link" key={f.month} onClick={() => go(id, f.month, 'Checklist')}>
+            {format(f.month)} · {status(f)}<ChevronRight size={16}/></button>)}
+        </section> : <ClientFile key={params.get('doc') || 'default'} client={current.profile} recipient={client}
+          documentIndex={params.has('doc') ? Number(params.get('doc')) : undefined} today={firm.today} file={current} tab={panel}
+          show={(tab, index) => go(id, month, tab, index)} update={update} />}
+      </div> : <>
+        <div ref={feed} className="chat-stream" role="log" aria-label="Conversation history" tabIndex={0}>
+          <div className="chat-width">
+            {history.map((m, i) => <div key={i}>
+              {(!i || history[i-1].day !== m.day || history[i-1].month !== m.month) &&
+                <p className="chat-day">{format(m.day)} · {format(m.month)} work</p>}
+              {m.question && <p className="my-message">{m.question}</p>}
+              <article className={m.activity ? 'thread-event' : 'sapien-message'}>
+                {!m.activity && <strong>Sapien</strong>}<p>{m.text}</p>
+                {m.links?.map(link => {
+                  const { client: key, month: period, panel: view } = typeof link === 'number'
+                    ? { client: link, month: m.month, panel: m.requests ? 'Communication' as const : undefined }
+                    : link;
+                  const label = view === 'Documents' ? 'Files' : view === 'Checklist' ? 'Work' : view === 'Communication' ? 'Correspondence' : 'Chat';
+                  return <button className="chat-link" key={key + period} onClick={() => go(key, period, view)}>
+                    {m.requests ? 'Review request' : label} · {firm.clients.find(c => c.id === key)?.name} · {format(period)}<ChevronRight size={15}/>
+                  </button>;
+                })}
+              </article>
+            </div>)}
+            {history.length > 0 && <button className="brief-toggle" aria-expanded={showBriefing} onClick={() => setShowBriefing(!showBriefing)}>
+              {showBriefing ? 'Hide briefing' : 'Show current briefing'} · {format(firm.today)}</button>}
+            {(showBriefing || !history.length) && <article className="sapien-message briefing">
+              <strong>Sapien · {format(month)}</strong>
+              {current ? <>
+                <p>{format(month)} · {current.service} · {status(current)}</p>
+                <p>{nextAction(current, firm.today).text}</p>
+                {urgent.filter(f => f !== current).map(f => <button className="chat-link" key={f.month} onClick={() => go(id,f.month)}>
+                  {format(f.month)} · {status(f)}<ChevronRight size={15}/></button>)}
+              </> : <>
+                <p>{open.length ? 'You have ' + open.length + ' open files through ' + format(month) + '. ' +
+                  (urgent.length ? 'Here’s where I’d start.' : 'Nothing urgent right now.') : 'All work through ' + format(month) + ' is complete.'}</p>
+                {focus.slice(0, expanded ? undefined : 3).map(f => <button className="brief-row" key={f.client + f.month} onClick={() => go(f.client, f.month)}>
+                  <span><b>{f.profile.name}</b><small>{nextAction(f, firm.today).text}</small></span>
+                  <span data-warn={target(f) < firm.today}>{target(f) < firm.today ? 'Overdue' : status(f)}<small>{format(f.month)}</small></span>
+                  <ChevronRight size={16}/>
+                </button>)}
+                {focus.length > 3 && <button className="chat-link" onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show all ' + focus.length}</button>}
+              </>}
+            </article>}
+          </div>
+        </div>
+        <div className="chat-compose"><div className="chat-width">
+          <div className="chat-prompts" key={draftKey} role="group" aria-label="Suggested next steps">{suggestions()}</div>
+          <form onSubmit={e => { e.preventDefault(); send(draft); }}>
+            <textarea key={id} rows={2} value={draft} maxLength={1400} aria-label="Message Sapien" placeholder={client ? 'Ask Sapien or type “Add task …”' : 'Ask Sapien about your clients…'}
+              onChange={e => setFirm({ ...firm, drafts: { ...firm.drafts, [draftKey]: e.target.value } })}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} />
+            <button className="ca-primary" disabled={!draft.trim()} aria-label="Send to Sapien"><ArrowUp size={20}/></button>
+          </form>
+          <small>Simulated replies · No external messages · Use fictional data</small>
+        </div></div>
       </>}
-      {(adding || editing) && <ClientForm client={editing} save={add} close={() => { setAdding(false); setEditing(undefined); }} />}
     </main>
+    {(adding || editing) && <ClientForm client={editing} save={add} close={() => { setAdding(false); setEditing(undefined); }} />}
   </div>;
+}
+
+function initials(client: Client) {
+  return client.name.split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase();
 }

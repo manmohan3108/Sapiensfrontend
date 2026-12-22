@@ -1,5 +1,3 @@
-export const sections = ['Today', 'Clients', 'Work', 'Documents', 'Communication'] as const;
-export type Section = typeof sections[number];
 export type Stage = 'Missing' | 'Requested' | 'Received' | 'Verified';
 export type Version = { file: string; period: string; summary: string; reason: string };
 export type Evidence = { versions?: Version[]; period?: string; custom?: boolean; name: string; state: Stage; file?: string; wrong?: boolean; summary?: string };
@@ -16,7 +14,7 @@ export type FileCase = {
   reminder?: string; promise?: string; reviewer?: string; output?: string;
   notes: Note[]; history: string[];
 };
-export type Firm = { clients: Client[]; cases: FileCase[]; today: string };
+export type Firm = { messages?: Message[]; drafts?: Record<string, string>; clients: Client[]; cases: FileCase[]; today: string };
 
 export function format(value: string) {
   const month = value.length === 7;
@@ -54,13 +52,24 @@ export function receive(doc: Evidence, month: string, client: number): Evidence 
       : doc.name === 'Purchase register' ? (80 + variation) + ' bills · Purchases ' + money(960000 + variation * 4130) : 'Sample supplied by the client' };
 }
 
+export function summaryIssue(file: FileCase) {
+  const normalise = (value = '') => value.trim().replace(/\s+/g, ' ');
+  const summary = normalise(file.output);
+  if (!summary) return 'Write the work summary for the partner.';
+  if (file.review === 'Changes requested' && summary === normalise(file.returnedOutput)) {
+    return 'Update the summary to explain how you addressed the reviewer’s feedback.';
+  }
+  return '';
+}
+
 export function status(file: FileCase) {
   if (file.review !== 'Open') return file.review;
   if (file.docs.some(doc => doc.wrong)) return 'Wrong period';
   if (file.docs.some(doc => doc.state === 'Missing')) return 'Missing documents';
   if (file.docs.some(doc => doc.state === 'Requested')) return 'Awaiting client';
   if (file.docs.some(doc => doc.state === 'Received')) return 'Verify documents';
-  return file.work.every(job => job.done) ? 'Ready for review' : 'In progress';
+  if (!file.work.every(job => job.done)) return 'In progress';
+  return summaryIssue(file) ? 'Summary needed' : 'Ready for review';
 }
 
 export function sampleFirm(): Firm {
@@ -106,7 +115,15 @@ export function sampleFirm(): Firm {
     }
     return file;
   });
-  return { today: '2026-12-07', clients, cases };
+  const messages: Message[] = [
+    { thread: 0, day: '2026-12-06', month: '2026-11', question: 'Which client needs a decision first?',
+      text: 'ABC Electricals sent October’s bank statement for November. I’ve kept the request open.', links: [1] },
+    { thread: 1, day: '2026-12-06', month: '2026-11', question: 'Did Rajesh send the statement?',
+      text: 'Yes, but the statement for account ending 4812 covers October. The sales and purchase registers are verified.' },
+    { thread: 3, day: '2026-12-07', month: '2026-11', text: 'Priya submitted the November books for your review.' },
+    { thread: 7, day: '2026-12-06', month: '2026-11', text: 'Ravi promised the bank statement by 8 December. The next follow-up is on 9 December.' },
+  ];
+  return { today: '2026-12-07', clients, cases, messages };
 }
 
 export function previousVersion(doc: Evidence, reason: string): Evidence {
@@ -116,8 +133,22 @@ export function previousVersion(doc: Evidence, reason: string): Evidence {
   return { name: doc.name, state: 'Missing', custom: doc.custom, versions };
 }
 
+function dependency(work: Assignment[], job: Assignment) {
+  return job.after ? work.find(w => w.title === job.after) : undefined;
+}
+
+export function deadlineIssue(work: Assignment[], target: string) {
+  for (const job of work) {
+    const before = dependency(work, job);
+    if (before && (before.due || target) > (job.due || target)) {
+      return '“' + job.title + '” cannot be due before “' + before.title + '” (' + format(before.due || target) + ').';
+    }
+  }
+  return '';
+}
+
 export function prerequisite(job: Assignment, work: Assignment[]) {
-  return job.after && !work.some(w => w.title === job.after && w.done) ? job.after : '';
+  return job.after && !dependency(work, job)?.done ? job.after : '';
 }
 
 // Dependencies can only point backwards, so a single pass reopens all affected work.
@@ -157,6 +188,11 @@ export function rollForward(client: Client, period: string, prior?: FileCase) {
     return { ...old, done: false, targetDay, due: due && due > file.due ? file.due : due,
       after: jobs.slice(0, index).some(w => w.title === old.after) ? old.after : job.custom ? undefined : job.after };
   });
+  // Month-end rounding can separate two dates that previously fell on the same day.
+  for (const job of file.work) {
+    const before = dependency(file.work, job);
+    if (before && job.due && job.due < (before.due || file.due)) job.due = before.due || file.due;
+  }
   return file;
 }
 
@@ -176,6 +212,7 @@ export function nextAction(file: FileCase, today: string) {
   const priority = file.due < today || file.work.some(w => !w.done && w.due && w.due < today) ? 20 : 0;
   const action = (score: number, text: string, panel: 'Checklist' | 'Documents' | 'Communication') =>
     ({ score: score + priority, text, panel });
+  if (file.review === 'Completed') return action(0, 'Delivered. The work summary is available in Work.', 'Checklist');
   if (file.review === 'In review') return action(60, 'Check the work summary and evidence before signing off.', 'Checklist');
   if (file.review === 'Approved') return action(55, 'Confirm delivery of the approved work.', 'Checklist');
   if (wrong) return action(100, wrong.name + ' covers ' + format(wrong.period || '2026-10') + '. Request ' + format(file.month) + ' instead.', 'Documents');
@@ -184,7 +221,43 @@ export function nextAction(file: FileCase, today: string) {
   if (missing.length) return action(45, 'Request ' + missing.map(d => d.name).join(', ') + '.', 'Documents');
   if (file.docs.some(d => d.state === 'Received')) return action(65, 'Inspect and verify the received files.', 'Documents');
   if (file.docs.some(d => d.state === 'Requested')) return action(0, date ? 'Next follow-up on ' + format(date) : 'Set a follow-up date.', 'Communication');
+  const conflict = deadlineIssue(file.work, file.due);
+  if (conflict) return action(70, conflict, 'Checklist');
   const task = nextTask(file);
   if (!task && file.work.some(job => !job.done)) return action(65, 'Resolve blocked task dependencies.', 'Checklist');
-  return action(task && (task.due || file.due) < today ? 75 : 50, task ? 'Next task · ' + task.title : 'Submit the completed work for review.', 'Checklist');
+  return action(task && (task.due || file.due) < today ? 75 : 50, task ? 'Next task · ' + task.title : summaryIssue(file) || 'Submit the completed work for review.', 'Checklist');
+}
+
+export type Message = {
+  thread: number; day: string; month: string; text: string; question?: string;
+  // Older sessions stored just the client ID for links within a single month.
+  links?: (number | { client: number; month: string; panel?: ReturnType<typeof nextAction>['panel'] })[]; activity?: boolean; requests?: boolean;
+};
+
+function needsRequest(doc: Evidence) {
+  return doc.wrong || doc.state === 'Missing' || doc.state === 'Requested';
+}
+
+export function canDraftRequest(file: FileCase, today: string) {
+  return !file.draft?.trim() && followUp(file) <= today && file.docs.some(needsRequest);
+}
+
+export function documentRequest(file: FileCase, recipient: Client, today: string) {
+  const { docs } = file;
+  const outstanding = docs.filter(needsRequest);
+  const suggestion = 'Hi ' + recipient.contact + ', ' + (docs.some(d => d.wrong) ? 'the last file covers a different month. ' : '') +
+    'Please share the following for ' + format(file.month) + (file.due < today ? ' as soon as possible' : ' by ' + format(file.due)) + ' — ' + outstanding.map(d => d.name).join(', ') + '. Thank you.';
+  const requestBasis = JSON.stringify([recipient.email.trim(), suggestion]);
+  return { outstanding, suggestion, requestBasis };
+}
+
+export function target(file: FileCase) {
+  return file.work.reduce((day, task) => !task.done && task.due && task.due < day ? task.due : day, file.due);
+}
+
+export function attention(file: FileCase, today: string) {
+  if (file.review === 'Completed') return false;
+  const date = followUp(file);
+  return file.review !== 'Open' || target(file) < today || !!(date && date <= today) ||
+    file.docs.some(d => d.wrong) || file.work.every(w => w.done);
 }

@@ -40,7 +40,12 @@ are needed for these offerings.
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
 The existing Accounting & CA listing also opens a fictional practice at
-`/accounting/demo`. Its checklist, file extracts, correspondence and review
+`/accounting/demo`. General and each client's continuous Sapien chat share
+the same monthly files. The period selector scopes sample questions and drafts.
+General can prepare document requests for multiple clients. Review drafts under
+Files → Client correspondence. Messages to Sapien stay separate from client replies.
+The sample uses local rules for suggested questions and actions, with no live AI.
+Its checklist, file extracts, correspondence and review
 actions run entirely in tab session storage. Reset demo restores November
 2026. Advancing the period creates fresh checklists and keeps earlier work
 accessible. This preview never reads or updates the live register.

@@ -1,15 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { enforceOrder, format, prerequisite, type Assignment, type Evidence, type FileCase } from './sample';
+import { deadlineIssue, enforceOrder, format, prerequisite, type Assignment, type Evidence, type FileCase } from './sample';
 
 export function Tasks({ file, editable, today, save }: {
   file: FileCase; editable: boolean; today: string; save: (work: Assignment[], event: string) => void;
 }) {
   const verified = file.docs.every(d => d.state === 'Verified');
   const { work } = file;
+  const [error, setError] = useState<{ index: number; message: string }>();
   function change(i: number, patch: Partial<Assignment>, event: string) {
     const revised = enforceOrder(work.map((w, index) => index === i ? { ...w, ...patch } : w));
+    if ('due' in patch) {
+      const message = deadlineIssue(revised, file.due);
+      if (message) {
+        setError({ index: i, message });
+        return false;
+      }
+      setError(undefined);
+    }
     save(revised, event);
+    return true;
   }
   return <>{work.map((job, i) => {
     const blocked = prerequisite(job, work);
@@ -25,9 +35,9 @@ export function Tasks({ file, editable, today, save }: {
         <form className="demo-fields" onSubmit={e => {
           e.preventDefault();
           const form = new FormData(e.currentTarget);
-          change(i, { owner: String(form.get('owner')), due: String(form.get('due')), targetDay: String(form.get('due')).slice(-2),
+          const saved = change(i, { owner: String(form.get('owner')), due: String(form.get('due')), targetDay: String(form.get('due')).slice(-2),
             after: String(form.get('after')), once: job.custom ? form.has('once') : job.once }, 'Updated assignment · ' + job.title);
-          e.currentTarget.closest('details')?.removeAttribute('open');
+          if (saved) e.currentTarget.closest('details')?.removeAttribute('open');
         }}>
           <label>Responsible person<select name="owner" defaultValue={job.owner || ''}>
             <option value="">File owner</option><option>Arjun</option><option>Priya</option><option>Partner</option>
@@ -37,6 +47,7 @@ export function Tasks({ file, editable, today, save }: {
             <option value="">Document verification</option>{work.slice(0,i).map((w,j) => <option key={j}>{w.title}</option>)}
           </select></label>
           {job.custom && <label><input type="checkbox" name="once" defaultChecked={job.once} /> This month only</label>}
+          {error?.index === i && <p role="alert">{error.message}</p>}
           <button>Save assignment</button>
         </form>
       </details>}
