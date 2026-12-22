@@ -39,6 +39,17 @@ are needed for these offerings.
 | Companion | /memory | None | /memory/companion |
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
+The existing Accounting & CA listing also opens a fictional practice at
+`/accounting/demo`. Its checklist, file extracts, correspondence and review
+actions run entirely in tab session storage. Reset demo restores November
+2026. Advancing the period creates fresh checklists and keeps earlier work
+accessible. This preview never reads or updates the live register.
+The demo clock drives follow-ups and suggested actions locally. Client service
+changes apply to the next generated period. Monthly checklists carry forward
+assignments, dates and custom requirements. Replacement evidence keeps earlier
+versions and reopens work. A reviewer can return one-time corrections or approve
+the submitted work summary. Approval and delivery are separate simulated actions.
+
 The accounting directory uses the firm name for the Sapien. Client files,
 deadlines, communication notes and review states belong to that Sapien's
 owner-only register. The chat panel shares the firm's conversation. Summary

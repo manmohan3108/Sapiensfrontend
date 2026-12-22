@@ -881,9 +881,9 @@ export function SimulationLabPage() {
       setBusy("");
     }
   }
-  async function control(action: "pause" | "resume" | "stop") {
+  async function control(action: "pause" | "resume" | "stop" | "pause_messages" | "resume_messages") {
     if (!run || busy || !run.allowed_controls.includes(action)) return;
-    const policy = action === 'resume' ? 'api_write' : 'control';
+    const policy = action === 'pause' || action === 'stop' ? 'control' : 'api_write';
     if (secondsRemaining(policy) > 0) return;
     if (action === "stop" && !window.confirm(
       run.status === "scheduled"
@@ -1198,6 +1198,19 @@ export function SimulationLabPage() {
                       {busy === "pause" ? "Pausing…" : "Pause simulation"}
                     </Button>
                   )}
+                  {(allowed("pause_messages") || allowed("resume_messages")) && (
+                    <Button
+                      rateLimitBucket="api_write"
+                      variant="outline"
+                      className="min-h-11 border-foreground/30"
+                      disabled={!!busy}
+                      onClick={() => void control(run.messages_paused ? "resume_messages" : "pause_messages")}
+                    >
+                      {run.messages_paused
+                        ? busy === "resume_messages" ? "Resuming messages…" : "Resume messages"
+                        : busy === "pause_messages" ? "Pausing messages…" : "Pause messages"}
+                    </Button>
+                  )}
                   {allowed("stop") && (
                     <Button
                       rateLimitBucket="control"
@@ -1216,6 +1229,9 @@ export function SimulationLabPage() {
                 scheduledAt={run.scheduled_pause_at} disabled={!!busy}
                 onSchedule={minutes => void mutate("pause timer", () => simulationService.schedulePause(run.run_id, minutes))} />}
               <SimulationPauseNotice run={run} />
+              {run.status === "paused" && run.messages_paused && (
+                <p className="text-sm text-muted-foreground">New messages will stay paused when you resume the simulation.</p>
+              )}
               {run.status !== "paused" && <p className="text-sm text-muted-foreground" role="status">
                 {run.status === "recovery_required"
                   ? "This run needs recovery review. Saved activity is available in Simulation World; only supported controls are shown."
@@ -1223,6 +1239,10 @@ export function SimulationLabPage() {
                     ? `${endedRunReason(run)} Saved activity remains available in Simulation World. This run cannot be resumed.`
                   : !hasLiveRuntime(run)
                     ? "Saved activity is available in Simulation World. Live controls are unavailable for this run."
+                    : allowed("resume_messages")
+                      ? "New messages paused. Current work can finish. Background processing and the run timer continue."
+                    : allowed("pause_messages")
+                      ? "Pause messages to let background work catch up. The run timer continues and results are scored individually."
                     : run.status === "running" && hasLiveRuntime(run)
                       ? "Pause to review and continue later. Stop ends the run and keeps its recorded history."
                       : run.status === "scheduled"

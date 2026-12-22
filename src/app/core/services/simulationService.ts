@@ -30,7 +30,7 @@ export const simulationService = {
   list: (signal?: AbortSignal) => request<SimulationList>('runs/', { signal, cache: 'no-store' }),
   get: (id: string, signal?: AbortSignal) => request<SimulationRun>(runPath(id), { signal }),
   create: (body: CaseCreateRequest) => request<SimulationRun>('runs/', { method: 'POST', body: JSON.stringify(body) }),
-  control: (id: string, action: 'start' | 'pause' | 'resume' | 'stop') => request<SimulationRun>(`${runPath(id)}${action}/`, { method: 'POST', body: '{}', rateLimitBucket: action === 'pause' || action === 'stop' ? 'control' : 'api_write' }),
+  control: (id: string, action: 'start' | 'pause' | 'resume' | 'stop' | 'pause_messages' | 'resume_messages') => request<SimulationRun>(`${runPath(id)}${action}/`, { method: 'POST', body: '{}', rateLimitBucket: action === 'pause' || action === 'stop' ? 'control' : 'api_write' }),
   schedulePause: (id: string, minutes: number | null) => request<SimulationRun>(`${runPath(id)}pause/`, { method: 'POST', body: JSON.stringify({ pause_after_minutes: minutes }) }),
   setSpeed: (id: string, speed: number) => request<SimulationRun>(`${runPath(id)}speed/`, { method: 'PATCH', body: JSON.stringify({ speed }) }),
   remove: (id: string) => request<SimulationRun | void>(runPath(id), { method: 'DELETE' }),

@@ -188,6 +188,9 @@ export function LongMemEvalProgress({ run, onExport }: { run: SimulationRun; onE
   return <section id="longmemeval-progress" className="scroll-mt-24 space-y-4 rounded-xl border bg-card p-5" aria-label="Memory benchmark progress">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Memory benchmark</h2>
       <Button type="button" variant="outline" disabled={grading} onClick={() => setAttempt(value => value + 1)}>Refresh progress</Button></div>
+    {run.messages_paused && run.status === 'running' && (
+      <p role="status" className="text-sm">New messages paused. Background work and the run timer continue.</p>
+    )}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!report ? <p role="status">{error ? 'Progress is unavailable.' : 'Loading progress…'}</p> : <>
       <p className="text-sm">{report.protocol === 'natural-interaction' ? 'Natural interaction · Experimental score' : 'Recorded history'} · {report.dataset} · Question {report.hypothesis.question_id} · {report.question_type}</p>

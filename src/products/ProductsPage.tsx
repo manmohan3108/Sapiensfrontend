@@ -34,6 +34,9 @@ export function ProductsPage() {
               <div><h2>{name}</h2><p>{description}</p></div>
               <ArrowUpRight size={22} aria-hidden="true" />
             </Link>
+            {id === 'accounting' && <Link className="sample-link" to="/accounting/demo">
+              Try sample firm <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>}
           </li>
         ))}
       </ul>

@@ -117,6 +117,7 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
     </aside>
     <main id="ca-main" tabIndex={-1}>
       <div className="ca-top">
+        <Link className="underline underline-offset-4" to="/accounting/demo">Try sample firm</Link>
         {client ? <button onClick={() => go('Clients')}><ArrowLeft size={16} />Clients</button> : <time dateTime={today}>{dateLabel(today)}</time>}
         <button aria-label="Refresh register" disabled={busy} onClick={() => void update()}><RefreshCw size={16} /></button>
         <button onClick={() => client && !chat ? ask(false) : setChat(!chat)} aria-expanded={chat}><MessageCircle size={17} />{chat ? 'Close chat' : 'Ask Sapien'}</button>
