@@ -1,13 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useNavigationMemory } from '../components/navigation/NavigationState';
 import { DOCUMENT_ACCEPT, MAX_CHAT_ATTACHMENTS, uploadDocument } from '../core/services/documentService';
-import type { DraftDocument } from '../core/state/chatDraftStore';
+import { draftScope, type DraftDocument } from '../core/state/chatDraftStore';
 import type { ApiError } from '../types/apiTypes';
 
-export function useDocumentAttachments(sapienId: string | undefined, sessionId: string | null) {
+export function useDocumentAttachments(sapienId: string | undefined, sessionId: string | null, workspaceScope?: string, month?: string) {
   const store = useNavigationMemory().chatDrafts;
   const drafts = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const scope = JSON.stringify([sapienId, sessionId]);
+  const scope = draftScope(sapienId, sessionId, workspaceScope, month).documents;
   const [error, setError] = useState('');
   useEffect(() => { setError(''); }, [scope]);
   const rows = drafts[scope] ?? [];
@@ -35,7 +35,7 @@ export function useDocumentAttachments(sapienId: string | undefined, sessionId: 
     };
     update({ status: 'uploading', notice: undefined });
     try {
-      const result = await uploadDocument(sapienId, row.file, row.id);
+      const result = await uploadDocument(sapienId, row.file, row.id, workspaceScope);
       update({ status: 'ready', attachment: { id: result.reference.id, name: row.file.name },
         notice: [...(!result.extraction_complete ? ['Only part of this file could be read.'] : []), ...(result.warnings ?? [])].join(' ') });
     } catch (error) {

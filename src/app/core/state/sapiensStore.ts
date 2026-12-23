@@ -10,6 +10,7 @@ import {
 interface SapiensStore {
   // ── Core state ────────────────────────────────────────────────────────────
   currentSapiens: Sapiens | null;
+  chatEpoch: number;
   chatMessages: ChatMessage[];
   chatSessionId: string | null;
   chatBefore: string | null;
@@ -71,6 +72,7 @@ interface SapiensStore {
 export const useSapiensStore = create<SapiensStore>((set) => ({
   // ── Initial state ─────────────────────────────────────────────────────────
   currentSapiens: null,
+  chatEpoch: 0,
   chatMessages: [],
   chatSessionId: null, chatBefore: null, chatAfter: null,
   status: 'idle',
@@ -114,7 +116,7 @@ export const useSapiensStore = create<SapiensStore>((set) => ({
     })),
 
   clearChatMessages: () =>
-    set({ chatMessages: [], chatSessionId: null, chatBefore: null, chatAfter: null, jumpToMessageId: null, lastMemoryUnits: [], lastDebugInfo: null }),
+    set(state => ({ chatEpoch: state.chatEpoch + 1, status: 'idle', chatMessages: [], chatSessionId: null, chatBefore: null, chatAfter: null, jumpToMessageId: null, lastMemoryUnits: [], lastDebugInfo: null })),
 
   setChatMessages: (messages) => set({ chatMessages: messages }),
 

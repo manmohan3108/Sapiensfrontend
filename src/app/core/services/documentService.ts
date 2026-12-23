@@ -23,17 +23,27 @@ export interface DocumentPage {
   next_before: string | null;
 }
 
-export async function listDocuments(sapienId: string, before: string | null, signal: AbortSignal): Promise<DocumentPage> {
+export async function listDocuments(sapienId: string, before: string | null, signal: AbortSignal, scope?: string): Promise<DocumentPage> {
   const query = new URLSearchParams({ limit: '20' });
+  if (scope) query.set('workspace_scope', scope);
   if (before) query.set('before', before);
   const { data } = await apiClient.get<DocumentPage>(`/sapien/${encodeURIComponent(sapienId)}/documents?${query}`, { signal });
   return data;
 }
 
-export async function downloadDocument(sapienId: string, reference: string, signal: AbortSignal): Promise<Blob> {
+export async function deleteDocument(sapienId: string, reference: string, scope: string): Promise<void> {
+  const body = new FormData();
+  body.append('action', 'delete');
+  const path = `/sapien/${encodeURIComponent(sapienId)}/documents/${encodeURIComponent(reference)}`;
+  const { data } = await apiClient.postFormData<{ status: string }>(
+    path + '?' + new URLSearchParams({ workspace_scope: scope }), body);
+  if (data.status !== 'deleted') throw new Error('Deletion was not confirmed.');
+}
+
+export async function downloadDocument(sapienId: string, reference: string, signal: AbortSignal, scope?: string): Promise<Blob> {
   const selectionVersion = resourceSession.version;
   const response = await authenticatedFetch(
-    `${apiConfig.baseUrl}/sapien/${encodeURIComponent(sapienId)}/documents/${encodeURIComponent(reference)}?view=original`,
+    `${apiConfig.baseUrl}/sapien/${encodeURIComponent(sapienId)}/documents/${encodeURIComponent(reference)}?view=original${scope ? `&workspace_scope=${encodeURIComponent(scope)}` : ''}`,
     { signal: AbortSignal.any([signal, AbortSignal.timeout(apiConfig.timeout)]) },
   );
   if (!response.ok) {
@@ -51,12 +61,12 @@ export async function downloadDocument(sapienId: string, reference: string, sign
   return blob;
 }
 
-export async function uploadDocument(sapienId: string, file: File, documentId: string): Promise<DocumentUpload> {
+export async function uploadDocument(sapienId: string, file: File, documentId: string, scope?: string): Promise<DocumentUpload> {
   const body = new FormData();
   body.append('file', file);
   body.append('document_id', documentId);
   body.append('retention', 'retained');
-  const { data } = await apiClient.postFormData<DocumentUpload>(`/sapien/${encodeURIComponent(sapienId)}/documents`, body);
+  const { data } = await apiClient.postFormData<DocumentUpload>(`/sapien/${encodeURIComponent(sapienId)}/documents${scope ? `?workspace_scope=${encodeURIComponent(scope)}` : ''}`, body);
   if (!data.reference?.id || !['ready', 'partial'].includes(data.status)) {
     throw new Error('Upload was not confirmed. Retry this file to check it.');
   }

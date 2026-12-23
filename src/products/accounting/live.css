@@ -1,0 +1,35 @@
+.ca.ca-live { height:var(--ca-height); min-height:0; }
+.ca-live .live-chat,.ca-live .workspace-chat-area { display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; }
+.ca-live .live-chat .workspace-conversation { border:0!important; border-radius:0; }
+.ca-live .live-priorities { max-height:min(30%,260px); overflow:auto; flex:none; background:var(--chat-tint); }
+.ca-live .live-priorities button { width:100%; }
+.ca-live .firm-bar>button { margin-left:auto; display:grid; place-items:center; height:44px; min-width:44px; }
+.ca-live .firm-bar details>div { min-width:205px; max-height:70dvh; overflow:auto; }
+.ca-live .firm-bar details button { min-height:44px; }
+.ca-live .case-pane { flex:1; }
+.ca-live .case-pane nav button, .ca-live button.file-link { min-height:44px; }
+.ca-live .case-pane nav button:disabled { opacity:.5; cursor:default; }
+.ca-live .case-pane summary { min-height:44px; padding-block:12px; }
+.ca-live .case-pane .ca-toolbar { margin-block:10px; flex-wrap:wrap; }
+.ca-live .case-pane .sapien-message { margin-block:12px; }
+.ca-live .conversation-head h2 { max-width:100%; }
+.ca-live .workspace-composer textarea { font-size:16px; }
+.ca-live main .workspace-chat-area button { padding:6px 10px; }
+.ca-live .attention span { min-width:0; overflow-wrap:anywhere; }
+.ca-live .file-link button { min-height:44px; text-align:left; overflow-wrap:anywhere; }
+.ca-live .file-link button:last-child { flex-shrink:0; margin-left:12px; }
+@media (min-width:741px) and (max-width:899px) {
+  .ca.ca-live { grid-template-columns:minmax(0,1fr); }
+  .ca-live[data-list=true] main,.ca-live[data-list=false] .thread-list { display:none; }
+  .ca-live main .threads-back { display:grid; }
+}
+@media (max-width:520px) {
+  .ca-live .conversation-head { gap:5px; padding:6px; }
+  .ca-live .case-pane { padding-inline:12px; }
+  .ca-live .conversation-head select { max-width:36%; }
+  .ca-live .live-priorities { max-height:21%; }
+}
+@media (max-height:520px) {
+  .ca-live .live-priorities { display:none; }
+  .ca-live:has(.workspace-composer textarea:focus) .firm-bar { display:none; }
+}

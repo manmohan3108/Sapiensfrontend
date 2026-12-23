@@ -1,5 +1,14 @@
 import type { ChatAttachment, ChatDetail, ChatMessage } from '../../types/sapiensTypes';
 
+function suggestions(source?: Record<string, unknown>) {
+  const rows = source?.suggestions;
+  if (!Array.isArray(rows) || source?.reply_complete !== true) return [];
+  return rows.slice(0, 3).flatMap(row => {
+    if (!row || typeof row.action !== 'string' || typeof row.question !== 'string') return [];
+    return [{ action: row.action as string, question: row.question as string }];
+  });
+}
+
 function documentAttachments(source?: Record<string, unknown>): ChatAttachment[] {
   const links = source?.origin_references;
   if (!Array.isArray(links)) return [];
@@ -36,6 +45,13 @@ export function chatMessages(detail: ChatDetail, previous: ChatMessage[] = []): 
     rows.set(rootId, {
       ...prior.get(rootId), id: rootId, role: message.role, content,
       attachments: documentAttachments(message.source),
+      workMonth: typeof message.source?.workspace_period === 'string' ? message.source.workspace_period
+        : typeof message.source?.work_month === 'string' ? message.source.work_month : '',
+      workspaceItems: Array.isArray(message.source?.workspace_links) ? message.source.workspace_links
+        .filter(link => Number.isSafeInteger(link?.item)).map(link => link.item) : [],
+      workspaceScope: typeof message.source?.workspace_scope === 'string' ? message.source.workspace_scope : undefined,
+      workspaceRevision: typeof message.source?.workspace_revision === 'string' ? message.source.workspace_revision : undefined,
+      suggestions: message.role === 'assistant' ? suggestions(message.source) : undefined,
       replyPreview: message.reply_preview,
       canReply: detail.message_replying_supported === true,
       displayPosition: message.display_position, latestMessageId: message.id, position: root?.position ?? position, latestPosition: position,
@@ -61,7 +77,7 @@ function reuseMessage(previous: ChatMessage, next: ChatMessage): ChatMessage {
         const old = previous.revisions![index];
         return item.id === old.id && item.content === old.content && item.timestamp === old.timestamp;
       });
-    if (key === 'quota' || key === 'attachments' || key === 'replyPreview') return JSON.stringify(previous[key]) === JSON.stringify(next[key]);
+    if (key === 'workspaceItems' || key === 'suggestions' || key === 'quota' || key === 'attachments' || key === 'replyPreview') return JSON.stringify(previous[key]) === JSON.stringify(next[key]);
     return previous[key] === next[key];
   });
   return same ? previous : next;

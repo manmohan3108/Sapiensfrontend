@@ -125,6 +125,8 @@ export interface ChatAttachment {
 }
 
 export interface ChatRequest {
+  workspace_scope?: string;
+  work_month?: string;
   confirmed_run_id?: string;
   attachments?: string[];
   sapien_id: number;
@@ -158,7 +160,14 @@ export interface ChatQuote {
   earlier_version?: boolean;
 }
 
+export type ChatSuggestion = { action: string; question: string };
+
 export interface ChatMessage {
+  workspaceScope?: string;
+  workspaceRevision?: string;
+  workMonth?: string;
+  workspaceItems?: number[];
+  suggestions?: ChatSuggestion[];
   replyPreview?: ChatQuote;
   canReply?: boolean;
   attachments?: ChatAttachment[];
@@ -376,6 +385,7 @@ export interface ChatHistoryItem {
 export interface ChatHistoryResponse {
   sapien_id: number;
   count: number;
+  next_offset?: number | null;
   chats: ChatHistoryItem[];
 }
 
@@ -404,6 +414,7 @@ export interface ChatPaging {
 }
 
 export interface ChatDetail extends ChatHistoryItem {
+  workspace_scope?: string | null;
   message_replying_supported?: boolean;
   paging?: ChatPaging;
   message_editing_supported?: boolean;

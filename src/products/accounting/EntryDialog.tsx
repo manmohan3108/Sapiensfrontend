@@ -12,7 +12,8 @@ const actions: Record<string, string> = {
   Approved: 'Approve', Completed: 'Mark completed',
 };
 
-export function EntryDialog({ editor, client, register, save, close, busy, error }: {
+export function EntryDialog({ editor, client, register, save, close, busy, error, month }: {
+  month?: string;
   editor: Editor; client?: Client; register: Register; save: (change: Change) => void;
   close: () => void; busy: boolean; error: string;
 }) {
@@ -33,7 +34,7 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
     <header><h2 id="ca-editor-title">{editing ? 'Edit entry' : item ? item.title : editor === 'client' ? 'Add client' : labels[kind]}</h2>
       <button type="button" disabled={busy} aria-label="Close" onClick={close}><X size={18} /></button></header>
     {item && !editing ? <>
-      <p>{client?.name} · {item.kind} · {item.status}</p>
+      <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
       <p className="ca-details">{item.details || 'No additional details.'}</p>
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
@@ -49,11 +50,11 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
       const fields = new FormData(event.currentTarget);
       const read = (key: string) => String(fields.get(key) || '').trim();
       if (item) {
-        save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due') });
+        save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
         return;
       }
       save(editor === 'client' ? { action: 'client', name: read('name'), email: read('email') }
-        : { action: 'item', kind, id: Number(read('client')), title: read('title'), details: read('details'), due: read('due') });
+        : { action: 'item', kind, id: Number(read('client')), title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
     }}>
       <fieldset disabled={busy}>
         {editor === 'client' ? <>
@@ -69,6 +70,7 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
           </select></label></>}
           <label>{kind === 'Document' ? 'Document and period' : 'Title'}<input name="title" defaultValue={item?.title} required maxLength={200}
             placeholder={kind === 'Document' ? 'e.g. April bank statement' : undefined} /></label>
+          <label>Work month (optional)<input type="month" name="work_month" defaultValue={item?.work_month ?? month ?? ''} /></label>
           {register.stages[kind].length > 1 && <label>Due date{kind !== 'Compliance' && ' (optional)'}<input name="due" defaultValue={item?.due ?? ''} type="date" required={kind === 'Compliance'} /></label>}
           <label>Details (optional)<textarea name="details" defaultValue={item?.details} rows={4} maxLength={1500}
             placeholder={kind === 'Document' ? 'Where the document is kept or what is missing…' : 'Notes, amounts or reference numbers…'} /></label>

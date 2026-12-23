@@ -7,12 +7,11 @@ import { lazyView } from '../app/components/navigation/lazyView';
 import { employeePublicRoutes, employeeAccessRoute, employeeWorkspaceRoute } from './employee/routes';
 import { memoryChatRoute } from './memory/routes';
 import { accounting } from './accounting/manifest';
-const SamplePractice = lazyView(() => import('./accounting/SamplePractice'));
 const AccountingPage = lazyView(() => import('./accounting/AccountingPage'));
 const ProductsPage = lazyView(() => import('./ProductsPage').then(module => ({ default: module.ProductsPage })));
 const ExperiencePage = lazyView(() => import('./ExperiencePage').then(module => ({ default: module.ExperiencePage })));
 export const productPublicRoutes = [{ path: '/products', Component: ProductsPage }, ...employeePublicRoutes,
-  { path: '/accounting/demo', Component: SamplePractice }, { path: teaching.entryPath, Component: TeachingAI }];
+  { path: teaching.entryPath, Component: TeachingAI }];
 
 // SelectionGuard remounts this outlet when the verified Sapien changes.
 function AssignedProduct() {

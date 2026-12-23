@@ -162,9 +162,11 @@ class SapiensService {
    */
   async sendTextInput(
     request: TextInputRequest & { sessionId?: string | null; requestId: string; replacesMessageId?: string;
-      inReplyToMessageId?: string; attachments?: string[]; confirmedRunId?: string }
+      workspaceScope?: string; workMonth?: string; inReplyToMessageId?: string; attachments?: string[]; confirmedRunId?: string }
   ): Promise<ChatApiResponse> {
     const body: ChatRequest = {
+      ...(request.workMonth ? { work_month: request.workMonth } : {}),
+      ...(request.workspaceScope ? { workspace_scope: request.workspaceScope } : {}),
       ...(request.confirmedRunId ? { confirmed_run_id: request.confirmedRunId } : {}),
       sapien_id: parseInt(request.sapiensId, 10),
       session_id: request.sessionId ?? null,
@@ -203,10 +205,13 @@ class SapiensService {
     return response.data.accepted ?? null;
   }
 
-  async getLatestChat(sapiensId: string, signal?: AbortSignal): Promise<ChatDetail | null> {
-    const response = await apiClient.get<{ sapien_id: number; chat: ChatDetail | null }>(
-      `${API_ENDPOINTS.sapienChats(sapiensId)}?latest=1&limit=20`, { signal });
+  async getLatestChat(sapiensId: string, signal?: AbortSignal, scope?: string): Promise<ChatDetail | null> {
+    const response = await apiClient.get<{ sapien_id: number; chat: ChatDetail | null; workspace_scope?: string }>(
+      `${API_ENDPOINTS.sapienChats(sapiensId)}?latest=1&limit=20${scope ? `&workspace_scope=${encodeURIComponent(scope)}` : ''}`, { signal });
     const { chat } = response.data;
+    if (scope && (chat?.workspace_scope ?? response.data.workspace_scope) !== scope) {
+      throw new Error('Could not confirm this workspace. Refresh before sending.');
+    }
     if (String(response.data.sapien_id) !== sapiensId || chat === undefined
       || (chat !== null && (String(chat.sapien_id) !== sapiensId || !chat.thread_id || chat.paging?.mode !== 'latest'))) {
       throw new Error('Could not load the latest conversation. Retry or select a conversation from History.');
@@ -214,9 +219,9 @@ class SapiensService {
     return chat;
   }
 
-  async getChatHistory(sapiensId: string, limit = 20, signal?: AbortSignal): Promise<ChatHistoryResponse> {
+  async getChatHistory(sapiensId: string, limit = 20, signal?: AbortSignal, offset = 0): Promise<ChatHistoryResponse> {
     const response = await apiClient.get<ChatHistoryResponse>(
-      `${API_ENDPOINTS.sapienChats(sapiensId)}?limit=${limit}`, { signal }
+      `${API_ENDPOINTS.sapienChats(sapiensId)}?limit=${limit}&offset=${offset}`, { signal }
     );
     return response.data;
   }

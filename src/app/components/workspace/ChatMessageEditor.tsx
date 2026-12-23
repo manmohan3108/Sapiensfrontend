@@ -1,24 +1,24 @@
 import { MessageOptions } from './MessageOptions';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useNavigationMemory } from '../navigation/NavigationState';
 import { ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { FormattedText } from '../shared/FormattedText';
 import type { ChatMessage } from '../../types/sapiensTypes';
 
 export type EditChatMessage = (messageId: string, text: string, requestId: string) => Promise<void>;
 
-/** Local drafts are separate from the immutable versions returned by chat history. */
+/** Keep edits with the original thread and message across navigation and revisions. */
 export function ChatMessageEditor({ message, disabled, onSave, actions, timestamp, children, compact = false, highlightVersionId }: {
   message: ChatMessage; disabled: boolean; onSave: EditChatMessage;
   actions?: ReactNode; timestamp?: ReactNode; children: ReactNode; compact?: boolean;
   highlightVersionId?: string;
 }) {
-  const [editing, setEditing] = useState(false);
+  const store = useNavigationMemory().chatDrafts;
+  const key = JSON.stringify([message.sessionId, message.id]);
+  const edit = useSyncExternalStore(store.subscribe, () => store.getEdit(key));
+  const editing = !!edit;
+  const { draft = '', baseId = '', saving = false, error } = edit ?? {};
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [baseId, setBaseId] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const request = useRef<{ text: string; baseId: string; id: string } | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const optionsTrigger = useRef<HTMLButtonElement>(null);
@@ -44,25 +44,20 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
 
   function close() {
     restoreFocus.current = true;
-    setEditing(false);
-    setError('');
+    store.setEdit(key, null);
   }
 
   async function save() {
-    if (saving || disabled || !draft.trim()) return;
+    if (!edit || saving || disabled || !draft.trim()) return;
     const text = draft.trim();
-    if (!request.current || request.current.text !== text || request.current.baseId !== baseId) {
-      request.current = { text, baseId, id: crypto.randomUUID() };
-    }
-    setSaving(true); setError('');
+    const requestId = edit.requestId ?? crypto.randomUUID();
+    store.setEdit(key, { baseId, draft, requestId, saving: true });
     try {
-      await onSave(baseId, text, request.current.id);
+      await onSave(baseId, text, requestId);
       close();
     } catch (failure) {
-      input.current?.focus();
-      setError((failure as { message?: string }).message || 'Could not save the edit. Check conversation history.');
-    } finally {
-      setSaving(false);
+      store.setEdit(key, { baseId, draft, requestId,
+        error: (failure as { message?: string }).message || 'Could not save the edit. Check conversation history.' });
     }
   }
 
@@ -72,7 +67,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
           className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
           disabled={disabled || saving || editing} aria-expanded={editing}
           aria-label="Edit message"
-          onClick={() => { setDraft(message.content); setBaseId(message.latestMessageId ?? message.id); setError(''); setEditing(true); }}>
+          onClick={() => store.setEdit(key, { draft: message.content, baseId: message.latestMessageId ?? message.id })}>
           <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
           Edit
         </button>}
@@ -96,7 +91,7 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
     {editing && <div className="w-full min-w-0 space-y-2 rounded-lg border border-sp-line bg-sp-panel p-3">
       <label htmlFor={inputId} className="block text-sm text-sp-ink">Edit your message</label>
       <textarea ref={input} id={inputId} name="message_edit" autoComplete="off" value={draft} disabled={saving} rows={4}
-        aria-describedby={`${inputId}-help`} onChange={event => setDraft(event.target.value)}
+        aria-describedby={`${inputId}-help`} onChange={event => store.setEdit(key, { baseId, draft: event.target.value })}
         onKeyDown={event => { if (event.key === 'Escape' && !saving) { event.preventDefault(); close(); } }}
         className="w-full resize-y rounded-md border border-sp-line bg-[var(--sp-recessed)] p-3 text-base text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2" />
       <p id={`${inputId}-help`} className="text-sm text-sp-muted">The earlier version stays in history. Completed actions and replies are preserved.</p>

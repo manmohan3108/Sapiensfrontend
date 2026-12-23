@@ -39,25 +39,26 @@ are needed for these offerings.
 | Companion | /memory | None | /memory/companion |
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
-The existing Accounting & CA listing also opens a fictional practice at
-`/accounting/demo`. General and each client's continuous Sapien chat share
-the same monthly files. The period selector scopes sample questions and drafts.
-General can prepare document requests for multiple clients. Review drafts under
-Files → Client correspondence. Messages to Sapien stay separate from client replies.
-The sample uses local rules for suggested questions and actions, with no live AI.
-Its checklist, file extracts, correspondence and review
-actions run entirely in tab session storage. Reset demo restores November
-2026. Advancing the period creates fresh checklists and keeps earlier work
-accessible. This preview never reads or updates the live register.
-The demo clock drives follow-ups and suggested actions locally. Client service
-changes apply to the next generated period. Monthly checklists carry forward
-assignments, dates and custom requirements. Replacement evidence keeps earlier
-versions and reopens work. A reviewer can return one-time corrections or approve
-the submitted work summary. Approval and delivery are separate simulated actions.
-
 The accounting directory uses the firm name for the Sapien. Client files,
 deadlines, communication notes and review states belong to that Sapien's
-owner-only register. The chat panel shares the firm's conversation. Summary
+owner-only register. General and individual clients use separate server-bound
+conversations, linked through the register. Earlier firm conversations remain read-only under Firm tools, with
+20 chats per page. The selected work month follows navigation across General,
+clients and register views. Uploads remain visible across work months.
+ChatWindow submits the selected scope and optional work month. The server
+supplies counts for up to 100 clients and 20 detailed open items. The latest
+matching reply can offer up to three suggested actions or editable questions.
+ChatSuggestions only opens locally registered controls. Without suggestions,
+the product supplies starters. Unsent drafts, quotes and attachments are
+separate per scope and period. Switching chats leaves sends and receipt checks
+running in the signed-in session. Acceptance clears the matching draft. A
+rejection leaves it available to correct. An uncertain send keeps its request
+ID for a manual retry. Client selection sets the default subject. The firm's
+Sapien can recall relevant facts across its conversations and compare authorised
+register records and retained files. The latest reply's
+suggestions expire on refresh when the firm-wide register revision changes.
+Client actions name their target and carry its ID. Comparisons can open the
+other client's Files or Work. Forms stay with the selected client. Summary
 and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 

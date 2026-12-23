@@ -1,17 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowUpRight, BookOpenCheck, CalendarDays, CheckCheck, ChevronRight, ClipboardList, Files, MessageCircle, Plus, RefreshCw, Search, Users, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { ArrowLeft, ArrowUpRight, ChevronRight, Ellipsis, Plus, RefreshCw, Search } from 'lucide-react';
+import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestions';
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
+import { SapiensPresence } from '../../app/components/customer/SapiensPresence';
+import { ThemeToggle } from '../../app/components/ThemeToggle';
+import { ConversationDirectory, initials } from './ConversationDirectory';
+import { Archive, Attachments } from './WorkspaceRecords';
 import './accounting.css';
+import './workspace.css';
+import './live.css';
 
-const pages = { Today: CalendarDays, Clients: Users, Tasks: ClipboardList, Documents: Files, Approvals: CheckCheck };
-type Page = keyof typeof pages;
-const tabs = { Overview: 'Task', Documents: 'Document', Records: 'Record', Compliance: 'Compliance', Communications: 'Communication', Observations: 'Observation' } as const;
+const pages = ['Today', 'Clients', 'Tasks', 'Documents', 'Approvals', 'Previous firm chats'] as const;
+type Page = typeof pages[number];
+const tabs = { Chat: 'Task', Details: 'Record', Files: 'Document', Work: 'Task' } as const;
 type Tab = keyof typeof tabs;
 const captions: Record<Kind, string> = {
   Document: 'Track document', Task: 'New task', Compliance: 'Add deadline',
@@ -23,28 +30,67 @@ export default function AccountingPage() {
   return firm ? <FirmWorkspace key={firm.id} firm={firm} /> : null;
 }
 
-function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
-  const [params, setParams] = useSearchParams();
+function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationEnabled?: boolean; activityUnavailableReason?: string | null } }) {
+  const [route, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Keep the originating conversation mounted while the linked record is open.
+  const origin = route.has('item') && location.state?.firm === firm.id ? location.state.origin : null;
+  const background = typeof origin === 'string' ? origin : null;
+  const searchString = background ?? location.search;
+  const params = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const [register, setRegister] = useState<Register>();
   const [editor, setEditor] = useState<Editor>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const list = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
   const [status, setStatus] = useState('');
-  const [chat, setChat] = useState(false);
+  const pending = useRef<AbortController | null>(null);
   const [draftConflict, setDraftConflict] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
-  const pending = useRef<AbortController | null>(null);
-  const page = (Object.keys(pages) as Page[]).find(key => key === params.get('view')) || 'Today';
-  const tab = (Object.keys(tabs) as Tab[]).find(key => key === params.get('tab')) || 'Overview';
-  const client = register?.clients.find(c => c.id === Number(params.get('client')));
+  const page = pages.find(name => name === params.get('view'));
+  const legacy = params.get('tab');
+  const tab: Tab = legacy === 'Documents' ? 'Files' : legacy === 'Overview' || legacy === 'Compliance' ? 'Work'
+    : ['Records','Communications','Observations'].includes(legacy || '') ? 'Details'
+    : (Object.keys(tabs) as Tab[]).find(key => key === legacy) || 'Chat';
+  const client = register?.clients.find(c => String(c.id) === params.get('client'));
+  const month = params.get('month') || '';
   const today = todayKey();
-  useEffect(() => { setDraft(null); setChat(false); setDraftConflict(false); }, [client?.id]);
-
-  function go(view: Page, id?: number, section: Tab = 'Overview') {
-    setParams(id ? { view, client: String(id), tab: section } : { view });
+  const isList = params.has('list');
+  const chat = client ? tab === 'Chat' : !page;
+  const general = !params.has('client') && !page && !isList;
+  const tool = !client && page;
+  const itemId = route.get('item');
+  function select(id: number, section: Tab = 'Chat', period = month) {
+    setParams({ ...(id ? { client: String(id), tab: section } : {}),
+      ...(period ? { month: period } : {}) });
   }
-  useEffect(() => { setSearch(''); setStatus(''); }, [params]);
+  function closeRecord(period = month) {
+    setEditor(undefined);
+    setError('');
+    if (!itemId) return;
+    if (background !== null) { void navigate(-1); return; }
+    const next = new URLSearchParams(route);
+    next.delete('item');
+    if (period) next.set('month', period);
+    else next.delete('month');
+    setParams(next, { replace: true });
+  }
+  function showTool(view: Page, period = month) {
+    setParams({ view, ...(period ? { month: period } : {}) });
+  }
+  useEffect(() => {
+    if (menu.current) menu.current.open = false;
+    if (isList) list.current?.focus();
+    else main.current?.focus({ preventScroll: true });
+    setSearch(''); setStatus(''); setExpanded(false);
+  }, [params, isList]);
+  useEffect(() => { setDraft(null); setDraftConflict(false); }, [client?.id, month]);
 
   async function update(change?: Change) {
     if (pending.current) return;
@@ -55,11 +101,15 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
       const result = await loadRegister(firm.id, controller.signal, change);
       if (controller.signal.aborted) return;
       setRegister(result);
+      if (!change) return;
       setEditor(undefined);
-      if (change?.action === 'client') go('Clients', result.clients.find(c => c.name === change.name)?.id);
-      if (change?.action === 'item' && (change.id !== client?.id || (tab !== 'Overview' && tabs[tab] !== change.kind))) {
-        go('Clients', change.id);
-      } else if (change) { setSearch(''); setStatus(''); }
+      setSearch(''); setStatus('');
+      if (change.action === 'client') {
+        const added = result.clients.find(c => c.name === change.name);
+        if (added) { setQuery(''); select(added.id, 'Chat', ''); }
+      } else if (change.action === 'item') {
+        select(change.id, change.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(change.kind) ? 'Work' : 'Details', change.work_month);
+      } else if (itemId) closeRecord(change.action === 'edit' ? change.work_month : month);
     } catch (caught) {
       if (!controller.signal.aborted) setError(caught instanceof Error && caught.name === 'Error'
         ? caught.message : 'Could not confirm the update. Refresh the register before trying again.');
@@ -67,6 +117,12 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
       if (!controller.signal.aborted) { pending.current = null; setBusy(false); }
     }
   }
+  useEffect(() => {
+    const refresh = () => { if (!editor && !itemId) void update(); };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [editor, itemId, firm.id]);
+  useEffect(() => { if (general) void update(); }, [general]);
   useEffect(() => {
     void update();
     return () => { pending.current?.abort(); pending.current = null; };
@@ -79,17 +135,22 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
   const { clients, items, stages } = register;
   const names = new Map(clients.map(c => [c.id, c.name]));
   const active = (item: Item) => item.status !== stages[item.kind][stages[item.kind].length - 1];
-  const scoped = client ? items.filter(item => item.client_id === client.id) : items;
+  const clientItems = items.filter(i => !client || i.client_id === client.id);
+  const periods = [...new Set(clientItems.map(i => i.work_month).filter(Boolean))].sort().reverse();
+  if (month && !periods.includes(month)) periods.unshift(month);
+  const periodItems = items.filter(i => !month || i.work_month === month);
+  const scoped = periodItems.filter(i => !client || i.client_id === client.id);
   const open = scoped.filter(active).sort(byDeadline);
-  const approvals = items.filter(item => item.status === 'In review');
-  const missing = scoped.filter(item => item.status === 'Missing');
-  const overdue = open.filter(item => item.due && item.due < today);
+  const missing = open.filter(i => i.status === 'Missing');
+  const priority = (item: Item) => item.due && item.due < today ? 0 : item.status === 'In review' ? 1 : item.status === 'Missing' ? 2 : 3;
+  const attention = periodItems.filter(i => active(i) && priority(i) < 3).sort((a,b) => priority(a) - priority(b) || byDeadline(a,b) || a.id - b.id);
+  const highlights = attention.filter(i => !client || i.client_id === client.id);
   const directory = !client && page === 'Clients';
   const kind = client ? tabs[tab] : page === 'Documents' ? 'Document' : 'Task';
-  const rows = client ? tab === 'Overview' ? scoped : scoped.filter(item => item.kind === kind)
-    : page === 'Today' ? open : page === 'Approvals' ? approvals
-    : page === 'Documents' ? items.filter(item => item.kind === 'Document')
-    : items.filter(item => item.kind === 'Task' || item.kind === 'Compliance');
+  const rows = client ? scoped.filter(i => tab === 'Files' ? i.kind === 'Document'
+    : tab === 'Work' ? ['Task','Compliance'].includes(i.kind) : ['Communication','Record','Observation'].includes(i.kind))
+    : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
+    : page === 'Documents' ? scoped.filter(i => i.kind === 'Document') : scoped.filter(i => ['Task','Compliance'].includes(i.kind));
   const match = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
   const visible = rows.filter(item => (!status || status === item.status) && match([names.get(item.client_id), item.title, item.details, item.kind].join(' ')));
   const people = clients.filter(c => match(c.name + ' ' + c.email));
@@ -97,55 +158,127 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
   const ask = (followUp: boolean) => {
     setDraftConflict(false);
     setDraft(briefing(client, followUp ? missing : client || directory ? open : visible, followUp, names));
-    setChat(true);
+    select(client?.id || 0);
   };
-  const selected = typeof editor === 'object' ? clients.find(c => c.id === editor.client_id) : client;
-  return <div className="product-surface science-product-theme ca">
-    <a href="#ca-main" className="ca-skip">Skip to work</a>
-    <aside className="ca-rail">
-      <div className="ca-brand"><BookOpenCheck aria-hidden="true" /><span>Accounting &amp; CA<small>{firm.name}</small></span></div>
-      <nav aria-label="Accounting">
-        {(Object.keys(pages) as Page[]).map(key => {
-          const Icon = pages[key];
-          return <button key={key} aria-current={page === key ? 'page' : undefined} onClick={() => go(key)}>
-            <Icon size={18} aria-hidden="true" />{key}{key === 'Approvals' && approvals.length > 0 && <b>{approvals.length}</b>}
-          </button>;
-        })}
-        <button aria-expanded={chat} onClick={() => setChat(!chat)}><MessageCircle size={18} aria-hidden="true" />Sapien</button>
-      </nav>
-      <Link to="/integrations">Integrations <ArrowUpRight size={16} aria-hidden="true" /></Link>
-    </aside>
-    <main id="ca-main" tabIndex={-1}>
-      <div className="ca-top">
-        <Link className="underline underline-offset-4" to="/accounting/demo">Try sample firm</Link>
-        {client ? <button onClick={() => go('Clients')}><ArrowLeft size={16} />Clients</button> : <time dateTime={today}>{dateLabel(today)}</time>}
-        <button aria-label="Refresh register" disabled={busy} onClick={() => void update()}><RefreshCw size={16} /></button>
-        <button onClick={() => client && !chat ? ask(false) : setChat(!chat)} aria-expanded={chat}><MessageCircle size={17} />{chat ? 'Close chat' : 'Ask Sapien'}</button>
-      </div>
-      <header className="ca-title"><div><h1>{client?.name || page}</h1>
-        <p>{client ? client.email || 'Client workspace' : page === 'Today' ? firm.name : page === 'Approvals' ? 'Review each submission before signing off.'
-          : page === 'Documents' ? 'Track requests and receipt across clients.' : page === 'Tasks' ? 'Assignments and compliance deadlines.' : 'Client files and outstanding work.'}</p></div>
-        {clients.length > 0 && page !== 'Approvals' && <button className="ca-primary" onClick={() => create(directory ? 'client' : kind)}>
-          <Plus size={18} />{directory ? 'Add client' : captions[kind]}</button>}
+  function openItem(item: Item) {
+    const section = item.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(item.kind) ? 'Work' : 'Details';
+    setParams({ client: String(item.client_id), tab: section, item: String(item.id),
+      ...(item.work_month ? { month: item.work_month } : {}) }, { state: { firm: firm.id, origin: location.search } });
+  }
+  const target = itemId ? items.find(i => String(i.id) === itemId && String(i.client_id) === route.get('client')
+    && (!route.has('month') || i.work_month === route.get('month'))) : undefined;
+  const currentEditor = editor || target;
+  const live = firm.activityUnavailableReason !== 'simulation_owned';
+  const actions: ChatWorkspace['actions'] = client ? {
+    ['add_task:' + client.id]: { label: 'Add task for ' + client.name, open: () => create('Task') },
+    ['track_document:' + client.id]: { label: 'Track document for ' + client.name, open: () => create('Document') },
+  } : {
+    add_client: { label: 'Add client', open: () => create('client') },
+    clients: { label: 'View clients', open: () => showTool('Clients') },
+    documents: { label: 'View documents', open: () => showTool('Documents') },
+    work: { label: 'View tasks', open: () => showTool('Tasks') },
+    approvals: { label: 'Review approvals', open: () => showTool('Approvals') },
+  };
+  for (const { id, name } of clients) {
+    actions['documents:' + id] = { label: 'View files for ' + name, open: () => select(id, 'Files') };
+    actions['work:' + id] = { label: 'View work for ' + name, open: () => select(id, 'Work') };
+  }
+  const workspace: ChatWorkspace = {
+    scope: client ? 'accounting:' + client.id : 'accounting', month,
+    revision: clients.length + '/' + (items[0]?.updated_at ?? ''),
+    empty: client ? 'Ask about ' + client.name + ' or add work to get started.' :
+      clients.length ? 'Ask about pending work across your firm.' : 'Start by adding your first client.',
+    itemLabel: id => {
+      const item = items.find(i => i.id === id);
+      return item && [names.get(item.client_id), item.work_month, item.title, item.status].filter(Boolean).join(' · ');
+    },
+    openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
+    actions,
+    starters: [
+      { action: client ? (missing.length ? 'documents:' : 'add_task:') + client.id : 'add_client', question: '' },
+      { action: 'ask', question: client && missing.length ? 'Which documents are missing?' :
+        open.length ? 'What needs my attention?' : 'How do I get started?' },
+    ],
+  };
+  const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id) : client;
+  const invalid = (params.has('client') && !client) || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) || (itemId && !target);
+  if (invalid) return <div className="ca-loading" role="alert">This client, period or item is unavailable.
+    <button onClick={() => select(0, 'Chat', '')}>Return to General</button></div>;
+  const summaries = new Map<number, Item[]>();
+  for (const item of periodItems.filter(active).sort(byDeadline)) {
+    const group = summaries.get(item.client_id) || [];
+    group.push(item); summaries.set(item.client_id, group);
+  }
+  return <div className="product-surface science-product-theme ca ca-live" data-list={isList}>
+    <a href="#ca-main" className="ca-skip">Skip to conversation</a>
+    <header className="firm-bar">
+      <Link to="/products"><ArrowLeft size={16}/> Products</Link>
+      <strong>{firm.name}</strong>
+      <button aria-label="Refresh register" disabled={busy} onClick={() => void update()}><RefreshCw size={17}/></button>
+      <ThemeToggle/>
+      <details ref={menu}><summary aria-label="Firm tools" title="Firm tools"><Ellipsis/></summary>
+        <div>{pages.map(view => <button key={view} onClick={() => showTool(view)}>{view}</button>)}
+          <Link to="/integrations">Integrations</Link>
+        </div>
+      </details>
+    </header>
+    <ConversationDirectory list={list} query={query} setQuery={setQuery} id={tool ? undefined : client?.id || 0}
+      add={() => create('client')} select={id => select(id)}
+      people={clients.filter(c => (c.name + ' ' + c.email).toLowerCase().includes(query.toLowerCase().trim())).map(c => {
+        const work = summaries.get(c.id) || [];
+        return { ...c, needs: work.some(i => priority(i) < 3), preview: work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
+      })}>
+      {!!attention.length && <details className="attention" open><summary>Needs your attention · {new Set(attention.map(i => i.client_id)).size} clients</summary>
+        {attention.slice(0,3).map(i => <button key={i.id} onClick={() => openItem(i)}>
+          <span>{names.get(i.client_id)}<small>{i.title} · {i.work_month || 'Unassigned'}</small></span><ChevronRight size={16}/>
+        </button>)}
+        {attention.length > 3 && <button onClick={() => select(0)}>View General</button>}
+      </details>}
+    </ConversationDirectory>
+    <main ref={main} id="ca-main" tabIndex={-1} aria-label={client?.name || page || 'General'}>
+      <header className="conversation-head">
+        <button className="threads-back" aria-label="Conversations" onClick={() => setParams({ list: '1', ...(month ? { month } : {}) })}><ArrowLeft size={18}/></button>
+        {client ? <span className="initials">{initials(client)}</span> : <SapiensPresence size={40} tone="orange"/>}
+        <div><h2>{client?.name || page || 'General · Sapien'}</h2>
+          <small>{client ? 'Chat with Sapien · ' + open.length + ' open' : tool ? firm.name : 'Across all clients'}</small></div>
+        {tool && <button onClick={() => select(0)}>General</button>}
+        {tool !== 'Previous firm chats' &&
+          <select aria-label="Work period" value={month} onChange={e => tool
+            ? showTool(tool, e.target.value) : select(client?.id || 0, tab, e.target.value)}>
+            <option value="">All periods</option>
+            {periods.map(m => <option key={m} value={m}>{new Date(m + '-01T12:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'})}</option>)}
+          </select>}
       </header>
-      {!editor && error && <p role="alert">{error}</p>}
-      {!clients.length ? <section className="ca-start">
-        <BookOpenCheck size={42} strokeWidth={1.4} aria-hidden="true" />
-        <h2>Start your client register</h2><p>Add a client, then list the documents you need and when they’re due.</p>
-        <button className="ca-primary" onClick={() => create('client')}><Plus size={18} />Add first client</button>
-      </section> : <>
-        {client && <nav className="ca-tabs" aria-label="Client sections">
-          {(Object.keys(tabs) as Tab[]).map(key => <button key={key} aria-current={tab === key ? 'page' : undefined}
-            onClick={() => go('Clients', client.id, key)}>{key}</button>)}
-        </nav>}
-        {(page === 'Today' || client && tab === 'Overview') && <div className="ca-summary">
-          <div><strong>{open.length}</strong>Open items</div><div data-warn={!!overdue.length}><strong>{overdue.length}</strong>Overdue</div>
-          <div><strong>{missing.length}</strong>Missing documents</div>
-        </div>}
-        {client && missing.length > 0 && <button disabled={!!draft} className="ca-follow" onClick={() => ask(true)}>Draft document follow-up <ArrowUpRight size={16} /></button>}
+      {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
+        <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
+      {error && !currentEditor && <p role="alert">Register may be out of date. {error}</p>}
+      {chat ? <>
+        {!!highlights.length && <details className="attention live-priorities" key={workspace.scope + month} open={!client}>
+          <summary>Needs your attention · {highlights.length} items</summary>
+          {highlights.slice(0, expanded ? undefined : 3).map(i => <button key={i.id} onClick={() => openItem(i)}>
+            <span>{!client && names.get(i.client_id) + ' · '}{i.title}<small>{i.work_month || 'Unassigned'} · {i.status}{i.due && ' · Due ' + dateLabel(i.due)}</small></span>
+            <ChevronRight size={16}/></button>)}
+          {highlights.length > 3 && <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show all'}</button>}
+        </details>}
+        {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a briefing.</p>}
+        {live ? <div className="workspace-shell personal-chat live-chat">
+          <div className="workspace-chat-area"><ChatWindow key={workspace.scope + "/" + month} workspace={workspace} personalChat draftSuggestion={draft}
+            onDraftConflict={() => { setDraft(null); setDraftConflict(true); }} onDraftSuggestionApplied={() => setDraft(null)} /></div>
+        </div> : <p>Live client conversations are unavailable during simulation.</p>}
+      </> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
+        <div className="case-pane" key={workspace.scope + tab + page + month}>
+          {client && tab === 'Details' && <dl><div><dt>Client</dt><dd>{client.name}</dd></div><div><dt>Email</dt><dd>{client.email || 'Not provided'}</dd></div></dl>}
+          {tab === 'Files' && client && live && <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope}/>}
+          {!client && page === 'Documents' && live && <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope}/>}
+          <div className="ca-toolbar">
+            {page !== 'Approvals' && <button className="ca-primary" onClick={() => create(directory || !clients.length ? 'client' : kind)}>
+              <Plus size={16}/>{directory || !clients.length ? 'Add client' : captions[kind]}</button>}
+            {live && <button disabled={!!draft} onClick={() => ask(false)}>Ask Sapien for a summary</button>}
+          </div>
+        {live && client && missing.length > 0 && <button disabled={!!draft} className="ca-follow" onClick={() => ask(true)}>Draft document follow-up <ArrowUpRight size={16} /></button>}
         <section className="ca-register" aria-label="Register">
           <div className="ca-toolbar">
-            <h2>{directory ? 'Client register' : page === 'Today' ? 'Work by deadline' : client && tab === 'Overview' ? 'Recent activity' : 'Entries'}</h2>
+            <h2>{directory ? 'Client register' : page === 'Today' ? 'Work by deadline' : client ? 'Recent activity' : 'Entries'}</h2>
             <label><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search register" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} /></label>
             {!directory && <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}>
               <option value="">All statuses</option>
@@ -153,37 +286,29 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string } }) {
             </select>}
           </div>
           {directory ? people.map(c => {
-            const pendingItems = items.filter(item => item.client_id === c.id && active(item)).sort(byDeadline);
-            return <button key={c.id} className="ca-row" onClick={() => go('Clients', c.id)}>
+            const pendingItems = summaries.get(c.id) || [];
+            return <button key={c.id} className="ca-row" onClick={() => select(c.id)}>
               <span>{c.name}<small>{c.email}</small></span><span>{pendingItems.length} open</span>
               <span>{pendingItems[0]?.due && 'Due ' + dateLabel(pendingItems[0].due)}</span><ChevronRight size={16} /></button>;
           }) : visible.map(item => <button key={item.id} className="ca-row" onClick={() => create(item)}>
-            <span>{item.title}<small>{!client && names.get(item.client_id) + ' · '}{item.kind}</small></span>
+            <span>{item.title}<small>{!client && names.get(item.client_id) + ' · '}{item.kind} · {item.work_month || 'Unassigned'}</small></span>
             <span className="ca-status" data-state={item.status}>{item.status}</span>
             <span data-warn={!!item.due && item.due < today && active(item)}>
               {item.due ? (item.due < today && active(item) ? 'Overdue · ' : 'Due ') + dateLabel(item.due) : dateLabel(item.created_at)}
             </span><ChevronRight size={16} /></button>)}
           {!(directory ? people : visible).length && <div className="ca-empty">
             {search || status ? <button onClick={() => { setSearch(''); setStatus(''); }}>No matches · Clear filters</button>
+              : directory || !clients.length ? 'No clients yet.'
               : page === 'Approvals' ? 'No submissions awaiting review.'
               : <><p>{page === 'Today' ? 'No open work.' : 'No entries yet.'}</p>
                 <button onClick={() => create(kind)}>{captions[kind]}</button>
                 {kind === 'Task' && <button onClick={() => create('Document')}>Track document</button>}</>}
           </div>}
         </section>
-      </>}
+        </div>}
     </main>
-    {chat && <aside className="ca-chat workspace-shell product-surface personal-chat" aria-label="Sapien conversation">
-      <header><h2>{client?.name || firm.name}</h2><button aria-label="Close chat" onClick={() => { setChat(false); setDraft(null); }}><X size={18} /></button></header>
-      <p>One chat for the firm. Check client names and details before sending.</p>
-      <button disabled={!!draft} onClick={() => ask(false)}>{client || directory ? 'Summarise open work' : 'Summarise this list'} <ArrowUpRight size={15} /></button>
-      {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding register details.</p>}
-      <div className="workspace-chat-area"><ChatWindow personalChat draftSuggestion={draft}
-        onDraftConflict={() => { setDraft(null); setDraftConflict(true); }}
-        onDraftSuggestionApplied={() => setDraft(null)} /></div>
-    </aside>}
-    {editor && <EntryDialog editor={editor} client={selected} register={register} close={() => { setEditor(undefined); setError(''); }}
-      save={change => void update(change)} busy={busy} error={error} />}
+    {currentEditor && <EntryDialog editor={currentEditor} client={selected} month={month} register={register}
+      close={() => closeRecord()}
+      save={change => void update(change)} busy={busy} error={error}/>}
   </div>;
 }
-

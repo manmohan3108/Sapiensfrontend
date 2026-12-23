@@ -7,9 +7,6 @@
 .product-directory h1 { margin:clamp(36px,7vw,72px) 0 32px; font:500 clamp(32px,5vw,50px)/1.14 'Source Serif 4',Georgia,serif; text-wrap:balance; }
 .product-directory ul { padding:0; margin:0; list-style:none; border-top:1px solid var(--sp-line); }
 .product-directory li a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(12px,3vw,30px); align-items:center; padding:clamp(22px,4vw,36px) 10px; border-bottom:1px solid var(--sp-line); }
-.product-directory li:has(.sample-link) { border-bottom:1px solid var(--sp-line); padding-bottom:18px; }
-.product-directory li:has(.sample-link) a:first-child { border:0; padding-bottom:12px; }
-.product-directory li a.sample-link { display:inline-flex; margin-left:calc(42px + clamp(12px,3vw,30px)); gap:8px; padding:10px 14px; background:var(--sp-recessed); border:1px solid var(--sp-line); border-radius:8px; font-weight:600; }
 .product-directory li svg { color:var(--sp-accent); }
 .product-directory h2 { margin:0; font:500 clamp(22px,3vw,30px)/1.2 'Source Serif 4',Georgia,serif; }
 .product-directory p { margin:6px 0 0; color:var(--sp-muted); line-height:1.5; }

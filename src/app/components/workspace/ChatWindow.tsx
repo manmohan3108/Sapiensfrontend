@@ -39,6 +39,8 @@ import { usePresentation } from '../../contexts/PresentationContext';
 import { ChatHistoryItem, ChatMessage, ChatQuote, UserSignalType } from '../../types/sapiensTypes';
 import { ApiError } from '../../types/apiTypes';
 import { DocumentAttachments } from './DocumentAttachments';
+import { ChatSuggestions, type ChatWorkspace } from './ChatSuggestions';
+import { draftScope } from '../../core/state/chatDraftStore';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
 import { SapiensPresence } from '../customer/SapiensPresence';
 
@@ -491,8 +493,9 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ messages, now, simulation, sapienName, onSignal, onEdit, onReply, refresh, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
+const MessageList = memo(function MessageList({ workspace, messages, now, simulation, sapienName, onSignal, onEdit, onReply, refresh, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
   refresh: () => void;
+  workspace?: ChatWorkspace;
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
@@ -522,13 +525,18 @@ const MessageList = memo(function MessageList({ messages, now, simulation, sapie
           highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
             ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
+        {workspace && message.workspaceScope === workspace.scope && message.workspaceItems?.map(id => {
+          const label = workspace.itemLabel(id);
+          return label && <button key={id} className="chat-link" onClick={() => workspace.openItem(id)}>{label} ›</button>;
+        })}
       </Fragment>;
     })}
   </>;
 });
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
-export function ChatWindow({ personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied, onDraftConflict }: {
+export function ChatWindow({ workspace, personalChat = false, companion = false, draftSuggestion, onDraftSuggestionApplied, onDraftConflict }: {
+  workspace?: ChatWorkspace;
   personalChat?: boolean; companion?: boolean; draftSuggestion?: string | null; onDraftSuggestionApplied?: () => void; onDraftConflict?: () => void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -558,15 +566,23 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const pausedNoticeId = useId();
 
   const { sendTextInput, editMessage, sendUserSignal, loadChat, startNewChat } = useSapiens();
-  const msgs = useSapiensStore((s) => s.chatMessages);
+  const storedMessages = useSapiensStore((s) => s.chatMessages);
+  const msgs = workspace && !chatReady ? [] : storedMessages;
+  useLayoutEffect(() => {
+    if (!workspace) return;
+    const clear = useSapiensStore.getState().clearChatMessages;
+    clear();
+    return () => clear();
+  }, [workspace?.scope]);
   const currentSapiens = useSapiensStore((s) => s.currentSapiens);
   const chatClock = useWorkspaceClock();
   const chatBefore = useSapiensStore(state => state.chatBefore);
   const chatSessionId = useSapiensStore((s) => s.chatSessionId);
-  const [input, setInput] = useRememberedState(`conversation:${draftSapienId}:${chatSessionId}:draft`, '');
-  const [quote, setQuote] = useRememberedState<ChatQuote | null>(`conversation:${draftSapienId}:${chatSessionId}:reply`, null);
-  const documents = useDocumentAttachments(currentSapiens?.id, chatSessionId);
-  const documentsUnavailable = !currentSapiens || currentSapiens.simulationEnabled
+  const draftKey = draftScope(draftSapienId, chatSessionId, workspace?.scope, workspace?.month).key;
+  const [input, setInput] = useRememberedState(draftKey + ':draft', '');
+  const [quote, setQuote] = useRememberedState<ChatQuote | null>(draftKey + ':reply', null);
+  const documents = useDocumentAttachments(currentSapiens?.id, chatSessionId, workspace?.scope, workspace?.month);
+  const documentsUnavailable = !currentSapiens || (!workspace && currentSapiens.simulationEnabled)
     || currentSapiens.activityUnavailableReason === 'simulation_owned';
   const hasContent = !!input.trim() || documents.ready;
   const attachmentsPending = documents.rows.length > 0 && !documents.ready;
@@ -598,11 +614,11 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
   const isProcessing = status === 'processing';
   const inactive = currentSapiens?.chatAvailable === false;
   const voice = useVoiceInput(currentSapiens?.id,
-    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, resourceSession.version]),
+    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, workspace?.scope, resourceSession.version]),
     !inactive && !detailLoading && !isProcessing && !openingError,
     text => setInput(previous => previous + (previous && !/\s$/.test(previous) ? ' ' : '') + text));
   const playback = useSpokenReplies(currentSapiens?.id, chatSessionId,
-    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, resourceSession.version]), companion);
+    JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, workspace?.scope, resourceSession.version]), companion);
   useEffect(() => {
     if (voice.busy || detailLoading || openingError) playback.stop();
   }, [voice.busy, detailLoading, openingError, playback.stop]);
@@ -658,8 +674,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
       try {
         // Keep an explicitly opened conversation or an in-progress local message.
         const state = useSapiensStore.getState();
-        if (state.chatSessionId || state.chatMessages.length) return;
-        await loadChat(null, controller.signal);
+        if (!workspace && (state.chatSessionId || state.chatMessages.length)) return;
+        await loadChat(null, controller.signal, workspace?.scope);
       } catch (error) {
         if (current()) setOpeningError((error as ApiError).message || 'Could not open the latest conversation. Please retry.');
       } finally {
@@ -667,7 +683,8 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           setDetailLoading(false);
           setChatReady(true);
           // The conversation becomes usable before loading the history sidebar.
-          void refreshHistory(controller.signal);
+          if (!workspace) void refreshHistory(controller.signal);
+          else setHistoryLoading(false);
         }
       }
     })();
@@ -813,7 +830,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
 
   const send = async (confirmed = false) => {
     const t = input.trim();
-    if (voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
+    if ((workspace && !chatReady) || voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
     if (warningOpen && !confirmed) return;
     if (paused && !companion && !confirmed && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
@@ -827,14 +844,14 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
     setShowScroll(false);
     try {
       const accepted = await sendTextInput(t, documents.attachments, confirmed ? chatWarning?.confirmation : undefined,
-        quote ?? undefined);
+        quote ?? undefined, workspace?.scope, workspace?.month);
       if (resourceSession.version === version && useSapiensStore.getState().currentSapiens?.id === currentSapiens?.id) {
         if (typeof accepted === 'object') {
           setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version, confirmation: accepted });
           return;
         }
         if (accepted) { setInput(''); setQuote(null); documents.clear(); setAttachmentsOpen(false); }
-        await refreshHistory();
+        if (!workspace) await refreshHistory();
       }
     } finally {
       sending.current = false;
@@ -908,7 +925,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           onRefresh={() => void refreshHistory()} onNewChat={() => { setOpeningError(null); startNewChat(); }} onSelectChat={(id) => void selectChat(id)} onCollapse={() => setHistoryCollapsed(true)} />}
       </aside>}
       <div className="min-w-0 flex-1 flex flex-col relative">
-      {!companion && <div className="workspace-chat-heading">
+      {!workspace && !companion && <div className="workspace-chat-heading">
         <div className="workspace-chat-title"><h2>{personalChat ? 'Chat' : 'Conversation'}</h2>{!personalChat && <p>With {currentSapiens?.name ?? 'Sapiens'}</p>}</div>
         <div className="flex items-center gap-2">
           {isProcessing && <span role="status" className="text-sm text-sp-muted">Sending…</span>}
@@ -969,10 +986,10 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
               </button>
             </div>}
             {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
-              ? <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
+              ? workspace ? <p className="p-5 text-sm text-sp-muted">{openingError ? '' : workspace.empty}</p> : <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
               : (
                 <>
-                  <MessageList companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
+                  <MessageList workspace={workspace} companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage} onReply={beginReply}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
@@ -1003,6 +1020,10 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
           : `This Sapien is inactive. Choose “Chat only” ${personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
       </p>}
       <div className="workspace-composer flex-shrink-0 relative p-2" style={{ background: 'var(--sp-recessed, rgba(0,0,0,0.25))', borderTop: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)' }}>
+        {workspace && chatReady && !detailLoading && !openingError && !inactive && !isProcessing &&
+          !hasContent && !attachmentsPending && !quote && !voice.busy && !draftSuggestion &&
+          <ChatSuggestions workspace={workspace} latest={msgs[msgs.length - 1]}
+            ask={question => { setInput(question); textareaRef.current?.focus(); }} />}
         {quote && <div className="mb-1 flex min-w-0 items-center gap-2 px-2">
           <ReplyPreview quote={quote} sapienName={currentSapiens?.name ?? 'Sapiens'} drafting />
           <button type="button" aria-label="Cancel reply" disabled={isProcessing}
@@ -1059,7 +1080,7 @@ export function ChatWindow({ personalChat = false, companion = false, draftSugge
             placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
-            disabled={detailLoading || isProcessing || inactive} rows={1}
+            disabled={!!openingError || detailLoading || isProcessing || inactive} rows={1}
             className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent border-none outline-none
               min-h-[36px] max-h-[140px] px-2 py-2 text-sm text-sp-ink placeholder:text-sp-muted
               leading-relaxed disabled:opacity-40"

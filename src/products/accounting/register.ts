@@ -4,14 +4,14 @@ import { apiConfig } from '../../app/core/config/apiConfig';
 export type Client = { id: number; name: string; email: string };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
 export type Item = {
-  id: number; client_id: number; title: string; kind: Kind; details: string;
+  id: number; work_month: string; client_id: number; title: string; kind: Kind; details: string;
   due: string | null; status: string; created_at: string; updated_at: string;
 };
 export type Register = { sapien_id: number; clients: Client[]; items: Item[]; stages: Record<Kind, string[]> };
 export type Change =
   | { action: 'client'; name: string; email: string }
-  | { action: 'item'; id: number; kind: Kind; title: string; details: string; due: string }
-  | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string }
+  | { action: 'item'; id: number; kind: Kind; title: string; details: string; due: string; work_month: string }
+  | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string; work_month: string }
   | { action: 'status'; id: number; status: string; updated_at: string };
 
 export async function loadRegister(id: string, signal: AbortSignal, change?: Change): Promise<Register> {
@@ -40,9 +40,9 @@ export function dateLabel(day: string) {
 }
 
 export function briefing(client: Client | undefined, items: Item[], followUp: boolean, names: Map<number, string>) {
-  const rows = items.slice(0, 20).map(({ client_id, kind, title, status, due }) => {
+  const rows = items.slice(0, 20).map(({ client_id, kind, title, status, due, work_month }) => {
     const owner = client ? '' : names.get(client_id) + ' · ';
-    return '- ' + owner + kind + ' · ' + title + ' · ' + status + (due ? ' · due ' + due : '');
+    return '- ' + owner + kind + ' · ' + title + ' · ' + (work_month || 'Unassigned period') + ' · ' + status + (due ? ' · due ' + due : '');
   });
   const instruction = followUp
     ? 'Draft a polite request for the missing documents below. Do not send anything.'

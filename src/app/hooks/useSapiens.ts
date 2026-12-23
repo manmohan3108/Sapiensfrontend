@@ -3,6 +3,7 @@ import { useNavigationMemory } from '../components/navigation/NavigationState';
 import { useApplyChatDetail } from './useApplyChatDetail';
 import { useNavigate } from 'react-router';
 import { useSapiensStore } from '../core/state/sapiensStore';
+import type { PendingChatSubmission } from '../core/state/chatDraftStore';
 import { sapiensService } from '../core/services/sapiensService';
 import {
   CreateSapiensRequest,
@@ -19,9 +20,29 @@ import { useAuth } from '../contexts/AuthContext';
 
 export type ChatConfirmation = { runId: string; requestId: string; submissionKey: string };
 
+// Keep the receipt lookup with the send, independent of the mounted conversation.
+async function sendForAcceptance(request: Parameters<typeof sapiensService.sendTextInput>[0],
+  version: number, uncertainRetry: boolean) {
+  try {
+    const response = await sapiensService.sendTextInput(request);
+    if (response.status !== 'accepted' || !response.thread_id || !response.message_id) {
+      throw new Error('Acceptance was not confirmed');
+    }
+    return response;
+  } catch (error) {
+    const code = (error as ApiError)?.status;
+    if (resourceSession.version === version && (!code || code >= 500 || uncertainRetry)) {
+      const accepted = await sapiensService.findAcceptedTurn(request.sapiensId, request.requestId).catch(() => null);
+      if (accepted?.message_id && accepted.thread_id) return accepted;
+    }
+    throw error;
+  }
+}
+
 export function useSapiens() {
   // Keep the receipt identity until acceptance is known, including manual retries.
-  const { pendingSubmissions } = useNavigationMemory().chatDrafts;
+  const { chatDrafts, views } = useNavigationMemory();
+  const { pendingSubmissions } = chatDrafts;
   const applyChatDetail = useApplyChatDetail();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -111,35 +132,41 @@ export function useSapiens() {
 
   // Acceptance and completion are separate: the chat window follows saved status.
   const sendTextInput = useCallback(async (text: string, attachments: ChatAttachment[] = [],
-    confirmation?: ChatConfirmation, replyPreview?: ChatQuote) => {
+    confirmation?: ChatConfirmation, replyPreview?: ChatQuote, workspaceScope?: string, workMonth?: string) => {
     if (!currentSapiens || useSapiensStore.getState().status === 'processing') return false;
     const version = resourceSession.version;
     const sessionId = useSapiensStore.getState().chatSessionId;
     const replyId = replyPreview?.id;
-    const submissionKey = JSON.stringify([currentSapiens.id, sessionId, text, attachments.map(item => item.id), replyId]);
+    const submissionKey = JSON.stringify([currentSapiens.id, sessionId, text, attachments.map(item => item.id), replyId, workspaceScope, workMonth]);
     const previousRequest = pendingSubmissions.get(submissionKey);
+    if (previousRequest?.inFlight) return false;
     if (confirmation && confirmation.submissionKey !== submissionKey) return false;
     const requestId = previousRequest?.id ?? confirmation?.requestId ?? crypto.randomUUID();
-    pendingSubmissions.set(submissionKey, { id: requestId, uncertain: true,
-      sapienId: currentSapiens.id, sessionId, text, attachmentIds: attachments.map(item => item.id), replyId });
-    const current = () => resourceSession.version === version
+    const submission: PendingChatSubmission = { id: requestId, uncertain: true,
+      sapienId: currentSapiens.id, sessionId, text, attachmentIds: attachments.map(item => item.id), replyId, workspaceScope, workMonth };
+    pendingSubmissions.set(submissionKey, submission);
+    const epoch = useSapiensStore.getState().chatEpoch;
+    const current = () => resourceSession.version === version && useSapiensStore.getState().chatEpoch === epoch
       && useSapiensStore.getState().currentSapiens?.id === currentSapiens.id
       && useSapiensStore.getState().chatSessionId === sessionId;
     if (useSapiensStore.getState().chatMessages.some(message => message.id === requestId)) {
       updateChatMessage(requestId, { turnStatus: 'sending', rejectionReason: undefined });
-    } else if (!previousRequest) {
+    } else {
       addChatMessage({ id: requestId, role: 'user', content: text, attachments, replyPreview,
         timestamp: new Date().toISOString(), turnStatus: 'sending' });
     }
     setStatus('processing');
     try {
-      const response = await sapiensService.sendTextInput({
+      const request = sendForAcceptance({
         sapiensId: currentSapiens.id, text, sessionId, requestId, confirmedRunId: confirmation?.runId,
-        attachments: attachments.map(item => item.id), inReplyToMessageId: replyId,
-      });
-      if (!current()) return false;
-      if (response.status !== 'accepted' || !response.thread_id || !response.message_id) {
-        throw new Error('Acceptance was not confirmed');
+        attachments: attachments.map(item => item.id), inReplyToMessageId: replyId, workspaceScope, workMonth,
+      }, version, !!previousRequest?.uncertain);
+      submission.inFlight = request;
+      const response = await request;
+      if (resourceSession.version !== version) return false;
+      if (!current()) {
+        chatDrafts.confirmSubmission(submissionKey, submission, views);
+        return false;
       }
       pendingSubmissions.delete(submissionKey);
       updateChatMessage(requestId, { id: response.message_id, sessionId: response.thread_id, turnStatus: 'queued' });
@@ -152,21 +179,19 @@ export function useSapiens() {
       setStatus('idle');
       return true;
     } catch (error) {
-      if (!current()) return false;
+      if (resourceSession.version !== version) return false;
+      if (pendingSubmissions.get(submissionKey) !== submission) {
+        // History may have confirmed the send before its receipt arrived.
+        if (current() && !pendingSubmissions.has(submissionKey)) setStatus('idle');
+        return false;
+      }
       const failure = error as ApiError;
       const code = failure?.status;
-      if (!code || code >= 500 || previousRequest?.uncertain) {
-        // Reconcile acceptance without automatically submitting another POST.
-        const accepted = await sapiensService.findAcceptedTurn(currentSapiens.id, requestId).catch(() => null);
-        if (!current()) return false;
-        if (accepted?.message_id && accepted.thread_id) {
-          pendingSubmissions.delete(submissionKey);
-          updateChatMessage(requestId, { id: accepted.message_id, sessionId: accepted.thread_id, turnStatus: 'queued' });
-          setChatSessionId(accepted.thread_id);
-          setStatus('idle');
-          return true;
-        }
-      }
+      // Resolve the original send before checking which conversation is visible.
+      // Rejecting a retry cannot disprove acceptance of an earlier attempt.
+      const rejected = !!code && code >= 400 && code < 500 && !previousRequest?.uncertain;
+      if (rejected) pendingSubmissions.delete(submissionKey);
+      if (!current()) return false;
       if (code === 409 && failure.code === 'evaluation_confirmation_required' && failure.runId) {
         pendingSubmissions.delete(submissionKey);
         const state = useSapiensStore.getState();
@@ -175,9 +200,6 @@ export function useSapiens() {
         return { runId: failure.runId, requestId, submissionKey };
       }
       logger.error('Chat acceptance could not be confirmed', error);
-      // A rejection of this retry cannot disprove acceptance of an earlier attempt.
-      const rejected = !!code && code >= 400 && code < 500 && !previousRequest?.uncertain;
-      if (rejected) pendingSubmissions.delete(submissionKey);
       const failureFields = {
         turnStatus: rejected ? 'rejected' as const : 'unknown' as const,
         rejectionReason: rejected && typeof failure?.message === 'string'
@@ -192,9 +214,11 @@ export function useSapiens() {
       }
       setStatus('error');
       return false;
+    } finally {
+      delete submission.inFlight;
     }
   }, [currentSapiens, addChatMessage, updateChatMessage, setChatSessionId, setStatus,
-      setLastDebugInfo, setLastMemoryUnits, pendingSubmissions]);
+      setLastDebugInfo, setLastMemoryUnits, pendingSubmissions, chatDrafts, views]);
 
   const editMessage = useCallback(async (messageId: string, text: string, requestId: string) => {
     const state = useSapiensStore.getState();
@@ -203,8 +227,9 @@ export function useSapiens() {
     }
     const version = resourceSession.version;
     const threadId = state.chatSessionId;
-    const attachments = state.chatMessages.find(message => (message.latestMessageId ?? message.id) === messageId)?.attachments;
-    const current = () => resourceSession.version === version
+    const original = state.chatMessages.find(message => (message.latestMessageId ?? message.id) === messageId);
+    const epoch = useSapiensStore.getState().chatEpoch;
+    const current = () => resourceSession.version === version && useSapiensStore.getState().chatEpoch === epoch
       && useSapiensStore.getState().currentSapiens?.id === currentSapiens.id
       && useSapiensStore.getState().chatSessionId === threadId;
     setStatus('processing');
@@ -213,7 +238,8 @@ export function useSapiens() {
       try {
         const receipt = await sapiensService.sendTextInput({ sapiensId: currentSapiens.id,
           text, sessionId: threadId, requestId, replacesMessageId: messageId,
-          attachments: attachments?.map(item => item.id) });
+          workspaceScope: original?.workspaceScope,
+          attachments: original?.workspaceScope ? undefined : original?.attachments?.map(item => item.id) });
         if (receipt.status !== 'accepted' || receipt.thread_id !== threadId || !receipt.message_id) {
           throw new Error('Edit acceptance was not confirmed.');
         }
@@ -237,12 +263,20 @@ export function useSapiens() {
   }, [currentSapiens, setStatus, applyChatDetail]);
 
   // A null thread opens the latest authorized chat in one request.
-  const loadChat = useCallback(async (threadId: string | null, signal?: AbortSignal) => {
+  const loadChat = useCallback(async (threadId: string | null, signal?: AbortSignal, scope?: string) => {
     if (!currentSapiens) return;
     const version = resourceSession.version;
     const previousThread = useSapiensStore.getState().chatSessionId;
+    if (scope && threadId === null) {
+      // A first send can bind this thread while another client is open. Wait only for
+      // matching submissions, then reconcile saved request IDs from authoritative history.
+      const sending = [...pendingSubmissions.values()].filter(item =>
+        item.sapienId === currentSapiens.id && item.workspaceScope === scope && item.inFlight);
+      if (sending.length) await Promise.allSettled(sending.map(item => item.inFlight));
+      if (signal?.aborted || resourceSession.version !== version) return;
+    }
     const detail = threadId === null
-      ? await sapiensService.getLatestChat(currentSapiens.id, signal)
+      ? await sapiensService.getLatestChat(currentSapiens.id, signal, scope)
       : await sapiensService.getChatDetail(currentSapiens.id, threadId, signal);
     if (!detail || signal?.aborted || resourceSession.version !== version || useSapiensStore.getState().chatSessionId !== previousThread) return;
     applyChatDetail(detail, true);
@@ -250,7 +284,7 @@ export function useSapiens() {
     setLastMemoryUnits([]);
     setLastDebugInfo(null);
     return detail;
-  }, [currentSapiens, applyChatDetail, setChatSessionId, setLastMemoryUnits, setLastDebugInfo]);
+  }, [currentSapiens, applyChatDetail, setChatSessionId, setLastMemoryUnits, setLastDebugInfo, pendingSubmissions]);
 
   const startNewChat = useCallback(() => {
     clearChatMessages();

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigationMemory } from '../components/navigation/NavigationState';
 import { useSapiensStore } from '../core/state/sapiensStore';
-import type { ChatDetail, ChatQuote } from '../types/sapiensTypes';
+import type { ChatDetail } from '../types/sapiensTypes';
 
 /** Every history path reconciles saved acceptance before presenting its messages. */
 export function useApplyChatDetail() {
@@ -14,23 +14,9 @@ export function useApplyChatDetail() {
     const store = memory.chatDrafts;
     for (const [key, submission] of store.pendingSubmissions) {
       if (submission.sapienId !== sapienId || !acceptedIds.has(submission.id)
+        || submission.workspaceScope !== (detail.workspace_scope ?? undefined)
         || (submission.sessionId !== null && submission.sessionId !== detail.thread_id)) continue;
-      store.pendingSubmissions.delete(key);
-      const scope = JSON.stringify([sapienId, submission.sessionId]);
-      const textKey = `conversation:${sapienId}:${submission.sessionId}:draft`;
-      const draftText = memory.views.get(textKey);
-      const replyKey = `conversation:${sapienId}:${submission.sessionId}:reply`;
-      const reply = memory.views.get(replyKey) as ChatQuote | null;
-      const rows = store.getSnapshot()[scope] ?? [];
-      // Leave a newer or edited draft intact; confirmation belongs to the exact submission.
-      if (typeof draftText === 'string' && draftText.trim() === submission.text
-        && reply?.id === submission.replyId
-        && rows.length === submission.attachmentIds.length
-        && rows.every((row, index) => row.attachment?.id === submission.attachmentIds[index])) {
-        memory.views.set(textKey, '');
-        memory.views.set(replyKey, null);
-        store.update(scope, () => []);
-      }
+      store.confirmSubmission(key, submission, memory.views);
     }
     state.applyChatDetail(detail, replace);
   }, [memory]);
