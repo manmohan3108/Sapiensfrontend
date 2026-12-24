@@ -586,6 +586,9 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     || currentSapiens.activityUnavailableReason === 'simulation_owned';
   const hasContent = !!input.trim() || documents.ready;
   const attachmentsPending = documents.rows.length > 0 && !documents.ready;
+  const uploading = documents.rows.some(row => row.status === 'uploading');
+  const attachmentStatus = uploading ? 'Uploading…' : documents.ready ? 'Ready to send'
+    : documents.rows.some(row => row.status === 'failed') ? 'Upload failed · Review files' : 'Open to upload';
   const status = useSapiensStore((s) => s.status);
   const jumpToMessageId = useSapiensStore((s) => s.jumpToMessageId);
   const setJumpToMessageId = useSapiensStore((s) => s.setJumpToMessageId);
@@ -1034,7 +1037,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         </div>}
         {!attachmentsOpen && documents.rows.length > 0 && <button type="button" onClick={() => setAttachmentsOpen(true)}
           className="min-h-10 px-3 text-sm text-sp-accent hover:underline focus-visible:outline-2">
-          {documents.rows.length} attachment{documents.rows.length === 1 ? '' : 's'} · {documents.ready ? 'Ready to send' : 'Upload required — review files'}
+          {uploading && <Loader2 aria-hidden="true" className="mr-1 inline size-4 animate-spin motion-reduce:animate-none" />}
+          {documents.rows.length} attachment{documents.rows.length === 1 ? '' : 's'} · <span role="status">{attachmentStatus}</span>
         </button>}
         {attachmentsOpen && (
           <div
@@ -1094,7 +1098,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             onClick={() => send()}
             disabled={voice.busy || !hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
-            title="Send message (Enter)" aria-label="Send message"
+            title={attachmentsPending ? attachmentStatus : 'Send message (Enter)'}
+            aria-label={attachmentsPending ? `Send message unavailable. ${attachmentStatus}` : 'Send message'}
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             style={{
               background: hasContent && !voice.busy && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
