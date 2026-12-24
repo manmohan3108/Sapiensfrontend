@@ -12,8 +12,8 @@
 |---|---|
 | Live product at `/accounting` | Owner-only client register, work entries, deadlines and manual status changes. General and individual client conversations share the register. |
 | Shared suggestions | Awareness can return up to three suggestions with a reply. The selected scope supplies up to 100 client names and 20 open items with totals. This snapshot cannot establish completeness. |
-| Client management | Add or edit profiles from a form or a chat draft. Assignment is currently free text. Team management is planned. |
-| Document intake (local work in progress) | Review chat uploads in Files, confirm the source and client, and optionally satisfy a tracked request. Receipt alone does not verify financial accuracy. |
+| Client management | Add or edit profiles from a form or a chat draft. The local CRM and Team extension links assignments by employee ID. Older labels stay unlinked until reviewed. |
+| Document intake (milestone 3) | Review chat uploads in Files, confirm the source and client, and optionally satisfy a tracked request. Receipt alone does not verify financial accuracy. |
 | Live monthly close | Planned. Discrepancy tracking and the complete review workflow remain open. |
 
 The earlier **suggestions Phase 2** covered AI-generated suggestions. The milestones below cover the **Accounting & CA product**. Proactive suggestions are a later enhancement.

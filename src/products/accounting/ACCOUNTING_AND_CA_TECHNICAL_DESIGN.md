@@ -1,10 +1,10 @@
 # Accounting & CA technical design and UI/UX
 
-**Milestones 1 and 2 are frozen. Document intake is in progress. The CRM and Team extension, proactive work and voucher preparation are planned.**
+**Milestones 1–3 are deployed. The CRM and Team extension is implemented locally and awaits VM migration and manual verification. Proactive work and vouchers are planned.**
 
 [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Ownership](#5-code-ownership) · [Client management](#7-milestone-2-design) · [Documents](#8-milestone-3) · [Skills and responsibilities](#9-milestone-4)
 
-Sections 1–6 describe the linked conversations foundation. Section 7 covers the lightweight CRM. After section 8, implement the [CRM and Team extension](#crm-and-team-extension), then section 9 and [voucher preparation](#10-milestone-5).
+Sections 1–6 describe the linked conversations foundation. Section 7 covers the lightweight CRM. The [CRM and Team extension](#crm-and-team-extension) follows section 8, before section 9 and [voucher preparation](#10-milestone-5).
 
 **Outcome** — A CA can manage 30 clients with one Sapien, find outstanding work in General, investigate it in a client conversation and return without losing a draft. All messages here are between the CA and Sapien. A client never receives a chat message.
 
@@ -311,7 +311,7 @@ Use `accounting.py` and `views.py` for register reads and confirmed writes. Rech
 
 ## CRM and Team extension
 
-Deliver separately after document intake. Keep the owner as the only signed-in operator. An employee is a firm directory record. Adding or assigning Priya grants no access, sends no invitation and creates no Sapien. Rajesh is ABC’s external contact and cannot be selected as an employee.
+Keep the owner as the only signed-in operator. An employee is a firm directory record. Adding or assigning Priya grants no access, sends no invitation and creates no Sapien. Rajesh is ABC’s external contact and cannot be selected as an employee.
 
 ### Firm and client navigation
 
@@ -331,6 +331,10 @@ Replace free text with a searchable **Assigned to** picker including Unassigned 
 - **Backend** under `product_experiences/` owns firm members, optional client and work links in `models.py`, validation and register reads/writes in `accounting.py` and the existing owner route in `views.py`. Use stable member IDs scoped to the firm. Reject foreign, archived or stale assignments on new writes. Preserve existing `assigned_to` text for display until the owner explicitly maps or clears it. Never match by name alone. New work can default to the client's assignee. Changing that default leaves existing assignments intact.
 - Keep stable relationships, versions and fields used for filtering explicit. Store new optional profile details as product-validated metadata. Preserve omitted values on edits. The product defines and validates its own keys. Keep sensitive identifiers out of routine chat context.
 - **Sapien** uses existing workspace context, Awareness, Engram and Motor. Accounting supplies scoped summaries and authorised reads through `chat_setup.py`. For “What is Priya handling?” resolve the employee within this firm, clarify ambiguity and read current assignments. Chat proposes changes through existing drafts. The owner confirms through the register. No employee schema, assignment policy or direct product Bus events in core.
+
+**Implementation.** The existing accounting register returns `team` alongside clients and items. `accounting_team.py` handles directory validation and lookups. PUT actions `member`, `assign` and `archive_member` use the existing owner route. Client and work assignments use `member_id` with `member_version`. Archiving also checks the register revision. The client metadata object supports partial changes and empty strings clear individual fields. Legacy assignment text can be retired once the owner resolves all remaining labels.
+
+`Team.tsx` and `MemberPicker.tsx` share the member editor. Saving an employee inline persists the directory entry immediately. The proposed assignment stays in the parent draft until that record is saved. Settings reuses existing appearance and activity controls. The shared engines and tool transport have no employee fields.
 
 **Acceptance.** Add Priya while editing ABC, save, reload and filter All work by Priya. Check that an old free-text assignment remains visible until resolved. Archive Priya after reassigning open work. Closed work retains attribution and another firm's members never appear.
 

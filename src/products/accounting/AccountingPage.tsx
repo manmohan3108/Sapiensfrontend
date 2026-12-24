@@ -6,9 +6,12 @@ import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestio
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
+import { MemberDialog, Team, type MemberEditor } from './Team';
+import { memberLabel } from './MemberPicker';
+import { ThemeToggle } from '../../app/components/ThemeToggle';
 import { ClientReview, serviceNames } from './ClientReview';
 import { FileReview } from './FileReview';
-import { fileDraft, reviewSeed, type FileDraft, type ReviewSeed } from './register';
+import { fileDraft, profileFields, reviewSeed, type AddMember, type Service, type FileDraft, type ReviewSeed } from './register';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
@@ -22,7 +25,7 @@ import './accounting.css';
 import './workspace.css';
 import './live.css';
 
-const pages = ['Today', 'Clients', 'Tasks', 'Documents', 'Approvals', 'Previous firm chats'] as const;
+const pages = ['Today', 'Clients', 'Team', 'Services', 'All work', 'Tasks', 'Documents', 'Approvals', 'Previous firm chats', 'Settings'] as const;
 type Page = typeof pages[number];
 const tabs = { Chat: 'Task', Details: 'Record', Files: 'Document', Work: 'Task' } as const;
 type Tab = keyof typeof tabs;
@@ -56,6 +59,10 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const params = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const [register, setRegister] = useState<Register>();
   const [editor, setEditor] = useState<Editor>();
+  const [memberEditor, setMemberEditor] = useState<MemberEditor>();
+  const [filterClient, setFilterClient] = useState('');
+  const [filterMember, setFilterMember] = useState('');
+  const [dueBy, setDueBy] = useState('');
   const [review, setReview] = useState<ReviewSeed>();
   const [upload, setUpload] = useState<FileDraft>();
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -119,8 +126,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       setRegister(result);
       setRefreshRequired(false);
       if (!change) return;
+      if (change.action === 'member' || change.action === 'archive_member') {
+        const saved = result.team.find(m => m.id === result.member_id);
+        if (saved) memberEditor?.select?.(saved);
+        setMemberEditor(undefined);
+        return;
+      }
       setEditor(undefined);
-      setSearch(''); setStatus('');
+      if (page !== 'All work') { setSearch(''); setStatus(''); }
+      if (page === 'Team' && change.action === 'update_client') {
+        setReview(undefined);
+        return;
+      }
       setReview(undefined);
       setUpload(undefined);
       if (change.action === 'confirm_document') {
@@ -129,11 +146,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         const id = result.client_id!;
         setQuery('');
         select(id, change.action === 'client' ? 'Chat' : 'Details', month);
-      } else if (change.action === 'item') {
+      } else if (change.action === 'item' && page !== 'All work') {
         select(change.id, change.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(change.kind) ? 'Work' : 'Details', change.work_month);
       } else if (itemId) closeRecord(change.action === 'edit' ? change.work_month : month);
     } catch (caught) {
-      if ((review || upload) && change && !controller.signal.aborted) {
+      if ((review || upload || memberEditor || editor) && change && !controller.signal.aborted) {
         try {
           const current = await loadRegister(firm.id, controller.signal);
           if (!controller.signal.aborted) setRegister(current);
@@ -152,10 +169,10 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     }
   }
   useEffect(() => {
-    const refresh = () => { if (!editor && !itemId && !review && !upload) void update(); };
+    const refresh = () => { if (!editor && !itemId && !review && !upload && !memberEditor) void update(); };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [editor, itemId, review, upload, firm.id]);
+  }, [editor, itemId, review, upload, memberEditor, firm.id]);
   useEffect(() => { if (general) void update(); }, [general]);
   useEffect(() => {
     void update();
@@ -166,7 +183,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     {error ? <p role="alert">{error} <button onClick={() => void update()}>Reload</button></p> : <p role="status">Opening your firm…</p>}
   </div>;
 
-  const { clients, items, stages } = register;
+  const { clients, items, stages, team } = register;
+  const addMember: AddMember = (select, name) => { setError(''); setMemberEditor({ select, name }); };
+  const staff = new Map(team.map(m => [m.id, m.name + (m.archived ? ' (archived)' : '')]));
+  const allWork = page === 'All work' && !client;
+  const clearFilters = () => {
+    setSearch(''); setStatus(''); setFilterClient(''); setFilterMember(''); setDueBy('');
+  };
   const names = new Map(clients.map(c => [c.id, c.name]));
   const active = (item: Item) => item.status !== stages[item.kind][stages[item.kind].length - 1];
   const clientItems = items.filter(i => !client || i.client_id === client.id);
@@ -182,11 +205,15 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const directory = !client && page === 'Clients';
   const kind = client ? tabs[tab] : page === 'Documents' ? 'Document' : 'Task';
   const rows = client ? scoped.filter(i => tab === 'Files' ? i.kind === 'Document'
-    : tab === 'Work' ? ['Task','Compliance'].includes(i.kind) : ['Communication','Record','Observation'].includes(i.kind))
-    : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
+    : tab === 'Work' ? i.kind !== 'Document' : ['Communication','Record','Observation'].includes(i.kind))
+    : allWork ? scoped : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
     : page === 'Documents' ? scoped.filter(i => i.kind === 'Document') : scoped.filter(i => ['Task','Compliance'].includes(i.kind));
   const match = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
-  const visible = rows.filter(item => (!status || status === item.status) && match([names.get(item.client_id), item.title, item.details, item.kind].join(' ')));
+  const visible = rows.filter(item => (!status || status === item.status)
+    && (!allWork || ((!filterClient || String(item.client_id) === filterClient)
+      && (!filterMember || String(item.member_id) === filterMember)
+      && (!dueBy || (item.due && item.due <= dueBy))))
+    && match([names.get(item.client_id), item.title, item.details, item.kind, staff.get(item.member_id ?? 0)].join(' ')));
   const people = clients.filter(c => match(c.name + ' ' + c.email));
   const openReview = (seed: ReviewSeed) => {
     if (pending.current) return;
@@ -218,7 +245,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   } : {
     clients: { label: 'View clients', open: () => showTool('Clients') },
     documents: { label: 'View documents', open: () => showTool('Documents') },
-    work: { label: 'View tasks', open: () => showTool('Tasks') },
+    work: { label: 'View all work', open: () => showTool('All work') },
     approvals: { label: 'Review approvals', open: () => showTool('Approvals') },
   };
   if (!client && clients.length) actions.add_client = { label: 'Add client', open: () => create('client') };
@@ -234,8 +261,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     else showTool('Documents');
   } };
   actions.review_client = { label: 'Review client', open: data => {
-    const seed = reviewSeed(data, clients, client);
-    openReview(seed ?? { client });
+    const seed = reviewSeed(data, register, client);
+    if (!seed) { setError('This draft is out of date. Refresh and request a new draft.'); return; }
+    openReview(seed);
   } };
   for (const { id, name } of clients) {
     actions['documents:' + id] = { label: 'View files for ' + name, open: () => select(id, 'Files') };
@@ -280,7 +308,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           {!!clients.length && <small>{client ? firm.name + ' · ' + open.length + ' open' : tool ? firm.name : 'General · All clients'}</small>}</div>
         {!clients.length && !tool && <button className="ca-primary" disabled={busy} onClick={() => create('client')}>Add client</button>}
         {tool && <button onClick={() => select(0)}>General</button>}
-        {!!periods.length && tool !== 'Previous firm chats' &&
+        {!!periods.length && !['Team', 'Services', 'Settings', 'Previous firm chats'].includes(page || '') &&
           <select aria-label="Work period" value={month} onChange={e => tool
             ? showTool(tool, e.target.value) : select(client?.id || 0, tab, e.target.value)}>
             <option value="">All periods</option>
@@ -301,7 +329,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       </header>
       {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
-      {error && !currentEditor && !review && !upload && <p role="alert">Register may be out of date. {error}</p>}
+      {error && !currentEditor && !review && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
       {chat ? <>
         {!!highlights.length && <details className="attention live-priorities" key={workspace.scope + month} open={!client}>
           <summary>Needs your attention · {highlights.length} items</summary>
@@ -315,7 +343,21 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           <div className="workspace-chat-area"><ChatWindow key={workspace.scope + "/" + month} workspace={workspace} personalChat draftSuggestion={draft}
             onDraftConflict={() => { setDraft(null); setDraftConflict(true); }} onDraftSuggestionApplied={() => setDraft(null)} /></div>
         </div> : <p>Live client conversations are unavailable during simulation.</p>}
-      </> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
+      </> : tool === 'Team' ? <Team register={register} edit={editor => { setError(''); setMemberEditor(editor); }}
+        openClient={c => openReview({ client: c })} openItem={item => create(item)}/> :
+      tool === 'Services' ? <section className="case-pane ca-team">
+        {(Object.keys(serviceNames) as Service[]).map(code => {
+          const linked = clients.filter(c => c.services.includes(code));
+          return <details key={code} open><summary>{serviceNames[code]} · {linked.length}</summary>
+            {linked.map(c => <button key={c.id} onClick={() => select(c.id, 'Details')}>{c.name}</button>)}
+            {!linked.length && <p>Choose this service in a client's details.</p>}
+          </details>;
+        })}
+      </section> : tool === 'Settings' ? <section className="case-pane">
+        <h2>{firm.name}</h2>
+        <div className="ca-toolbar">Appearance <ThemeToggle/></div>
+        <SapienActivityActions sapien={firm} controller={activity} compact/>
+      </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
         <div className="case-pane" key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
             <div className="ca-toolbar"><h2>Client details</h2>
@@ -323,7 +365,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             <dl>{[
               ['Services', client.services.map(code => serviceNames[code]).join(', ')],
               ['Contact', client.contact_person], ['Email', client.email], ['Phone', client.phone],
-              ['Assigned to', client.assigned_to],
+              ['Assigned to', client.member_id ? staff.get(client.member_id) : client.assigned_to && client.assigned_to + ' (unlinked)'],
+              ...profileFields.filter(([key]) => client.metadata?.[key]).map(([key, label]) => [label, client.metadata[key]]),
               ['Accounts', client.bank_accounts.map(a => a.bank + ' ••' + a.last4).join(', ')],
             ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
           </section>}
@@ -333,9 +376,21 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           <div className="ca-toolbar">
             {page !== 'Approvals' && <button className="ca-primary" onClick={() => create(directory || !clients.length ? 'client' : kind)}>
               <Plus size={16}/>{directory || !clients.length ? 'Add client' : captions[kind]}</button>}
-            {live && !!rows.length && !directory && <button disabled={!!draft} onClick={() => ask(false)}>Ask Sapien for a summary</button>}
+            {live && !!visible.length && !directory && <button disabled={!!draft} onClick={() => ask(false)}>Ask Sapien for a summary</button>}
           </div>
         {live && client && tab === 'Files' && missing.length > 0 && <button disabled={!!draft} className="ca-follow" onClick={() => ask(true)}>Draft document follow-up <ArrowUpRight size={16} /></button>}
+        {allWork && <div className="ca-filters">
+          <label>Client<select value={filterClient} onChange={e => setFilterClient(e.target.value)}>
+            <option value="">All clients</option>
+            {clients.map(c => <option value={c.id} key={c.id}>{c.name}</option>)}
+          </select></label>
+          <label>Assigned to<select value={filterMember} onChange={e => setFilterMember(e.target.value)}>
+            <option value="">Everyone</option><option value="null">Unassigned</option>
+            {team.map(m => <option value={m.id} key={m.id}>{memberLabel(m)}</option>)}
+          </select></label>
+          <label>Due by<input type="date" value={dueBy} onChange={e => setDueBy(e.target.value)}/></label>
+          <button onClick={clearFilters}>Clear filters</button>
+        </div>}
         <section className="ca-register" aria-label="Register">
           <div className="ca-toolbar">
             <h2>{directory ? 'Client register' : page === 'Today' ? 'Work by deadline' : client ? 'Recent activity' : 'Entries'}</h2>
@@ -348,10 +403,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           {directory ? people.map(c => {
             const pendingItems = summaries.get(c.id) || [];
             return <button key={c.id} className="ca-row" onClick={() => select(c.id)}>
-              <span>{c.name}<small>{c.email}</small></span><span>{pendingItems.length} open</span>
+              <span>{c.name}<small>{[c.email, c.member_id ? staff.get(c.member_id) : c.assigned_to].filter(Boolean).join(' · ')}</small></span><span>{pendingItems.length} open</span>
               <span>{pendingItems[0]?.due && 'Due ' + dateLabel(pendingItems[0].due)}</span><ChevronRight size={16} /></button>;
           }) : visible.map(item => <button key={item.id} className="ca-row" onClick={() => create(item)}>
             <span>{item.title}<small>{!client && names.get(item.client_id) + ' · '}{item.receipts?.[0]?.category || item.kind} · {item.work_month || 'Unassigned'}</small>
+              {item.member_id && <small>Assigned to {staff.get(item.member_id)}</small>}
               {item.receipts?.[0] && <small>{item.receipts[0].status === 'unavailable' ? 'Original unavailable' :
                 [item.receipts[0].name, item.receipts[0].status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>}
             </span>
@@ -360,7 +416,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               {item.due ? (item.due < today && active(item) ? 'Overdue · ' : 'Due ') + dateLabel(item.due) : dateLabel(item.created_at)}
             </span><ChevronRight size={16} /></button>)}
           {!(directory ? people : visible).length && <div className="ca-empty">
-            {search || status ? <button onClick={() => { setSearch(''); setStatus(''); }}>No matches · Clear filters</button>
+            {allWork && (search || status || filterClient || filterMember || dueBy) ? <p>No matching work.</p>
+              : search || status ? <button onClick={clearFilters}>No matches · Clear filters</button>
               : directory || !clients.length ? 'No clients yet.'
               : page === 'Approvals' ? 'No submissions awaiting review.'
               : <><p>{page === 'Today' ? 'No open work.' : 'No entries yet.'}</p>
@@ -369,16 +426,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         </section>
         </div>}
     </main>
-    {review && <ClientReview key={review.client ? review.client.id + ':' + review.client.version : 'new'} seed={review} clients={clients}
+    {review && <ClientReview key={review.client ? review.client.id + ':' + review.client.version : 'new'} seed={review} clients={clients} team={team} add={addMember}
       refresh={refreshRequired ? () => void update() : undefined}
-      busy={busy} error={error} save={change => void update(change)}
+      busy={busy} error={memberEditor ? '' : error} save={change => void update(change)}
       close={() => { setReview(undefined); setError(''); }}
       choose={existing => openReview({ client: existing })}/>}
     {upload && <FileReview draft={upload} register={register} error={error} busy={busy}
       close={() => { setUpload(undefined); setError(''); }} save={change => void update(change)}
       refresh={refreshRequired ? () => void update() : undefined}/>}
-    {currentEditor && <EntryDialog editor={currentEditor} client={selected} month={month} register={register}
+    {currentEditor && <EntryDialog add={addMember} editor={currentEditor} client={selected} month={month} register={register}
       close={() => closeRecord()}
-      save={change => void update(change)} busy={busy} error={error}/>}
+      save={change => void update(change)} busy={busy} error={memberEditor ? '' : error}/>}
+    {memberEditor && <MemberDialog editor={memberEditor} register={register} busy={busy} error={error}
+      close={() => { setMemberEditor(undefined); setError(''); }} save={change => void update(change)}/>}
   </div>;
 }

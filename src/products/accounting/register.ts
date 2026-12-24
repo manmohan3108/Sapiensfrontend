@@ -2,7 +2,17 @@ import { authenticatedFetch } from '../../app/core/auth/authSession';
 import { apiConfig } from '../../app/core/config/apiConfig';
 
 export type Service = 'bookkeeping' | 'gst';
-export type ClientInput = {
+export type MemberFields = { name: string; role: string; email: string; phone: string };
+export type Member = MemberFields & { id: number; version: number; archived: boolean };
+export type Assignment = { member_id: number | null; member_version?: number };
+export type AddMember = (select: (member: Member) => void, name?: string) => void;
+export const profileFields = [
+  ['business_type', 'Business type', 100], ['gstin', 'GSTIN', 15], ['pan', 'PAN', 10],
+  ['address', 'Address', 500], ['whatsapp', 'WhatsApp number', 32],
+  ['tally_company', 'Tally company', 160], ['fee_agreement', 'Fee agreement', 500],
+] as const;
+export type ClientInput = Assignment & {
+  metadata: Partial<Record<typeof profileFields[number][0], string>>;
   name: string; email: string; contact_person: string; phone: string; assigned_to: string;
   services: Service[]; bank_accounts: { bank: string; last4: string }[];
 };
@@ -22,20 +32,25 @@ export type Receipt = Upload & FileFields & {
 };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
 export type Item = {
-  receipts?: Receipt[];
+  member_id: number | null; receipts?: Receipt[];
   id: number; work_month: string; client_id: number; title: string; kind: Kind; details: string;
   due: string | null; status: string; created_at: string; updated_at: string;
 };
 export type Register = {
+  team: Member[]; member_id?: number;
   sapien_id: number; clients: Client[]; items: Item[]; stages: Record<Kind, string[]>; revision: string;
   client_id?: number; item_id?: number; work_month?: string;
 };
+export type MemberChange = ({ action: 'member'; id?: number; version?: number } & MemberFields)
+  | ({ action: 'archive_member'; id: number; revision: string } & Assignment);
 export type Change =
+  | MemberChange
+  | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
   | (Upload & FileFields & { action: 'confirm_document'; client_id: number; work_month: string;
       verified_original: boolean; item_id?: number; updated_at?: string })
   | ({ action: 'client' } & ClientInput)
   | ({ action: 'update_client' } & Client)
-  | { action: 'item'; id: number; kind: Kind; title: string; details: string; due: string; work_month: string }
+  | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)
   | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string; work_month: string }
   | { action: 'status'; id: number; status: string; updated_at: string };
 
@@ -54,7 +69,7 @@ export async function loadRegister(id: string, signal: AbortSignal, change?: Cha
     return data;
   }
   if (data.sapien_id !== Number(id)) throw new Error('Register unavailable');
-  return data;
+  return { ...data, team: data.team ?? [] };
 }
 
 export function fileDraft(data: unknown, scope: string): FileDraft | null {
@@ -70,7 +85,7 @@ export function fileDraft(data: unknown, scope: string): FileDraft | null {
   return result;
 }
 
-export function reviewSeed(data: unknown, clients: Client[], selected: Client | undefined): ReviewSeed | null {
+export function reviewSeed(data: unknown, { clients, team }: Register, selected: Client | undefined): ReviewSeed | null {
   if (!data || typeof data !== 'object') return null;
   const draft = data as Record<string, unknown>;
   const client = clients.find(c => c.id === draft.id);
@@ -78,12 +93,14 @@ export function reviewSeed(data: unknown, clients: Client[], selected: Client | 
   const fields = draft.fields as Partial<ClientInput>;
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return null;
   for (const [key, value] of Object.entries(fields)) {
-    if (key === 'services') {
+    if (key === 'member_id' || key === 'member_version') {
+      if (!team.some(m => !m.archived && m.id === fields.member_id && m.version === fields.member_version)) return null;
+    } else if (key === 'services') {
       if (!Array.isArray(value) || value.length > 2 || value.some(v => v !== 'bookkeeping' && v !== 'gst')) return null;
     } else if (key === 'bank_accounts') {
       if (!Array.isArray(value) || value.length > 8 || value.some(a => !a || typeof a.bank !== 'string'
         || a.bank.length > 80 || typeof a.last4 !== 'string' || !/^[0-9]{4}$/.test(a.last4))) return null;
-    } else if (!['name', 'contact_person', 'assigned_to'].includes(key) || typeof value !== 'string'
+    } else if (!['name', 'contact_person'].includes(key) || typeof value !== 'string'
       || value.length > 160 || (key === 'name' && client)) return null;
   }
   return { client, fields };

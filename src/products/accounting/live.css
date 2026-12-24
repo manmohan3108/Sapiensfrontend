@@ -7,6 +7,37 @@
 .ca-live .firm-menu :is(button,a),.ca-live .client-review summary { min-height:44px; }
 .ca-live .client-review summary { padding-block:12px; color:var(--sp-accent); }
 .ca-live .case-pane { flex:1; }
+.ca-live .ca-team { padding-inline:clamp(12px,4vw,40px); }
+.ca-team>details { border-bottom:1px solid var(--sp-line); }
+.ca-team summary,.member-picker summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
+.ca-team summary small { margin:4px 0 0 18px; }
+.ca-live .ca-team details button,.ca-live .member-picker button {
+  min-height:44px; justify-content:flex-start; text-align:left; overflow-wrap:anywhere;
+}
+.ca-live .ca-team details>button,.ca-live .member-picker button { width:100%; }
+.ca-live .ca-team .ca-toolbar input { max-width:100%; min-width:0; }
+.ca-live .ca-team .ca-toolbar label { flex:1 1 150px; min-width:0; }
+.ca-live .member-picker { margin-block:12px; border-block:1px solid var(--sp-line); }
+.ca-live .member-picker summary { min-height:44px; padding-block:12px; color:var(--sp-ink); }
+.ca-live .member-picker input[type=search] { width:100%; background:var(--sp-recessed); }
+.member-results { max-height:min(30dvh,220px); overflow:auto; overscroll-behavior:contain; }
+.ca-live .member-picker>button:last-child { color:var(--sp-accent); }
+.ca-filters {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));
+  align-items:end; gap:12px; margin-block:16px;
+}
+.ca-filters label { display:grid; gap:4px; min-width:0; }
+.ca-filters :is(select,input) { min-height:44px; width:100%; }
+.ca-dialog .review-scroll summary { cursor:pointer; }
+.ca-live .ca-dialog [role=alert] { color:var(--sp-warning); }
+@media (max-width:600px) {
+  .ca-live .ca-dialog[open]:not(.client-review) {
+    width:100%; max-width:100%; max-height:96dvh; margin:auto 0 0; border-radius:16px 16px 0 0;
+    padding:16px 14px max(16px,env(safe-area-inset-bottom));
+  }
+  .ca-live .ca-dialog footer { flex-wrap:wrap; }
+  .ca-live .ca-dialog button { min-height:44px; }
+}
 .client-review header,.client-review footer { padding:10px 20px; }
 .client-defaults dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
 .client-defaults dd { overflow-wrap:anywhere; }
