@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import * as Popover from '@radix-ui/react-popover';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, ArrowUpRight, ChevronRight, Ellipsis, Plus, Search } from 'lucide-react';
 import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestions';
@@ -36,7 +37,15 @@ export default function AccountingPage() {
 }
 
 function FirmWorkspace({ firm }: { firm: Sapiens }) {
-  const activity = useSapienActivity(firm, true);
+  const activity = useSapienActivity(firm);
+  const refreshActivity = activity.refresh;
+  useEffect(() => {
+    // A window focus refresh can disable Resume between pointer down and click.
+    const onVisible = () => { if (document.visibilityState === 'visible') refreshActivity(); };
+    refreshActivity();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshActivity]);
   const [route, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -57,7 +66,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [expanded, setExpanded] = useState(false);
   const list = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
-  const menu = useRef<HTMLDetailsElement>(null);
   const [status, setStatus] = useState('');
   const pending = useRef<AbortController | null>(null);
   const [draftConflict, setDraftConflict] = useState(false);
@@ -94,7 +102,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setParams({ view, ...(period ? { month: period } : {}) });
   }
   useEffect(() => {
-    if (menu.current) menu.current.open = false;
     if (isList) list.current?.focus();
     else main.current?.focus({ preventScroll: true });
     setSearch(''); setStatus(''); setExpanded(false);
@@ -279,23 +286,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             <option value="">All periods</option>
             {periods.map(m => <option key={m} value={m}>{dateLabel(m)}</option>)}
           </select>}
-        <details className="firm-menu" ref={menu} onKeyDown={event => {
-          if (event.key === 'Escape') {
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector('summary')?.focus();
-          }
-        }} onBlur={event => {
-          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-        }}>
-          <summary aria-label="Firm tools" title="Firm tools"><Ellipsis/></summary>
-          <div>
+        <Popover.Root>
+          <Popover.Trigger className="firm-trigger" aria-label="Firm tools" title="Firm tools">
+            <Ellipsis aria-hidden="true"/>
+          </Popover.Trigger>
+          <Popover.Content className="firm-menu" align="end" sideOffset={4} collisionPadding={10} aria-label="Firm tools">
             <SapienActivityActions sapien={firm} controller={activity} compact primaryOnly hidePausedHelp />
-            {pages.map(view => <button key={view} onClick={() => showTool(view)}>{view}</button>)}
-            <button disabled={busy} onClick={() => { if (menu.current) menu.current.open = false; void update(); }}>Refresh</button>
+            {pages.map(view => <Popover.Close key={view} onClick={() => showTool(view)}>{view}</Popover.Close>)}
+            <Popover.Close disabled={busy} onClick={() => { refreshActivity(); void update(); }}>Refresh</Popover.Close>
             <Link to="/integrations">Integrations</Link>
             <Link to="/products">Products</Link>
-          </div>
-        </details>
+          </Popover.Content>
+        </Popover.Root>
       </header>
       {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}

@@ -10,13 +10,11 @@
   display:flex; align-items:center; gap:12px;
 }
 .ca.ca-live[data-empty=true] { grid-template-columns:minmax(0,1fr); }
-.ca-live .firm-menu { position:relative; flex:none; z-index:4; }
-.ca-live .firm-menu summary,.thread-heading button { display:grid; place-items:center; width:44px; height:44px; list-style:none; border-radius:50%; }
-.ca-live .firm-menu summary::-webkit-details-marker { display:none; }
-.ca-live .firm-menu>div { position:absolute; right:0; top:100%; background:var(--sp-panel); padding:12px; border:1px solid var(--sp-line); border-radius:12px; box-shadow:0 14px 44px #00181026; }
+.ca-live main .firm-trigger,.thread-heading button { display:grid; flex:none; place-items:center; width:44px; height:44px; padding:0; border-radius:50%; }
+.ca-live .firm-menu { z-index:80; background:var(--sp-panel); padding:12px; border:1px solid var(--sp-line); border-radius:12px; box-shadow:0 14px 44px #00181026; }
 .ca-live .firm-menu .sapien-activity-control { justify-content:space-between; padding:0 4px 10px; margin-bottom:4px; border-bottom:1px solid var(--sp-line); }
-.ca-live .firm-menu>div>:is(button,a) { display:block; width:100%; text-align:left; padding:10px; border-radius:6px; }
-.ca-live :is(.firm-menu button,.firm-menu a,.firm-menu summary,.thread,.attention button,.thread-heading button):hover { background:var(--sp-recessed); }
+.ca-live .firm-menu>:is(button,a) { display:block; width:100%; text-align:left; padding:10px; border-radius:6px; }
+.ca-live :is(.firm-menu button,.firm-menu a,.firm-trigger,.thread,.attention button,.thread-heading button):hover { background:var(--sp-recessed); }
 .ca-live .thread-list,.ca.ca-live main { display:flex; flex-direction:column; min-height:0; min-width:0; padding:0; max-width:none; overflow:hidden; }
 .ca-live .thread-list { background:var(--sp-panel); border-right:1px solid var(--sp-line); }
 .ca-live .thread-heading { justify-content:space-between; padding:14px 16px 8px 22px; }

@@ -3,7 +3,7 @@
 .ca-live .live-chat .workspace-conversation { border:0!important; border-radius:0; }
 .ca-live .live-priorities { max-height:min(30%,260px); overflow:auto; flex:none; background:var(--chat-tint); }
 .ca-live .live-priorities button { width:100%; }
-.ca-live .firm-menu>div { width:min(228px,90vw); max-height:calc(var(--ca-height) - 86px); overflow:auto; }
+.ca-live .firm-menu { width:min(228px,90vw); max-height:var(--radix-popover-content-available-height,75dvh); overflow:auto; overscroll-behavior:contain; }
 .ca-live .firm-menu :is(button,a),.ca-live .client-review summary { min-height:44px; }
 .ca-live .client-review summary { padding-block:12px; color:var(--sp-accent); }
 .ca-live .case-pane { flex:1; }
