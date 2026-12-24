@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowUpRight, ChevronRight, Ellipsis, Plus, Search } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ChevronRight, Ellipsis, Pencil, Plus, Search } from 'lucide-react';
 import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestions';
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
@@ -361,7 +361,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <div className="case-pane" key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
             <div className="ca-toolbar"><h2>Client details</h2>
-              <button disabled={busy} onClick={() => openReview({ client })}>Edit details</button></div>
+              <button disabled={busy} onClick={() => openReview({ client })}><Pencil size={16} aria-hidden="true"/>Edit details</button></div>
             <dl>{[
               ['Services', client.services.map(code => serviceNames[code]).join(', ')],
               ['Contact', client.contact_person], ['Email', client.email], ['Phone', client.phone],

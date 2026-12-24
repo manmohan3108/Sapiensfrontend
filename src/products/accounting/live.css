@@ -7,6 +7,37 @@
 .ca-live .firm-menu :is(button,a),.ca-live .client-review summary { min-height:44px; }
 .ca-live .client-review summary { padding-block:12px; color:var(--sp-accent); }
 .ca-live .case-pane { flex:1; }
+
+/* Give actions a visible edge on touch screens. Keep chat, tabs and register rows independent. */
+.ca.ca-live :is(.ca-toolbar, .ca-filters, .ca-empty, .ca-dialog footer, .review-account, .file-link)>button,
+.ca.ca-live :is(.ca-follow, .firm-trigger, .thread-heading button, .ca-dialog header button,
+  .review-scroll fieldset>button, .member-picker>button:last-child, .ca-dialog [role=alert] button) {
+  min-height:44px;
+  border:1px solid color-mix(in srgb,var(--sp-ink) 38%,var(--sp-panel));
+  background:color-mix(in srgb,var(--sp-action) 8%,var(--sp-panel));
+  color:var(--sp-ink);
+  text-decoration:none;
+}
+.ca.ca-live :is(main,.ca-dialog) button.ca-primary {
+  min-height:44px; border:1px solid transparent; background:var(--sp-action); color:var(--sp-on-action);
+}
+.ca.ca-live :is(.ca-toolbar,.ca-filters,.ca-empty,.ca-dialog,.file-link) button:enabled:hover {
+  border-color:var(--sp-accent);
+}
+.ca.ca-live :is(.case-pane,.ca-dialog,.conversation-head,.thread-heading) button:enabled:active {
+  box-shadow:inset 0 0 0 2px currentColor;
+}
+.ca.ca-live .ca-dialog header button { width:44px; flex:none; padding:0; }
+.ca-live .client-defaults .ca-toolbar { padding-inline:0; }
+.ca-live .review-scroll fieldset>button { margin-top:12px; }
+.ca-live .member-picker>button:last-child { margin-block:8px; }
+.ca-live .ca-team details>button { border-top:1px solid var(--sp-line); border-radius:0; }
+.ca-live .ca-team details>button::after { content:'›'; margin-left:auto; font-size:20px; color:var(--sp-accent); }
+.ca-live .client-review .review-scroll summary {
+  border:1px solid color-mix(in srgb,var(--sp-ink) 38%,var(--sp-panel));
+  border-radius:8px; padding:11px 12px; font-weight:600; background:var(--sp-recessed);
+}
+.ca-live .client-review .review-grid+details { margin-top:14px; }
 .ca-live .ca-team { padding-inline:clamp(12px,4vw,40px); }
 .ca-team>details { border-bottom:1px solid var(--sp-line); }
 .ca-team summary,.member-picker summary { cursor:pointer; font-weight:600; overflow-wrap:anywhere; }
@@ -17,8 +48,10 @@
 .ca-live .ca-team details>button,.ca-live .member-picker button { width:100%; }
 .ca-live .ca-team .ca-toolbar input { max-width:100%; min-width:0; }
 .ca-live .ca-team .ca-toolbar label { flex:1 1 150px; min-width:0; }
-.ca-live .member-picker { margin-block:12px; border-block:1px solid var(--sp-line); }
-.ca-live .member-picker summary { min-height:44px; padding-block:12px; color:var(--sp-ink); }
+.ca-live .member-picker { margin-block:12px; }
+.ca-live .member-picker summary { min-height:44px; padding:11px 12px; color:var(--sp-ink);
+  border:1px solid color-mix(in srgb,var(--sp-ink) 38%,var(--sp-panel)); border-radius:8px; background:var(--sp-recessed); }
+.ca-live .member-picker[open] summary { margin-bottom:8px; }
 .ca-live .member-picker input[type=search] { width:100%; background:var(--sp-recessed); }
 .member-results { max-height:min(30dvh,220px); overflow:auto; overscroll-behavior:contain; }
 .ca-live .member-picker>button:last-child { color:var(--sp-accent); }
