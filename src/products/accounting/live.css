@@ -1,8 +1,6 @@
 .ca.ca-live { height:var(--ca-height); min-height:0; }
 .ca-live .live-chat,.ca-live .workspace-chat-area { display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; }
 .ca-live .live-chat .workspace-conversation { border:0!important; border-radius:0; }
-.ca-live .live-priorities { max-height:min(30%,260px); overflow:auto; flex:none; background:var(--chat-tint); }
-.ca-live .live-priorities button { width:100%; }
 .ca-live .firm-menu { width:min(228px,90vw); max-height:var(--radix-popover-content-available-height,75dvh); overflow:auto; overscroll-behavior:contain; }
 .ca-live .firm-menu :is(button,a),.ca-live .client-review summary { min-height:44px; }
 .ca-live .client-review summary { padding-block:12px; color:var(--sp-accent); }
@@ -106,7 +104,6 @@
 .ca-live .conversation-head h2 { max-width:100%; }
 .ca-live .workspace-composer textarea { font-size:16px; }
 .ca-live main .workspace-chat-area button { padding:6px 10px; }
-.ca-live .attention span { min-width:0; overflow-wrap:anywhere; }
 .ca-live .file-link button { min-height:44px; text-align:left; overflow-wrap:anywhere; }
 .ca-live main .file-link { align-items:center; gap:6px; flex-wrap:wrap; }
 .ca-live .file-link>div { flex:1 1 160px; min-width:0; }
@@ -135,8 +132,4 @@
   .ca-live .conversation-head { gap:5px; padding:6px; }
   .ca-live .case-pane { padding-inline:12px; }
   .ca-live .conversation-head select { max-width:36%; }
-  .ca-live .live-priorities { max-height:21%; }
-}
-@media (max-height:520px) {
-  .ca-live .live-priorities { display:none; }
 }

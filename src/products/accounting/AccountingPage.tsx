@@ -6,6 +6,7 @@ import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestio
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
+import { WorkOverview } from './WorkOverview';
 import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
@@ -24,6 +25,7 @@ import { Archive, Attachments } from './WorkspaceRecords';
 import './accounting.css';
 import './workspace.css';
 import './live.css';
+import './overview.css';
 
 const pages = ['Today', 'Clients', 'Team', 'Services', 'All work', 'Tasks', 'Documents', 'Approvals', 'Previous firm chats', 'Settings'] as const;
 type Page = typeof pages[number];
@@ -70,7 +72,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(false);
   const list = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
   const [status, setStatus] = useState('');
@@ -111,7 +112,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   useEffect(() => {
     if (isList) list.current?.focus();
     else main.current?.focus({ preventScroll: true });
-    setSearch(''); setStatus(''); setExpanded(false);
+    setSearch(''); setStatus('');
   }, [params, isList]);
   useEffect(() => { setDraft(null); setDraftConflict(false); }, [client?.id, month]);
 
@@ -200,8 +201,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const open = scoped.filter(active).sort(byDeadline);
   const missing = open.filter(i => i.status === 'Missing');
   const priority = (item: Item) => item.due && item.due < today ? 0 : item.status === 'In review' ? 1 : item.status === 'Missing' ? 2 : 3;
-  const attention = periodItems.filter(i => active(i) && priority(i) < 3).sort((a,b) => priority(a) - priority(b) || byDeadline(a,b) || a.id - b.id);
-  const highlights = attention.filter(i => !client || i.client_id === client.id);
+
   const directory = !client && page === 'Clients';
   const kind = client ? tabs[tab] : page === 'Documents' ? 'Document' : 'Task';
   const rows = client ? scoped.filter(i => tab === 'Files' ? i.kind === 'Document'
@@ -305,7 +305,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         {!!clients.length && <button className="threads-back" aria-label="Conversations" onClick={() => setParams({ list: '1', ...(month ? { month } : {}) })}><ArrowLeft size={18}/></button>}
         {client ? <span className="initials">{initials(client)}</span> : <SapiensPresence size={40} tone="orange"/>}
         <div><h2>{client?.name || page || firm.name}</h2>
-          {!!clients.length && <small>{client ? firm.name + ' · ' + open.length + ' open' : tool ? firm.name : 'General · All clients'}</small>}</div>
+          {!!clients.length && <small>{client ? firm.name : tool ? firm.name : 'General · All clients'}</small>}</div>
         {!clients.length && !tool && <button className="ca-primary" disabled={busy} onClick={() => create('client')}>Add client</button>}
         {tool && <button onClick={() => select(0)}>General</button>}
         {!!periods.length && !['Team', 'Services', 'Settings', 'Previous firm chats'].includes(page || '') &&
@@ -331,18 +331,21 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
       {error && !currentEditor && !review && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
       {chat ? <>
-        {!!highlights.length && <details className="attention live-priorities" key={workspace.scope + month} open={!client}>
-          <summary>Needs your attention · {highlights.length} items</summary>
-          {highlights.slice(0, expanded ? undefined : 3).map(i => <button key={i.id} onClick={() => openItem(i)}>
-            <span>{!client && names.get(i.client_id) + ' · '}{i.title}<small>{i.work_month || 'Unassigned'} · {i.status}{i.due && ' · Due ' + dateLabel(i.due)}</small></span>
-            <ChevronRight size={16}/></button>)}
-          {highlights.length > 3 && <button onClick={() => setExpanded(!expanded)}>{expanded ? 'Show less' : 'Show all'}</button>}
-        </details>}
         {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a briefing.</p>}
-        {live ? <div className="workspace-shell personal-chat live-chat">
-          <div className="workspace-chat-area"><ChatWindow key={workspace.scope + "/" + month} workspace={workspace} personalChat draftSuggestion={draft}
-            onDraftConflict={() => { setDraft(null); setDraftConflict(true); }} onDraftSuggestionApplied={() => setDraft(null)} /></div>
-        </div> : <p>Live client conversations are unavailable during simulation.</p>}
+        <div className="ca-chat-layout">
+          {!!clients.length && <WorkOverview key={workspace.scope + '/' + month} client={client} clients={names}
+            teamSize={team.filter(m => !m.archived).length} period={month} today={today}
+            assignee={client?.member_id ? staff.get(client.member_id) : undefined}
+            open={[...open].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
+            documents={scoped.filter(i => i.kind === 'Document')} openItem={openItem}
+            showFiles={() => client ? select(client.id, 'Files') : showTool('Documents')}
+            showPeople={() => client ? select(client.id, 'Details') : showTool('Team')}
+            createTask={() => create('Task')}/>}
+          {live ? <div className="workspace-shell personal-chat live-chat">
+            <div className="workspace-chat-area"><ChatWindow key={workspace.scope + "/" + month} workspace={workspace} personalChat draftSuggestion={draft}
+              onDraftConflict={() => { setDraft(null); setDraftConflict(true); }} onDraftSuggestionApplied={() => setDraft(null)} /></div>
+          </div> : <p>Live client conversations are unavailable during simulation.</p>}
+        </div>
       </> : tool === 'Team' ? <Team register={register} edit={editor => { setError(''); setMemberEditor(editor); }}
         openClient={c => openReview({ client: c })} openItem={item => create(item)}/> :
       tool === 'Services' ? <section className="case-pane ca-team">
