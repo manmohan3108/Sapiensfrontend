@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Original } from './WorkspaceRecords';
 import { dateLabel, type Change, type Client, type Item, type Kind, type Register } from './register';
 
 export type Editor = Kind | Item;
@@ -44,6 +45,14 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
     {item && !editing ? <>
       <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
       <p className="ca-details">{item.details || 'No additional details.'}</p>
+      {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
+        <strong>{index ? 'Previous' : 'Current'} · {file.category}</strong>
+        <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
+          file.covered_to && 'To ' + file.covered_to, 'Confirmed ' + dateLabel(file.confirmed_at)].filter(Boolean).join(' · ')}</small>
+        {file.status === 'unavailable' ? <p role="alert">Original unavailable. This is a historical receipt.</p> :
+          <Original firm={String(register.sapien_id)} reference={file.reference_id} scope={file.source_scope} name={file.name!}/>}
+        {file.status === 'partial' && <small>Partial extraction. Check the original.</small>}
+      </section>)}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
       <footer>
@@ -58,7 +67,8 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
       const fields = new FormData(event.currentTarget);
       const read = (key: string) => String(fields.get(key) || '').trim();
       if (item) {
-        save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
+        save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due'),
+          work_month: item.receipts?.length ? item.work_month : read('work_month') });
         return;
       }
       save({ action: 'item', kind, id: Number(read('client')), title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
@@ -73,7 +83,8 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
           </select></label></>}
           <label>{kind === 'Document' ? 'Document and period' : 'Title'}<input name="title" defaultValue={item?.title} required maxLength={200}
             placeholder={kind === 'Document' ? 'e.g. April bank statement' : undefined} /></label>
-          <label>Work month (optional)<input type="month" name="work_month" defaultValue={item?.work_month ?? month ?? ''} /></label>
+          {item?.receipts?.length ? <p>Linked file period · {item.work_month || 'Unassigned'}</p> :
+            <label>Work month (optional)<input type="month" name="work_month" defaultValue={item?.work_month ?? month ?? ''} /></label>}
           {register.stages[kind].length > 1 && <label>Due date{kind !== 'Compliance' && ' (optional)'}<input name="due" defaultValue={item?.due ?? ''} type="date" required={kind === 'Compliance'} /></label>}
           <label>Details (optional)<textarea name="details" defaultValue={item?.details} rows={4} maxLength={1500}
             placeholder={kind === 'Document' ? 'Where the document is kept or what is missing…' : 'Notes, amounts or reference numbers…'} /></label>

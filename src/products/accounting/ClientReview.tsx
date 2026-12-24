@@ -8,12 +8,10 @@ const empty: ClientInput = {
 };
 export const serviceNames: Record<Service, string> = { bookkeeping: 'Bookkeeping', gst: 'GST' };
 
-function ClientFields({ value, change }: { value: ClientInput; change: (patch: Partial<ClientInput>) => void }) {
+function OptionalFields({ value, change }: { value: ClientInput; change: (patch: Partial<ClientInput>) => void }) {
   const accounts = value.bank_accounts;
   const services = value.services;
   return <>
-    <label>Client or business name<input required maxLength={160} value={value.name} autoComplete="organization"
-      onChange={e => change({ name: e.target.value })} /></label>
     <div className="review-grid">
       <label>Contact person<input maxLength={160} value={value.contact_person} autoComplete="name"
         onChange={e => change({ contact_person: e.target.value })} /></label>
@@ -78,9 +76,13 @@ export function ClientReview({ seed, clients, busy, error, save, close, choose, 
       if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
     }}>
       <div className="review-scroll">
-        <small>Only the client name is required.</small>
         <fieldset disabled={busy}>
-          <ClientFields value={fields} change={patch => setFields({ ...fields, ...patch })}/>
+          <label>Client or business name<input required maxLength={160} value={fields.name} autoComplete="organization"
+            onChange={e => setFields({ ...fields, name: e.target.value })} /></label>
+          <details open={!!client || !!seed.fields}>
+            <summary>More details (optional)</summary>
+            <OptionalFields value={fields} change={patch => setFields({ ...fields, ...patch })}/>
+          </details>
         </fieldset>
       </div>
       {duplicate || stale ? <p role="alert">

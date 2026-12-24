@@ -1,10 +1,10 @@
 # Accounting & CA technical design and UI/UX
 
-**Milestone 1 · Linked General and client conversations · Frozen for manual verification**
+**Milestones 1 and 2 are frozen. Document intake is in progress. The CRM and Team extension, proactive work and voucher preparation are planned.**
 
-23 December 2026 · [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Architecture and ownership](#5-code-ownership) · [Milestone 2 design](#7-milestone-2-design)
+[Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Ownership](#5-code-ownership) · [Client management](#7-milestone-2-design) · [Documents](#8-milestone-3) · [Skills and responsibilities](#9-milestone-4)
 
-Sections 1–6 describe Milestone 1. Section 7 covers Milestone 2, frozen locally pending VM migration and manual verification.
+Sections 1–6 describe the linked conversations foundation. Section 7 covers the lightweight CRM. After section 8, implement the [CRM and Team extension](#crm-and-team-extension), then section 9 and [voucher preparation](#10-milestone-5).
 
 **Outcome** — A CA can manage 30 clients with one Sapien, find outstanding work in General, investigate it in a client conversation and return without losing a draft. All messages here are between the CA and Sapien. A client never receives a chat message.
 
@@ -280,3 +280,105 @@ Awareness selects an offered key. The current ToolWork supplies up to 4 KiB of J
 - Edit ABC, clear an optional field and verify other clients, work periods and chat history remain intact.
 - Check duplicate names, conflicting edits, a lost response and an ID from another firm. No silent overwrite or duplicate client should result.
 - Verify existing manual Files and Work entries, period filters, client links and ordinary chat suggestions still work.
+
+## 8. Milestone 3
+
+### Document understanding and organisation
+
+**Question for the CA** — “Which file did we receive, what does it cover and what is still missing?” Answer in the existing conversation and Files tab. Start with bank statements, sales and purchase registers and GSTR-2B spreadsheets.
+
+**What exists.** Chat accepts up to eight attachments. The Document Engine stores originals, immutable versions, observation times and bounded extractions with source locations and warnings. Conversation retains references. Awareness sees excerpts and can request further evidence through Motor. Accounting already checks the owner and upload destination. Files lists uploads separately from manually tracked requests.
+
+### Flow and ownership
+
+| Step | Shared Sapien capability | Accounting product responsibility |
+|---|---|---|
+| 3A. Receive | Reuse the existing documents API, CSV/XLS/XLSX readers and version references. | Keep the upload destination. Compare realistic anonymised samples with the extracted sheets, rows and warnings before extending readers. |
+| 3B. Identify | Awareness interprets evidence through existing list, inspect and read tools. | Supply document examples and the selected client's masked accounts. Propose a type and optional account and covered dates. Show supporting rows. Ask about ambiguity, conflicting dates or unreadable sections. |
+| 3C. Confirm | Reuse chat suggestions and the existing owner-authorised save path. | Let the CA confirm or correct the proposed association in Files. Show the confirmed result in Files and subsequent register reads. |
+
+**Backend · my-memory-keeper.** Keep the original and extraction in `sapiens/engines/document_engine/`. In `product_experiences/`, extend the register's Document entry with a reference to the exact version and the confirmed attributes needed for retrieval. Reuse its client, status, optional period and edit protection. Keep covered dates distinct from upload time and work period. Link an existing request when the CA identifies it, otherwise allow a standalone file. Keep previous references when a correction supersedes a file.
+
+Use `accounting.py` and `views.py` for register reads and confirmed writes. Recheck the owner, client, source scope, available version and target entry at save time. Use `chat_setup.py` for any necessary read or draft capability through Motor. A proposal never writes. A General upload or conflicting client stays unresolved until the CA chooses the right destination through an authorised flow. Never silently move the original or bypass its access checks.
+
+**Register contract.** On the accounting PUT route, `preview_document` accepts the exact reference ID and source scope and returns selected excerpts, warnings and matching entry IDs without writing. `confirm_document` takes those identifiers, the chosen client, category, optional masked account, coverage and work period. Linking or replacing a request requires its ID and exact update timestamp. General files keep their original scope. A client upload can only be confirmed for that client.
+
+**Duplicates and incomplete evidence.** The shared Document Engine exposes live version headers and the existing byte digest. Accounting compares uploaded bytes with prior confirmed receipts for the selected client. A changed file needs review. Confirmation records the version on an `AccountingReceipt` linked to the existing Document entry, or creates a standalone Received entry. Register reads show the latest receipt first. Corrections retain history. Partial reads require checking the original. Deleted originals remain marked unavailable. Filename, invoice number or overlapping dates alone never establish a duplicate.
+
+**Frontend · Sapiensfrontend.** Reuse `useDocumentAttachments.ts` and `documentService.ts`. In `src/products/accounting/`, use `WorkspaceRecords.tsx`, `AccountingPage.tsx` and `register.ts` to show the original, proposed or confirmed details, warnings and any linked request. Keep review and correction in Files or chat. No extra dashboard, monthly setup or separate upload pipeline.
+
+**Manual acceptance · ABC Electricals.** Upload four files in ABC chat. The November-labelled HDFC statement shows October dates. Ask once and show the source. Confirm October and keep the explicit November request open. Re-select identical bytes under another name and verify no second receipt. Confirm the correct November file and retrieve both originals. A partial read, unrelated client file or absent request must never imply complete or missing work. Receiving a file does not reconcile it.
+
+## CRM and Team extension
+
+Deliver separately after document intake. Keep the owner as the only signed-in operator. An employee is a firm directory record. Adding or assigning Priya grants no access, sends no invitation and creates no Sapien. Rajesh is ABC’s external contact and cannot be selected as an employee.
+
+### Firm and client navigation
+
+| Where | Owner experience |
+|---|---|
+| General and Clients | Search conversations, add a client by name alone or ask for a draft. Open matching records from answers. |
+| Firm tools → Team | Search active or archived members. Add or edit name, role and optional contact details. See assigned clients and open work. Reassign before archiving or explicitly leave work unassigned. Preserve closed work. |
+| Firm tools → Services, All work, Settings | Show supported services and linked clients. Filter existing work by client, assignee, status and due date. Keep firm preferences in Settings. Preserve existing shortcuts. |
+| Client → Details | Group business identity (name, type, GSTIN, PAN, address), contacts (including optional WhatsApp number), services, assignment, masked accounts, Tally company reference and fee agreement. Only name is required. Reveal optional groups when requested. |
+| Client → Chat, Files, Work | Use chat for requests and drafts, Files for originals and Work for tasks, deadlines, observations, communication history, entries and billing handoff. Link related records instead of copying them. |
+
+Replace free text with a searchable **Assigned to** picker including Unassigned and Add team member. Return from inline creation with the member selected and the unsaved client draft intact. Show role or contact to distinguish names. On mobile open one full-screen view at a time. Back restores the initiating view, filters and draft. Use the existing labelled controls and focus behaviour.
+
+### Product implementation
+
+- **Frontend** under `src/products/accounting/` owns navigation in `AccountingPage.tsx`, the picker in `ClientReview.tsx` and work editing, a Team view and typed requests in `register.ts`. Use the same editor for direct entry and chat drafts.
+- **Backend** under `product_experiences/` owns firm members, optional client and work links in `models.py`, validation and register reads/writes in `accounting.py` and the existing owner route in `views.py`. Use stable member IDs scoped to the firm. Reject foreign, archived or stale assignments on new writes. Preserve existing `assigned_to` text for display until the owner explicitly maps or clears it. Never match by name alone. New work can default to the client's assignee. Changing that default leaves existing assignments intact.
+- Keep stable relationships, versions and fields used for filtering explicit. Store new optional profile details as product-validated metadata. Preserve omitted values on edits. The product defines and validates its own keys. Keep sensitive identifiers out of routine chat context.
+- **Sapien** uses existing workspace context, Awareness, Engram and Motor. Accounting supplies scoped summaries and authorised reads through `chat_setup.py`. For “What is Priya handling?” resolve the employee within this firm, clarify ambiguity and read current assignments. Chat proposes changes through existing drafts. The owner confirms through the register. No employee schema, assignment policy or direct product Bus events in core.
+
+**Acceptance.** Add Priya while editing ABC, save, reload and filter All work by Priya. Check that an old free-text assignment remains visible until resolved. Archive Priya after reassigning open work. Closed work retains attribution and another firm's members never appear.
+
+## 9. Milestone 4
+
+### Accounting skills and proactive responsibilities
+
+**Question for the CA** — “Can I teach Sapien how we review client work and ask it to revisit that work at the right time?” A skill explains how to review evidence. A responsibility records what the owner wants revisited and when. Installing a skill grants no access and starts no scheduled reviews.
+
+| Step | Shared Sapien capability | Accounting product responsibility |
+|---|---|---|
+| 4A. Skills | Wire the existing Skill Engine into runtime setup. Reuse its versioned packs, installation, memory and goal attribution. | Own the accounting pack and selection for accounting Sapiens. Cover document recognition, bookkeeping checks, reconciliation principles and when to ask for evidence. Reuse milestone 3 guidance. Keep client facts in the register. |
+| 4B. Responsibilities | Verify Goal and Plan review scheduling, Hold for blocked work and Attention Scheduler admission. Extend only demonstrated gaps in recurrence or pause behaviour. | Offer optional instructions such as a weekly review of outstanding document requests. The CA chooses frequency, time, time zone and scope. |
+| 4C. Review and delivery | Awareness decides what needs attention. Motor executes permitted reads. Reuse Conversation for owner updates and Engram for remembered context. | Supply current requests, confirmed files and client links. Return a consolidated update to General or a client-specific update to its authorised chat. |
+| 4D. Controls | Reuse shared skill and goal management where available. | Keep setup conversational. Show the next review and allow editing, pausing or cancelling from existing controls. Avoid a separate calendar or workflow builder. |
+
+### Runtime boundaries
+
+- **Skills.** `sapiens/engines/skill_engine/` exists but is not registered in `sapiens/orchestrator/setup.py`. Shared setup handles lifecycle and safe repeated installation. Accounting pack content and selection belong in `product_experiences/`. Keep the guidance free of client data and automatic recurring goals. Pausing a responsibility must work independently of skill activation.
+- **Timing.** Reuse the existing Goal or Plan record appropriate to the work. A simple review need not create both. Due work follows Goal/Plan → `AttentionScheduler` → Bus → Awareness. Hold may preserve a blocker such as a promised file. Verify calendar recurrence across restarts and missed runs. No product cron job, direct Bus publishing or per-client polling.
+- **Access.** Current accounting tools require an owner chat. A scheduled review needs a trusted, owner-authorised context derived from the saved responsibility. Shared runtime carries the identity and scope. Accounting rechecks current firm access and exposes only the permitted reads. Never fabricate a chat message or relax the existing chat guard. If permission or data is unavailable, skip the affected work and disclose incomplete coverage.
+- **Delivery.** Verify background delivery to the intended conversation before enabling recurring reviews. Recheck the current register before reporting. Reuse the scheduled occurrence identity to avoid duplicate updates on retry. Prefer one firm review with paged reads over separate model calls for each client. Skip empty reminders and measure cost before expanding frequency.
+
+### ABC Electricals acceptance
+
+1. The CA says Rajesh promised the November statement by Friday. Retain the commitment with ABC and its source. The promise leaves the request open. Avoid a premature follow-up.
+2. The CA requests a weekly review on Monday at 9 am India time. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
+3. Confirm receipt before the next review. Verify the reminder disappears even if an older chat still says the statement is missing. Check pause, cancellation, restart, retry and revoked access. Another firm's data must never appear.
+
+## 10. Milestone 5
+
+### Accounting entry preparation
+
+Start on request with purchase vouchers from confirmed CSV or Excel purchase registers. The CA opens **Work → Accounting entries** or asks in ABC chat. Show supplier, invoice, date, amount and review state in the list. Open one draft with source rows, proposed debit and credit lines, ledger choices, totals and outstanding questions. On mobile stack evidence and lines. Keep Edit, Approve and Reject in the review view. Export approved revisions from the list.
+
+| Step | Shared Sapien capability | Accounting product responsibility |
+|---|---|---|
+| Gather evidence | Document Engine reads the existing version and sections. Motor invokes registered tools. | Check firm, client, confirmed version and selected rows. Use the client's ledger list from an export or CA input. Flag incomplete evidence. |
+| Propose | Awareness uses the installed accounting skill and available evidence to propose classifications and explain uncertainty. | Supply the skill content, ledger choices, draft format and permitted actions. Keep observed values separate from proposed mappings. Ask about missing or ambiguous ledgers. |
+| Validate and review | Chat can open a review using an existing suggestion. | Calculate totals using decimals. Check balance, source totals, ledger validity and possible duplicates. Block approval until resolved. Only the CA can approve or reject a specific version. |
+| Hand off | Reuse ordinary file delivery where available. | Export approved revisions to a reviewable CSV for manual handoff. Record export separately. Tally remains authoritative. Direct posting requires a later authorised connector, duplicate checks and confirmed external voucher ID. |
+
+### Code and data
+
+- **Backend** adds product-owned voucher validation and preparation in `product_experiences/accounting_entries.py`. Persist drafts in product models linked to a client and source version with sheet/row references, invoice identity, date, currency, proposed ledger lines, issues, revision and review decision with actor and time. Keep optional source-specific attributes in validated metadata. Reuse the register owner route for list, review, save, approve, reject and export. Check ownership and revision on each write. Expose reads and preparation through the existing product Motor provider. Approval and export stay owner actions.
+- **Frontend** extends the accounting register types and Work view with a voucher list and editor. Chat and Work open the same record by ID. Show server validation beside the relevant line. Preserve edits on conflict and offer the current revision for comparison.
+- Repeating preparation on the same source and invoice returns the existing draft. Flag a matching supplier and invoice from another source for review within the client and financial year. Preserve both sources. Recheck evidence and duplicate status before approval and export. Changes to amounts, mappings or evidence require a new review. Preserve prior decisions and exports.
+
+**ABC acceptance.** For W-101 with confirmed ₹10,000 purchases and ₹1,800 tax, show ₹11,800 payable to the supplier. Use only CA-confirmed tax treatment and ledger mapping. A repeated row must not produce a second payable. Verify the CA can trace and correct a line, reject an invalid draft, approve a balanced revision and export it without marking it posted.
+
+**Later milestones.** Milestone 6 compares bank, ledger and GST records. Milestone 7 covers client follow-up, delivery approval and billing handoff. Milestone 8 measures pilot value. Keep periods optional. No automatic filing, messaging or posting.
