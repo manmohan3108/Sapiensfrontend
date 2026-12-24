@@ -336,16 +336,26 @@ Replace free text with a searchable **Assigned to** picker including Unassigned 
 
 ## 9. Milestone 4
 
-### Accounting skills and proactive responsibilities
+### Accounting skills, work creation and recurring reviews
 
-**Question for the CA** — “Can I teach Sapien how we review client work and ask it to revisit that work at the right time?” A skill explains how to review evidence. A responsibility records what the owner wants revisited and when. Installing a skill grants no access and starts no scheduled reviews.
+**Question for the CA** — “Can Sapien work out what we need for this client, set it up with my approval and revisit it when asked?” A skill guides what to propose and how to review evidence. A responsibility records what the owner wants revisited and when. Installing a skill grants no access and starts no scheduled reviews.
 
 | Step | Shared Sapien capability | Accounting product responsibility |
 |---|---|---|
 | 4A. Skills | Wire the existing Skill Engine into runtime setup. Reuse its versioned packs, installation, memory and goal attribution. | Own the accounting pack and selection for accounting Sapiens. Cover document recognition, bookkeeping checks, reconciliation principles and when to ask for evidence. Reuse milestone 3 guidance. Keep client facts in the register. |
-| 4B. Responsibilities | Verify Goal and Plan review scheduling, Hold for blocked work and Attention Scheduler admission. Extend only demonstrated gaps in recurrence or pause behaviour. | Offer optional instructions such as a weekly review of outstanding document requests. The CA chooses frequency, time, time zone and scope. |
-| 4C. Review and delivery | Awareness decides what needs attention. Motor executes permitted reads. Reuse Conversation for owner updates and Engram for remembered context. | Supply current requests, confirmed files and client links. Return a consolidated update to General or a client-specific update to its authorised chat. |
-| 4D. Controls | Reuse shared skill and goal management where available. | Keep setup conversational. Show the next review and allow editing, pausing or cancelling from existing controls. Avoid a separate calendar or workflow builder. |
+| 4B. Prepare work | Conversation carries the request. Awareness applies the skill and uses Motor to read the register and offer an editable draft. | Accounting owns service guidance, client facts, draft validation, review UI and confirmed writes to the existing register. |
+| 4C. Responsibilities | Verify Goal and Plan review scheduling, Hold for blocked work and Attention Scheduler admission. Extend only demonstrated gaps in recurrence or pause behaviour. | Offer optional instructions such as a weekly review of outstanding document requests. The CA chooses frequency, time, time zone and scope. |
+| 4D. Review and delivery | Awareness decides what needs attention. Motor executes permitted reads. Reuse Conversation for owner updates and Engram for remembered context. | Supply current requests, confirmed files and client links. Return a consolidated update to General or a client-specific update to its authorised chat. |
+| 4E. Controls | Reuse shared skill and goal management where available. | Keep setup conversational. Show the next review and allow editing, pausing or cancelling from existing controls. Avoid a separate calendar or workflow builder. |
+
+### From client services to confirmed work
+
+1. **Start in chat.** After saving a client with services, offer “Suggest work” as an optional starter in the client chat. The CA can also ask in General or a client chat. Resolve one client and use the requested period if supplied. Ask only for missing information that affects the proposal. Saving a profile triggers no model call or register writes beyond the profile itself.
+2. **Read before proposing.** Accounting supplies the current client, services, accounts, work and confirmed evidence through workspace context and `read_register`. Page through relevant records, including finished work, before claiming something is missing. The product skill explains likely tasks and supporting documents by service. Respect firm instructions, combine overlapping needs across services and ask who will supply uncertain items. Never infer a missing file from a service alone.
+3. **Review once.** In `product_experiences/chat_setup.py`, register a draft-only Motor tool alongside the existing client review tool. Use the existing workspace action data to carry client ID, register revision and proposed Task or Document rows with a short reason each. In `src/products/accounting/AccountingPage.tsx` open a single editable review from the chat suggestion. Show client, optional period and reasons. Let the owner edit, deselect, cancel or choose **Create selected**. Keep **New task** and **Track document** available independently, including when skills are unavailable.
+4. **Save through Accounting.** Extend `register.ts` and the existing accounting PUT route with a confirmed selection of ordinary register items for one client. In `accounting.py`, recheck ownership, client, revision, current work and receipts under the existing firm lock. Reuse item validation and creation in one transaction. Reject a stale review and offer a refreshed proposal. Repeated confirmation must never duplicate work. Return the saved IDs and updated register. Show tasks as Open in Work and explicit document requests as Missing in Files. A proposal, dismissal or scheduled review alone creates neither.
+
+Keep service rules and writes in Accounting. Shared engines need no knowledge of GST, bank accounts or register statuses. No separate task store, monthly setup, product scheduler or new engine.
 
 ### Runtime boundaries
 
@@ -356,9 +366,11 @@ Replace free text with a searchable **Assigned to** picker including Unassigned 
 
 ### ABC Electricals acceptance
 
-1. The CA says Rajesh promised the November statement by Friday. Retain the commitment with ABC and its source. The promise leaves the request open. Avoid a premature follow-up.
-2. The CA requests a weekly review on Monday at 9 am India time. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
-3. Confirm receipt before the next review. Verify the reminder disappears even if an older chat still says the statement is missing. Check pause, cancellation, restart, retry and revoked access. Another firm's data must never appear.
+1. Start with ABC, Bookkeeping, GST and HDFC ending 4812, with no manual work. Ask for November 2026. Expect a bookkeeping review task, HDFC statement, purchase and sales registers and a conditional GSTR-2B suggestion. Cancel and verify nothing was saved.
+2. Reopen, remove GSTR-2B because the firm will obtain it, edit the task and approve once. Expect one Open task and three Missing requests. Retry the same approval and ask again. Neither should duplicate the records. Confirm a purchase register, then check it is excluded from new requests. Verify a pre-existing manual request is respected, a stale proposal requires review and manual creation still works without the skill.
+3. The CA says Rajesh promised the November statement by Friday. Retain the commitment with ABC and its source. The promise leaves the request open. Avoid a premature follow-up.
+4. The CA requests a weekly review on Monday at 9 am India time. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
+5. Confirm receipt before the next review. Verify the reminder disappears even if an older chat still says the statement is missing. Check pause, cancellation, restart, retry and revoked access. Another firm's data must never appear.
 
 ## 10. Milestone 5
 

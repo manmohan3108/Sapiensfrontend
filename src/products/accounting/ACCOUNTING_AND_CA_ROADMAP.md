@@ -36,7 +36,7 @@ Keep **Chat, Details, Files and Work** accessible from the client header. On mob
 | 2. Lightweight CRM | Save a client by name. Optionally add contact details, services, assignment and masked accounts. Use one form for direct entry and chat drafts. | The CA can review, save and edit ABC without creating work. Duplicate names and stale edits cannot overwrite a profile. |
 | 3. [Document understanding and organisation](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#8-milestone-3) | Use chat uploads and Files to identify, confirm and retrieve client documents. Start with CSV and Excel. | The CA can resolve a mislabelled statement, recognise an exact repeat and retrieve the correct original. Only an explicit request can be marked missing. |
 | [CRM and Team extension](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#crm-and-team-extension) | After milestone 3, extend the existing register and firm tools. Manage internal employees and optional client and work assignments. | Add Priya from ABC’s form, find her work across clients, reassign it and archive her without losing history or granting login access. |
-| 4. [Accounting skills and proactive responsibilities](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#9-milestone-4) | Install accounting guidance and let the CA request, change or pause recurring reviews. | One authorised Monday review produces a useful firm update in General. Early, repeated and stale reminders are suppressed. |
+| 4. [Accounting skills, work creation and recurring reviews](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#9-milestone-4) | Use client services and existing evidence to propose tasks and document requests in chat. Create only what the CA approves. Manual entry and scheduled reviews are optional. | Starting with no manual entries, the CA can approve a tailored list once, see it in Work and Files and opt into a Monday review without duplicate reminders. |
 | 5. [Accounting entry preparation](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#10-milestone-5) | Start with structured purchase data. Suggest ledgers, prepare balanced vouchers and show evidence. Let the CA edit, approve or reject and export approved entries. | ABC’s W-101 yields one reviewable voucher. A duplicate, unresolved ledger or imbalance blocks approval. Export does not imply Tally posting. |
 | 6. Discrepancy review | Import existing reconciliation results first. Where needed, compare bank and ledger entries or purchases and GSTR-2B using deterministic calculations. Sapien explains the differences and groups questions by recipient. | The CA can trace each flagged amount to its source, distinguish possible matches from confirmed ones and identify who needs to act. |
 | 7. Follow-up and delivery approval | Prepare one editable request per client. Track replies, promises and unresolved issues. Show the partner a versioned summary with evidence. Record approval, delivery and billing separately. | A promise never closes an issue. New evidence reopens affected work. Only confirmed delivery leads to a fee handoff. Filing and payment require their own evidence. |
@@ -48,9 +48,10 @@ For milestone 2, add ABC Electricals from General or the client form. Confirm Ra
 
 ### Milestones 3 and 4
 
-1. **Receive and confirm.** The CA uploads four files in ABC chat. The HDFC statement covers October despite its November label. Sapien shows the evidence and asks the CA. The CA keeps it under October. The existing November request stays open.
-2. **Remember and revisit.** The CA says Rajesh promised the statement on Friday and requests a Monday 9 am review of all clients. If still outstanding after Friday, ABC appears in the next General update. Sapien never contacts Rajesh on its own.
-3. **Use fresh evidence.** Once the CA confirms the November statement against the request, the next review omits that missing-file reminder. Neither receipt nor a promise proves reconciliation.
+1. **Plan from services (milestone 4).** In ABC chat the CA asks “What do we need for November?” Sapien uses Bookkeeping, GST and HDFC ending 4812 to suggest a bookkeeping review task and requests for the statement, purchase and sales registers, and GSTR-2B if relevant. Explain each suggestion. The CA can remove GSTR-2B if the firm will retrieve it, edit the rest and confirm once. Work shows the task and Files shows three requests. Saving a client alone creates nothing. The CA can still use New task or Track document at any time.
+2. **Receive and confirm.** The CA uploads four files in ABC chat. The HDFC statement covers October despite its November label. Sapien shows the evidence and asks the CA. The CA keeps it under October. The existing November request stays open.
+3. **Remember and revisit.** The CA says Rajesh promised the statement on Friday and requests a Monday 9 am review of all clients. If still outstanding after Friday, ABC appears in the next General update. Sapien never contacts Rajesh on its own.
+4. **Use fresh evidence.** Once the CA confirms the November statement against the request, the next review omits that missing-file reminder. Neither receipt nor a promise proves reconciliation.
 
 ### Milestone 5 · Prepare entries
 
@@ -70,7 +71,7 @@ Use November 2026 as the first fictional case. These are expected outcomes for m
 
 ## Build, reuse or defer
 
-Defer recurring checklists and automatic month creation until interviews and actual document intake show which work repeats. The existing register owns client profiles. No separate CRM integration is required.
+Keep work creation separate from scheduling. An authorised recurring review may suggest new work, but never silently creates monthly checklists or sends client messages. The existing register owns client profiles. No separate CRM integration is required.
 
 | Capability | First release | Later, if justified |
 |---|---|---|

@@ -11,6 +11,9 @@ import { fileDraft, reviewSeed, type FileDraft, type ReviewSeed } from './regist
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
+import type { Sapiens } from '../../app/types/sapiensTypes';
+import { useSapienActivity } from '../../app/hooks/useSapienActivity';
+import { SapienActivityActions } from '../../app/components/customer/SapienActivityControl';
 import { SapiensPresence } from '../../app/components/customer/SapiensPresence';
 import { ConversationDirectory, initials } from './ConversationDirectory';
 import { Archive, Attachments } from './WorkspaceRecords';
@@ -32,7 +35,8 @@ export default function AccountingPage() {
   return firm ? <FirmWorkspace key={firm.id} firm={firm} /> : null;
 }
 
-function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationEnabled?: boolean; activityUnavailableReason?: string | null } }) {
+function FirmWorkspace({ firm }: { firm: Sapiens }) {
+  const activity = useSapienActivity(firm, true);
   const [route, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -285,6 +289,7 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
         }}>
           <summary aria-label="Firm tools" title="Firm tools"><Ellipsis/></summary>
           <div>
+            <SapienActivityActions sapien={firm} controller={activity} compact primaryOnly hidePausedHelp />
             {pages.map(view => <button key={view} onClick={() => showTool(view)}>{view}</button>)}
             <button disabled={busy} onClick={() => { if (menu.current) menu.current.open = false; void update(); }}>Refresh</button>
             <Link to="/integrations">Integrations</Link>

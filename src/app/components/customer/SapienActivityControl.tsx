@@ -16,8 +16,9 @@ export function SapienActivityControl({ sapien, refreshOnMount = false, onActivi
 }
 
 /** The owner keeps activity requests alive independently of where controls are displayed. */
-export function SapienActivityActions({ sapien, controller, compact = false, hidePausedHelp = false, secondaryUnderMore = false, extraActions, dismissMoreOnOutside = false }: {
+export function SapienActivityActions({ sapien, controller, compact = false, hidePausedHelp = false, primaryOnly = false, secondaryUnderMore = false, extraActions, dismissMoreOnOutside = false }: {
   sapien: Sapiens; controller: ReturnType<typeof useSapienActivity>; compact?: boolean; hidePausedHelp?: boolean; secondaryUnderMore?: boolean;
+  primaryOnly?: boolean;
   extraActions?: ReactNode;
   dismissMoreOnOutside?: boolean;
 }) {
@@ -83,15 +84,15 @@ export function SapienActivityActions({ sapien, controller, compact = false, hid
         onClick={() => activity ? void setActivity(state === 'active' ? 'paused' : 'active') : refresh()}>
         <Icon size={15} aria-hidden="true" /><span>{label}</span>
       </RateLimitButton>
-      {!secondaryUnderMore && secondary}
+      {!primaryOnly && !secondaryUnderMore && secondary}
     </div>}
-    {secondaryUnderMore ? <>
+    {!primaryOnly && (secondaryUnderMore ? <>
       <button type="button" className="sapien-activity-button sapien-directory-more" aria-expanded={moreOpen}
         aria-controls={moreId} onClick={() => setMoreOpen(open => !open)}>
         More<span aria-hidden="true">{moreOpen ? '−' : '+'}</span><span className="sr-only"> actions for {sapien.name}</span>
       </button>
       <div id={moreId} className="sapien-directory-more-content" hidden={!moreOpen}>{secondary}{schedule}<p>{explanation}</p>{extraActions}</div>
-    </> : schedule}
+    </> : schedule)}
     <span id={helpId} className={!secondaryUnderMore && showHelp ? 'sapien-activity-help' : 'sr-only'}>{explanation}</span>
     {error && <p className="sapien-activity-error" role="alert">{error}</p>}
     <span className="sr-only" role="status">{notice}</span>
