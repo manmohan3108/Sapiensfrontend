@@ -7,6 +7,33 @@
 .ca-live .firm-bar details>div { min-width:205px; max-height:70dvh; overflow:auto; }
 .ca-live .firm-bar details button { min-height:44px; }
 .ca-live .case-pane { flex:1; }
+.client-review header,.client-review footer { padding:10px 20px; }
+.client-defaults dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; }
+.client-defaults dd { overflow-wrap:anywhere; }
+.ca-live .client-review[open] {
+  display:flex; flex-direction:column; width:min(580px,96vw); padding:0; overflow:hidden;
+}
+.client-review form { min-height:0; display:flex; flex-direction:column; }
+.client-review .review-scroll { overflow:auto; overscroll-behavior:contain; padding:16px 20px; min-height:0; }
+.client-review .review-grid,.client-review .review-account {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px;
+}
+.client-review .review-account { grid-template-columns:minmax(0,1fr) 104px auto; align-items:end; }
+.client-review .review-services { display:flex; align-items:center; margin-top:18px; flex-wrap:wrap; gap:18px; }
+.client-review .review-services label { display:flex; align-items:center; min-height:44px; gap:8px; margin:0; }
+.client-review .review-services input[type=checkbox] { width:18px; height:18px; padding:0; }
+.client-review p { overflow-wrap:anywhere; }
+.client-review form>p[role=alert] { color:var(--sp-warning); margin:6px 20px; }
+.client-review footer { margin:0; border-top:1px solid var(--sp-line); padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+.ca .client-review button:disabled { cursor:default; }
+@media (max-width:600px) {
+  .ca-live .client-review[open] {
+    width:100%; max-width:100%; margin:auto 0 0; max-height:96dvh; border-radius:16px 16px 0 0;
+  }
+  .client-review .review-grid { grid-template-columns:minmax(0,1fr); }
+  .client-review header,.client-review footer,.client-review .review-scroll { padding-inline:12px; }
+  .ca-live .client-review footer button { flex:1; min-height:44px; padding-inline:5px; }
+}
 .ca-live .case-pane nav button, .ca-live button.file-link { min-height:44px; }
 .ca-live .case-pane nav button:disabled { opacity:.5; cursor:default; }
 .ca-live .case-pane summary { min-height:44px; padding-block:12px; }

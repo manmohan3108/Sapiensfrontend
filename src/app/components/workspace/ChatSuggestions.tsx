@@ -7,7 +7,7 @@ export type ChatWorkspace = {
   empty: string;
   itemLabel: (id: number) => string | undefined;
   openItem: (id: number) => void;
-  actions: Record<string, { label: string; open: () => void }>;
+  actions: Record<string, { label: string; open: (data?: unknown) => void }>;
   starters: ChatSuggestion[];
 };
 
@@ -25,9 +25,9 @@ export function ChatSuggestions({ workspace, latest, ask }: {
   if (!choices.length) return null;
   return <div key={latest?.id} role="group" aria-label="Suggested next steps"
     className="flex min-w-0 gap-2 overflow-x-auto p-1">
-    {choices.slice(0, 3).map(({ action, question }) => <button type="button" key={action + question}
+    {choices.slice(0, 3).map(({ action, question, data }) => <button type="button" key={action + question}
       className="min-h-11 max-w-full shrink-0 [overflow-wrap:anywhere] rounded-2xl border border-sp-line px-3 py-1 text-left text-sm text-sp-ink hover:bg-sp-panel focus-visible:outline-2"
-      onClick={() => action === 'ask' ? ask(question) : actions[action].open()}>
+      onClick={() => action === 'ask' ? ask(question) : actions[action].open(data)}>
       {action === 'ask' ? question : actions[action].label}
     </button>)}
   </div>;

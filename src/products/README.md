@@ -45,6 +45,11 @@ owner-only register. General and individual clients use separate server-bound
 conversations, linked through the register. Earlier firm conversations remain read-only under Firm tools, with
 20 chats per page. The selected work month follows navigation across General,
 clients and register views. Uploads remain visible across work months.
+Add client, Edit details and Review client open the same profile form.
+Only a name is required. Chat can propose changes for explicit review.
+Saving a profile leaves manual work and the selected period unchanged.
+Switching to a duplicate client requires confirmation before discarding edits.
+
 ChatWindow submits the selected scope and optional work month. The server
 supplies counts for up to 100 clients and 20 detailed open items. The latest
 matching reply can offer up to three suggested actions or editable questions.

@@ -5,6 +5,8 @@ import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestio
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
+import { ClientReview, serviceNames } from './ClientReview';
+import { reviewSeed, type ReviewSeed } from './register';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
@@ -41,6 +43,8 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
   const params = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const [register, setRegister] = useState<Register>();
   const [editor, setEditor] = useState<Editor>();
+  const [review, setReview] = useState<ReviewSeed>();
+  const [refreshRequired, setRefreshRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -101,16 +105,31 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
       const result = await loadRegister(firm.id, controller.signal, change);
       if (controller.signal.aborted) return;
       setRegister(result);
+      setRefreshRequired(false);
       if (!change) return;
       setEditor(undefined);
       setSearch(''); setStatus('');
-      if (change.action === 'client') {
-        const added = result.clients.find(c => c.name === change.name);
-        if (added) { setQuery(''); select(added.id, 'Chat', ''); }
+      setReview(undefined);
+      if (change.action === 'client' || change.action === 'update_client') {
+        const id = result.client_id!;
+        setQuery('');
+        select(id, change.action === 'client' ? 'Chat' : 'Details', month);
       } else if (change.action === 'item') {
         select(change.id, change.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(change.kind) ? 'Work' : 'Details', change.work_month);
       } else if (itemId) closeRecord(change.action === 'edit' ? change.work_month : month);
     } catch (caught) {
+      if (review && change && !controller.signal.aborted) {
+        try {
+          const current = await loadRegister(firm.id, controller.signal);
+          if (!controller.signal.aborted) setRegister(current);
+        } catch {
+          if (!controller.signal.aborted) {
+            setRefreshRequired(true);
+            setError('Save unconfirmed. Refresh the register before trying again.');
+          }
+          return;
+        }
+      }
       if (!controller.signal.aborted) setError(caught instanceof Error && caught.name === 'Error'
         ? caught.message : 'Could not confirm the update. Refresh the register before trying again.');
     } finally {
@@ -118,10 +137,10 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
     }
   }
   useEffect(() => {
-    const refresh = () => { if (!editor && !itemId) void update(); };
+    const refresh = () => { if (!editor && !itemId && !review) void update(); };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [editor, itemId, firm.id]);
+  }, [editor, itemId, review, firm.id]);
   useEffect(() => { if (general) void update(); }, [general]);
   useEffect(() => {
     void update();
@@ -154,7 +173,16 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
   const match = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
   const visible = rows.filter(item => (!status || status === item.status) && match([names.get(item.client_id), item.title, item.details, item.kind].join(' ')));
   const people = clients.filter(c => match(c.name + ' ' + c.email));
-  const create = (value: Editor) => { if (pending.current) return; setError(''); setEditor(value); };
+  const openReview = (seed: ReviewSeed) => {
+    if (pending.current) return;
+    setError(''); setReview(seed);
+    if (refreshRequired) void update();
+  };
+  const create = (value: Editor | 'client') => {
+    if (pending.current) return;
+    if (value === 'client') { openReview({}); return; }
+    setError(''); setEditor(value);
+  };
   const ask = (followUp: boolean) => {
     setDraftConflict(false);
     setDraft(briefing(client, followUp ? missing : client || directory ? open : visible, followUp, names));
@@ -179,13 +207,17 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
     work: { label: 'View tasks', open: () => showTool('Tasks') },
     approvals: { label: 'Review approvals', open: () => showTool('Approvals') },
   };
+  actions.review_client = { label: 'Review client', open: data => {
+    const seed = reviewSeed(data, clients, client);
+    openReview(seed ?? { client });
+  } };
   for (const { id, name } of clients) {
     actions['documents:' + id] = { label: 'View files for ' + name, open: () => select(id, 'Files') };
     actions['work:' + id] = { label: 'View work for ' + name, open: () => select(id, 'Work') };
   }
   const workspace: ChatWorkspace = {
     scope: client ? 'accounting:' + client.id : 'accounting', month,
-    revision: clients.length + '/' + (items[0]?.updated_at ?? ''),
+    revision: register.revision,
     empty: client ? 'Ask about ' + client.name + ' or add work to get started.' :
       clients.length ? 'Ask about pending work across your firm.' : 'Start by adding your first client.',
     itemLabel: id => {
@@ -246,12 +278,12 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
           <select aria-label="Work period" value={month} onChange={e => tool
             ? showTool(tool, e.target.value) : select(client?.id || 0, tab, e.target.value)}>
             <option value="">All periods</option>
-            {periods.map(m => <option key={m} value={m}>{new Date(m + '-01T12:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'})}</option>)}
+            {periods.map(m => <option key={m} value={m}>{dateLabel(m)}</option>)}
           </select>}
       </header>
       {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
-      {error && !currentEditor && <p role="alert">Register may be out of date. {error}</p>}
+      {error && !currentEditor && !review && <p role="alert">Register may be out of date. {error}</p>}
       {chat ? <>
         {!!highlights.length && <details className="attention live-priorities" key={workspace.scope + month} open={!client}>
           <summary>Needs your attention · {highlights.length} items</summary>
@@ -267,7 +299,16 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
         </div> : <p>Live client conversations are unavailable during simulation.</p>}
       </> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
         <div className="case-pane" key={workspace.scope + tab + page + month}>
-          {client && tab === 'Details' && <dl><div><dt>Client</dt><dd>{client.name}</dd></div><div><dt>Email</dt><dd>{client.email || 'Not provided'}</dd></div></dl>}
+          {client && tab === 'Details' && <section className="client-defaults">
+            <div className="ca-toolbar"><h2>Client details</h2>
+              <button disabled={busy} onClick={() => openReview({ client })}>Edit details</button></div>
+            <dl>{[
+              ['Services', client.services.map(code => serviceNames[code]).join(', ')],
+              ['Contact', client.contact_person], ['Email', client.email], ['Phone', client.phone],
+              ['Assigned to', client.assigned_to],
+              ['Accounts', client.bank_accounts.map(a => a.bank + ' ••' + a.last4).join(', ')],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
+          </section>}
           {tab === 'Files' && client && live && <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope}/>}
           {!client && page === 'Documents' && live && <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope}/>}
           <div className="ca-toolbar">
@@ -307,6 +348,11 @@ function FirmWorkspace({ firm }: { firm: { id: string; name: string; simulationE
         </section>
         </div>}
     </main>
+    {review && <ClientReview key={review.client ? review.client.id + ':' + review.client.version : 'new'} seed={review} clients={clients}
+      refresh={refreshRequired ? () => void update() : undefined}
+      busy={busy} error={error} save={change => void update(change)}
+      close={() => { setReview(undefined); setError(''); }}
+      choose={existing => openReview({ client: existing })}/>}
     {currentEditor && <EntryDialog editor={currentEditor} client={selected} month={month} register={register}
       close={() => closeRecord()}
       save={change => void update(change)} busy={busy} error={error}/>}

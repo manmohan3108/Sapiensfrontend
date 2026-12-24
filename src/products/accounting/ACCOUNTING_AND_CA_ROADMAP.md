@@ -1,17 +1,18 @@
 # Accounting & CA product roadmap
 
-[Milestone 1 technical design and UI/UX](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md)
+[Technical design and UI/UX](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md)
 
 **First release goal** — Help a small Indian CA firm close a month of bookkeeping. Sapien checks what arrived, identifies discrepancies, prepares client questions and gives the CA a review list linked to the evidence.
 
-**Milestone 1 is frozen for manual verification.** The live product has one General conversation and one linked conversation per client. Start with fictional data. Validate the workflow with firms before investing in integrations.
+**Milestones 1 and 2 are frozen.** The live product has one General conversation and one linked conversation per client. Start with fictional data. Validate the workflow with firms before investing in integrations.
 
 ## Where we are
 
 | Area | Current state |
 |---|---|
-| Live product at `/accounting` | Owner-only client register, work entries, deadlines and manual status changes. Separate General and client threads implemented locally. Manual verification and deployment pending. |
-| Shared suggestions | Implemented locally, pending manual verification and deployment. Awareness can return up to three suggestions with a reply. The selected scope supplies up to 100 client names and 20 open items with totals. This snapshot cannot establish completeness. |
+| Live product at `/accounting` | Owner-only client register, work entries, deadlines and manual status changes. General and individual client conversations share the register. |
+| Shared suggestions | Awareness can return up to three suggestions with a reply. The selected scope supplies up to 100 client names and 20 open items with totals. This snapshot cannot establish completeness. |
+| Client management | Frozen locally, pending VM migration and manual verification. Add or edit profiles from a form or a chat draft. |
 | Live monthly close | Planned. Document verification, discrepancy tracking and the complete review workflow remain open. |
 
 The earlier **suggestions Phase 2** covered AI-generated suggestions. The milestones below cover the **Accounting & CA product**. Proactive suggestions are a later enhancement.
@@ -27,13 +28,17 @@ Keep **Chat, Details, Files and Work** accessible from the client header. On mob
 | Order | What to build | Ready to move on when |
 |---|---|---|
 | 1. Linked conversations | Bind each thread to the firm and selected client. Keep history, uploads, drafts and replies attached to their original conversation. Use normal Awareness and Engram with subject and period metadata. | ABC is the default in ABC chat. Comparing ABC and XYZ preserves attribution even for identical amounts. General opens the correct record and month. Another firm's client is refused. Verify before using real data. |
-| 2. Monthly client file | Extend the register with services, expected documents, accounts, responsible person and period. Let the CA create a client from chat or a form and confirm the proposed checklist. | Repeating setup creates no duplicates. December starts fresh, while unfinished November work remains visible. |
+| 2. Lightweight CRM | Save a client by name. Optionally add contact details, services, assignment and masked accounts. Use one form for direct entry and chat drafts. | The CA can review, save and edit ABC without creating work. Duplicate names and stale edits cannot overwrite a profile. |
 | 3. Document intake | Accept batches of CSV and Excel files. Preserve originals, versions, import dates and source rows. Check client, account, period, duplicates and missing files. Queue ambiguous inputs for review. | A mislabelled statement stays unresolved until the correct version arrives. Repeated uploads leave totals unchanged. |
 | 4. Discrepancy review | Import existing reconciliation results first. Where needed, compare bank and ledger entries or purchases and GSTR-2B using deterministic calculations. Sapien explains the differences and groups questions by recipient. | The CA can trace each flagged amount to its source, distinguish possible matches from confirmed ones and identify who needs to act. |
 | 5. Follow-up and approval | Prepare one editable request per client. Track replies, promises and unresolved issues. Show the partner a versioned summary with evidence. Record approval, delivery and billing separately. | A promise never closes an issue. New evidence reopens affected work. Only confirmed delivery leads to a fee handoff. Filing and payment require their own evidence. |
 | 6. Paid pilot | Compare against the firm's existing process, including its current automation. Measure time and cost per client and per firm. | A firm agrees to pay a price supported by measured savings and sustainable operating cost. Expand only the integrations that remove demonstrated bottlenecks. |
 
 ## ABC Electricals walkthrough
+
+For milestone 2, add ABC Electricals from General or the client form. Confirm Rajesh as contact, Priya as assignee, bookkeeping and GST as services and HDFC ending 4812. Open Details to make corrections. No period is required. Existing work can still be filtered by month.
+
+### Future pilot scenarios
 
 Use November 2026 as the first fictional case. These are expected outcomes for manual review, not hardcoded product rules.
 
@@ -47,6 +52,8 @@ Use November 2026 as the first fictional case. These are expected outcomes for m
 | Partner asks whether to bill | Show blockers first. After approval and confirmed delivery, prepare the agreed ₹4,500 fee for the existing billing system. |
 
 ## Build, reuse or defer
+
+Defer recurring checklists and automatic month creation until interviews and actual document intake show which work repeats. The existing register owns client profiles. No separate CRM integration is required.
 
 | Capability | First release | Later, if justified |
 |---|---|---|

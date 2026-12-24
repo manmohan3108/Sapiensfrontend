@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { dateLabel, type Change, type Client, type Item, type Kind, type Register } from './register';
 
-export type Editor = 'client' | Kind | Item;
+export type Editor = Kind | Item;
 const labels: Record<Kind, string> = {
   Task: 'New task', Compliance: 'Add deadline', Document: 'Track a document',
   Record: 'Add accounting record', Communication: 'Log communication', Observation: 'Save observation',
@@ -12,27 +12,35 @@ const actions: Record<string, string> = {
   Approved: 'Approve', Completed: 'Mark completed',
 };
 
-export function EntryDialog({ editor, client, register, save, close, busy, error, month }: {
-  month?: string;
-  editor: Editor; client?: Client; register: Register; save: (change: Change) => void;
-  close: () => void; busy: boolean; error: string;
+export function AccountingDialog({ title, busy, close, children, className = '' }: {
+  title: string; busy: boolean; close: () => void; children: ReactNode; className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const item = typeof editor === 'object' ? editor : null;
-  const [editing, setEditing] = useState(false);
-  const [kind, setKind] = useState<Kind>(item ? item.kind : typeof editor === 'string' && editor !== 'client' ? editor : 'Task');
-  const stages = item ? register.stages[item.kind] : [];
-  const index = item ? stages.indexOf(item.status) : -1;
-  const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
     return () => element.close();
   }, []);
-  return <dialog className="ca-dialog" aria-labelledby="ca-editor-title" ref={dialog}
+  return <dialog className={'ca-dialog ' + className} aria-labelledby="ca-editor-title" ref={dialog}
     onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
-    <header><h2 id="ca-editor-title">{editing ? 'Edit entry' : item ? item.title : editor === 'client' ? 'Add client' : labels[kind]}</h2>
+    <header><h2 id="ca-editor-title">{title}</h2>
       <button type="button" disabled={busy} aria-label="Close" onClick={close}><X size={18} /></button></header>
+    {children}
+  </dialog>;
+}
+
+export function EntryDialog({ editor, client, register, save, close, busy, error, month }: {
+  month?: string;
+  editor: Editor; client?: Client; register: Register; save: (change: Change) => void;
+  close: () => void; busy: boolean; error: string;
+}) {
+  const item = typeof editor === 'object' ? editor : null;
+  const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState<Kind>(typeof editor === 'string' ? editor : editor.kind);
+  const stages = item ? register.stages[item.kind] : [];
+  const index = item ? stages.indexOf(item.status) : -1;
+  const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
+  return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
     {item && !editing ? <>
       <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
       <p className="ca-details">{item.details || 'No additional details.'}</p>
@@ -53,14 +61,9 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
         save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
         return;
       }
-      save(editor === 'client' ? { action: 'client', name: read('name'), email: read('email') }
-        : { action: 'item', kind, id: Number(read('client')), title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
+      save({ action: 'item', kind, id: Number(read('client')), title: read('title'), details: read('details'), due: read('due'), work_month: read('work_month') });
     }}>
       <fieldset disabled={busy}>
-        {editor === 'client' ? <>
-          <label>Client or business name<input name="name" required maxLength={160} autoComplete="off" /></label>
-          <label>Contact email (optional)<input name="email" type="email" maxLength={254} autoComplete="off" /></label>
-        </> : <>
           {item ? <p>{client?.name} · {kind}</p> : <><label>Client<select name="client" required defaultValue={client?.id ?? ''}>
             <option value="" disabled>Choose a client</option>
             {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -74,10 +77,9 @@ export function EntryDialog({ editor, client, register, save, close, busy, error
           {register.stages[kind].length > 1 && <label>Due date{kind !== 'Compliance' && ' (optional)'}<input name="due" defaultValue={item?.due ?? ''} type="date" required={kind === 'Compliance'} /></label>}
           <label>Details (optional)<textarea name="details" defaultValue={item?.details} rows={4} maxLength={1500}
             placeholder={kind === 'Document' ? 'Where the document is kept or what is missing…' : 'Notes, amounts or reference numbers…'} /></label>
-        </>}
-        <footer><button type="button" onClick={close}>Cancel</button><button className="ca-primary">{busy ? 'Saving…' : editor === 'client' ? 'Add client' : 'Save entry'}</button></footer>
+        <footer><button type="button" onClick={close}>Cancel</button><button className="ca-primary">{busy ? 'Saving…' : 'Save entry'}</button></footer>
       </fieldset>
     </form>}
     {error && <p role="alert">{error}</p>}
-  </dialog>;
+  </AccountingDialog>;
 }

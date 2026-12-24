@@ -2,13 +2,13 @@
 
 **Milestone 1 · Linked General and client conversations · Frozen for manual verification**
 
-23 December 2026 · [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Architecture and ownership](#5-code-ownership) · [Milestone 2 discussion](#7-milestone-2-discussion)
+23 December 2026 · [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Architecture and ownership](#5-code-ownership) · [Milestone 2 design](#7-milestone-2-design)
 
-Sections 1–6 describe the local implementation and its release criteria. Section 7 is a proposal for discussion. It does not change milestone 1.
+Sections 1–6 describe Milestone 1. Section 7 covers Milestone 2, frozen locally pending VM migration and manual verification.
 
 **Outcome** — A CA can manage 30 clients with one Sapien, find outstanding work in General, investigate it in a client conversation and return without losing a draft. All messages here are between the CA and Sapien. A client never receives a chat message.
 
-**Status** — Implemented locally, pending VM migrations and manual verification. General and the client chats share one Sapien's Awareness and Engram. The selected client and period guide reasoning. The firm owner can compare clients without switching threads. A file stays with its original upload destination. Deleting it does not erase historical messages, results or learned memories.
+**Status** — Milestone 1 is deployed. Manual verification remains pending. General and the client chats share one Sapien's Awareness and Engram. The selected client and period guide reasoning. The firm owner can compare clients without switching threads. A file stays with its original upload destination. Deleting it does not erase historical messages, results or learned memories.
 
 ## 1. Product boundaries
 
@@ -159,7 +159,7 @@ For reply links, let Awareness select an existing evidence handle. Resolve it se
 
 ## 5. Code ownership
 
-**The product decides what the CA can see and do. Shared engines decide how to reason, communicate and execute an authorised capability.** One Sapien keeps its identity across General and client chats. A new service, checklist rule or accounting action should require changes only in the product code and its data.
+**The product decides what the CA can see and do. Shared engines decide how to reason, communicate and execute an authorised capability.** One Sapien keeps its identity across General and client chats. A new service or accounting action should require changes only in the product code and its data.
 
 ### How the boundary works today
 
@@ -170,7 +170,7 @@ For reply links, let Awareness select an existing evidence handle. Resolve it se
 | Motor | `sapiens/engines/motor_engine/` runs registered local providers with normal schema validation, result retention and activity reporting. Workspace requests can only call their registered providers. | `chat_setup.py` defines the permitted register and document reads and checks owner access. Comparison suggestions open Files or Work by client ID. Forms remain in the selected client. |
 | Conversation | `sapiens/engines/conversation_engine/` handles routing, message versions, reply links and delivery. It invokes the supplied validator and preserves the scope. | The product defines General and client access, interprets work periods and decides which confirmed records may be shared. It never duplicates the transcript or implements its own editing system. |
 | Memory and tools | Standard Engram ingestion and recall preserve source context. One document engine serves the Sapien across conversations. | The product verifies subject and period, permits register and document reads, and rechecks access to comparison targets. |
-| Skill Engine | `sapiens/engines/skill_engine/` manages pack installation, lifecycle and attribution through memories and goals. | Product authors own reusable accounting guidance and pack selection. Client facts, permissions and executable checklist rules stay in the register and product services. No accounting pack is required for milestone 1. |
+| Skill Engine | `sapiens/engines/skill_engine/` manages pack installation, lifecycle and attribution through memories and goals. | Product authors own reusable accounting guidance and pack selection. Client facts and permissions stay in the register and product services. No accounting pack is required for client management. |
 | Frontend | Shared chat displays supported suggestions, tracks submissions and restores conversation state. | `src/products/accounting/` owns labels, available actions, form fields, register navigation and the meaning of each record. |
 
 **Scope example.** For `accounting:17` the backend resolves `workspace_subject` to `{"type":"client","id":17,"name":"ABC Electricals"}` and validates `workspace_period` as `2026-11`. The source travels with the original text through Awareness and into Engram provenance. Identical wording across clients or months retains distinct memory identities. Recall remains Sapien-wide. December continues in the same chat.
@@ -183,7 +183,7 @@ For reply links, let Awareness select an existing evidence handle. Resolve it se
 |---|---|
 | `products/accounting/AccountingPage.tsx`, `accounting.css`, `live.css` | Live split view, register priorities, URL state, responsive navigation and firm tools. |
 | `products/accounting/ConversationDirectory.tsx`, `WorkspaceRecords.tsx` | General, searchable clients, attention indicators, earlier firm chats and retained attachments. |
-| `products/accounting/register.ts`, `EntryDialog.tsx` | Work-month field, existing client and work forms, register refresh and record destinations. |
+| `products/accounting/register.ts`, `EntryDialog.tsx` | Work-month field, work forms, register refresh and record destinations. |
 | `app/components/workspace/ChatWindow.tsx`, `ChatSuggestions.tsx`, `ChatMessageEditor.tsx` | Scoped conversations, supported suggestions and editing through the shared draft store. |
 | `app/hooks/useSapiens.ts`, `useChatUpdates.ts`, `useApplyChatDetail.ts`, `useDocumentAttachments.ts` | Request lifecycle, scope guards, cancellation, upload and submission recovery. |
 | `app/core/state/sapiensStore.ts`, `chatDraftStore.ts` | Active thread identity and stable draft keys. Clear scope-specific state on sign-out. |
@@ -216,79 +216,67 @@ For reply links, let Awareness select an existing evidence handle. Resolve it se
 
 **Decisions to validate in the pilot** — General as the landing screen, read-only treatment of previous chats and whether the three-priority summary is enough for a 30-client firm. The wireframes describe intended behaviour. No rendered UI or end-to-end validation is claimed.
 
-## 7. Milestone 2 discussion
+## 7. Milestone 2 design
 
-**Proposed outcome** — A CA describes a client once and starts each month's work with one review. A monthly file is the set of expected documents and tasks for that client and period. It lives inside the existing conversation and register. This section is unimplemented.
+### Lightweight client management
 
-### ABC Electricals · first month
+The existing owner-only register is the firm's lightweight CRM. General and client conversations share it. A client can exist without a service, bank account, document, task or work period. Saving a profile leaves existing work and chats untouched. Recurring work is deferred until firms validate the need.
 
-In General the CA types “Add ABC Electricals for bookkeeping and GST. Rajesh is our contact, Priya handles the work. HDFC ending 4812. Start November 2026.” The existing Add client form offers the same path. If ABC already exists, open that record for review. If the match is ambiguous, let the CA choose. Never merge clients by name alone.
+### ABC Electricals
 
-Sapien offers **Review November**. The CA can correct the proposed values and remove or add rows before saving. A name is enough to save a client on its own. A checklist also needs an identified client and month. Leave unknown contact, assignment, account and target date blank. Priya is an assignment label only.
+In General the CA writes “Add ABC Electricals for bookkeeping and GST. Rajesh is the contact, Priya handles the work. HDFC ending 4812.”
 
-```text
-‹  ABC Electricals                  Nov 2026 ▾
-   Bookkeeping + GST                      Edit
-   Rajesh · Priya · HDFC ••4812
+1. Sapien offers **Review client**. The CA can also open **Add client** directly, even when chat is unavailable.
+2. Both paths open one editable form. Only the business name is required. Services, contact person, email, phone, assignment and masked accounts are optional. Priya is a label with no access rights.
+3. **Save client** opens ABC's chat using the returned ID. Cancel leaves the register unchanged. On mobile the fields scroll above the save controls.
+4. **Details → Edit details** opens the saved profile. Chat can propose edits to the same form. The CA explicitly saves each change.
+5. Files and Work retain their existing manual entries, statuses and optional period filter. General can still compare clients. There is no month setup or automatic task creation.
 
-   Expected files · 3                     Edit
-   Sales register
-   Purchase register
-   HDFC ••4812 statement
+### Owner API
 
-   Work · 5                               Edit
-   Post sales and purchases
-   Reconcile the bank statement
-   Compare purchases with GSTR-2B
-   Prepare GST workings
-   Prepare client summary
+Use the existing `/api/sapien/{sapien_id}/accounting` route. The authenticated owner and URL identify the firm. GET returns the register with clients, items, stages and an opaque revision. The revision uses client IDs and versions plus the latest work update to expire stale suggestions on refresh.
 
-   [ Confirm November ]                Cancel
+PUT accepts the existing 16 KiB JSON limit. An example create request follows.
+
+```json
+{
+  "action": "client",
+  "name": "ABC Electricals",
+  "contact_person": "Rajesh",
+  "assigned_to": "Priya",
+  "services": ["bookkeeping", "gst"],
+  "bank_accounts": [{"bank": "HDFC", "last4": "4812"}]
+}
 ```
 
-On mobile, open this review as one scrollable sheet with the confirmation visible above the keyboard. On desktop, use the existing dialog over the selected conversation. Both show the client and month throughout. Chat and form use the same review and save. Cancel leaves the register unchanged. Starting a month proposes work only. No messages go to Rajesh.
+- `client` creates a record. A name alone or the original name and email request remains valid. Empty optional text and lists default to `""` and `[]`.
+- `update_client` includes the saved ID, version and all seven editable fields, including `phone` and `email`. Explicit empty values clear optional fields. Only changes increment the version.
+- Each service can appear once. Allow up to eight distinct bank labels paired with four digits stored as text. Do not collect full account numbers.
+- Both actions use the existing firm lock and return the updated register plus `client_id`. Invalid input returns 400, unavailable records 404, duplicate names or stale edits 409. Refresh on uncertain delivery before retrying. Never update by name alone.
+- Existing `item`, `edit` and `status` actions remain independent of client saves. No change to work storage. Existing clients get version 1 and empty optional fields through the normal VM migration process.
 
-### After confirmation
+### Chat and ownership
 
-| Existing surface | What the CA sees |
+| Owner | Responsibility |
 |---|---|
-| Chat | “November is ready. Three files are missing and five tasks are open.” Offer **View files**. Keep the conversation usable without completing a checklist. |
-| Details | Reusable services, contact, responsible person and masked account labels. Changes become defaults for future months. |
-| Files | Three requests, initially Missing. The CA can mark each Received manually. Uploads stay separate until document checks are built. |
-| Work | Five open tasks. Descriptions say what needs doing. A checklist cannot prove that a calculation or reconciliation ran. |
-| General | After the CA marks both registers Received, “What is missing for ABC in November?” returns the HDFC statement with a link to ABC → Files → November. |
+| Backend · `product_experiences/models.py`, `views.py`, `accounting.py`, `client_profile.py` | Store and validate profiles, check owner and client, supply register context, handle writes and compute the revision. |
+| Backend · `product_experiences/chat_setup.py` and `accounting.py` | Register `read_register` and `prepare_client_review` through Motor. Keep all client and service rules here. |
+| Shared backend · `sapiens/contracts/tool_session.py`, `contracts/chat_suggestions.py`, `engines/awareness_engine/logic/default.py` | Attach optional server-provided JSON data to a selected action for the matching turn, Sapien, workspace and revision. No accounting fields in shared engines. |
+| Shared frontend · `chatMessages.ts`, `sapiensTypes.ts`, `ChatSuggestions.tsx` | Pass optional data to an allowed local action after checking thread, period and revision. Existing suggestions work without data. |
+| Frontend · `src/products/accounting/AccountingPage.tsx`, `ClientReview.tsx`, `register.ts` | Validate the draft against the current client, show one form, save, refresh and navigate. `EntryDialog.tsx` provides the shared dialog and manual work editor. |
 
-### December and repeat visits
+General supplies a bounded directory and open work. A client chat or a register read resolving to one client includes the contact name, services, assignment and masked accounts. `read_register` accepts a verified client ID or name and uses the existing selected period. The register remains authoritative for current facts.
 
-Offer **Start month** beside the existing period selector so a CA can pick a month that has no rows yet. Suggest the next month and reuse confirmed client defaults. Start December with new Missing and Open rows. Keep November's unresolved statement in November and visible from General → All periods. Never copy status, uploads, notes or approvals. Selecting an existing month opens its records without writing anything.
+`prepare_client_review` accepts an optional client ID and proposed fields. Phone and email stay in the form. Client chat binds to the selected client. In General a possible name match returns choices for confirmation. An existing client requires a verified ID. Preserve omitted fields. The tool offers an unsaved `review_client` action with fields and, for edits, ID and version. It has no write capability.
 
-### Milestone 2 implementation map if approved
+For an existing client, chat drafts add services and accounts to saved values. A matching bank label and last four digits retain the saved entry. Empty lists leave saved entries intact. Only the owner can remove entries in the form. The eight-account limit applies after merging.
 
-All paths below are proposed changes. The two files marked new do not exist in milestone 1.
+Awareness selects an offered key. The current ToolWork supplies up to 4 KiB of JSON for the action. Conversation carries the reply through the normal suggestion path. Missing or stale data cannot submit changes. Form saves need no model call, new event or separate memory write. The next chat turn sees refreshed register context. Engram and Conversation retain their normal behaviour.
 
-| Repository and path | What belongs here |
-|---|---|
-| Sapiensfrontend · `src/products/accounting/AccountingPage.tsx` | Register the review action, select the client and period, open the same review from chat or Start month, and refresh the confirmed register. Keep one thread per client. |
-| Sapiensfrontend · `src/products/accounting/EntryDialog.tsx` and `MonthlyReview.tsx` (new) | Reuse client fields and dialog behaviour. Show editable defaults, expected files and tasks. Hold unconfirmed edits locally. Display conflicts before saving. |
-| Sapiensfrontend · `src/products/accounting/register.ts` | Type the product preview and confirmation requests and results. Use the accounting endpoint. Render the server's proposed rows without duplicating checklist rules in TypeScript. |
-| my-memory-keeper · `product_experiences/models.py` | Extend the client record with reusable defaults and give generated work a stable identity within the client and month. Reuse `AccountingItem` for requests, tasks and their statuses. Preserve existing manual rows. |
-| my-memory-keeper · `product_experiences/accounting_month.py` (new) | Derive proposed rows from services and account labels, detect overlaps and validate the CA's edits. Keep generation deterministic. For example, a confirmed bank account can contribute one statement request per period. |
-| my-memory-keeper · `product_experiences/views.py` and `accounting.py` | The existing PUT accepts flat fields. Add bounded validation for checklist rows only on the new monthly operations. Preserve existing request validation. Authorise the owner, resolve client identity, call the monthly rules and return a preview or confirmed register. Only explicit confirmation writes the reviewed work. |
-| my-memory-keeper · `product_experiences/chat.py` and `chat_setup.py` | Reuse scope validation and register access. Advertise available review actions through `accounting.py`. Register any new read capability here only if the existing register reader cannot answer the request. |
+### Manual acceptance
 
-### ABC Electricals from request to saved work
-
-1. **Request.** The CA asks to start November in ABC's chat or selects Start month. Chat can offer a product-registered action. Both paths open the same product review. Navigation alone triggers no model call.
-2. **Preview.** The accounting endpoint verifies ABC belongs to this firm. The product combines confirmed defaults with the chosen month and returns three proposed requests and five tasks for the example. Missing or ambiguous inputs stay visible for the CA to resolve. Preview creates no client or work rows.
-3. **Confirmation.** The CA edits the rows and selects Confirm November. The backend rechecks access, period and current records under the existing firm lock. Save the confirmed changes atomically. Repeating the request reuses entries by client, month and stable entry identity. Flag conflicting manual work for review and preserve existing progress.
-4. **Result.** The product renders the saved rows in Files and Work. General and ABC subsequently read the same confirmed register through their own scopes. A failed write leaves the review open. Neither a suggestion nor a sentence in the transcript counts as confirmation.
-
-**Chat prefill is a separate design decision.** The current `ChatSuggestion` carries an action key and a question. It can open a registered form but cannot carry a structured new-client draft. For an existing client the proposed review can load defaults from the register. For a new client, start with the existing form until an authorised way to pass proposed fields is agreed. Keep field definitions and validation in accounting. Never parse assistant prose as a write request.
-
-**Skill and tool limits.** Installed skill memories use the normal recall path. The checklist needs no new skill, Motor write tool or extra AI call. Verification, reconciliation execution and external delivery remain later milestones.
-
-**Architecture review check.** Adding another service to ABC should change the accounting rules, product data and any corresponding form choices. If it requires editing an Awareness prompt, adding a Conversation branch or selecting accounting tools in the orchestrator, move that decision back to the product boundary.
-
-**Manual acceptance** — Create ABC once, confirm November twice and check that only three requests and five tasks exist. Mark two registers Received. Verify General links to the remaining request. Start December and verify the new requests are Missing, the November statuses are intact and neither month affects another client.
-
-**Decision for discussion** — Start with explicit confirmation each month. Validate whether preparing all clients together from General would save enough time to justify a bulk action.
+- Add ABC by name alone and through a chat draft. Confirm cancellation leaves no record and saving creates no tasks or files.
+- Ask who handles contact at ABC from General and ABC chat. Verify Rajesh is available. Add GST and another account via chat and verify the saved bookkeeping service and HDFC account remain.
+- Edit ABC, clear an optional field and verify other clients, work periods and chat history remain intact.
+- Check duplicate names, conflicting edits, a lost response and an ID from another firm. No silent overwrite or duplicate client should result.
+- Verify existing manual Files and Work entries, period filters, client links and ordinary chat suggestions still work.

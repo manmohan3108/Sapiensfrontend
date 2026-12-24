@@ -5,7 +5,7 @@ function suggestions(source?: Record<string, unknown>) {
   if (!Array.isArray(rows) || source?.reply_complete !== true) return [];
   return rows.slice(0, 3).flatMap(row => {
     if (!row || typeof row.action !== 'string' || typeof row.question !== 'string') return [];
-    return [{ action: row.action as string, question: row.question as string }];
+    return [{ action: row.action as string, question: row.question as string, data: row.data as unknown }];
   });
 }
 

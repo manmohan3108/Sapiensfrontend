@@ -160,7 +160,7 @@ export interface ChatQuote {
   earlier_version?: boolean;
 }
 
-export type ChatSuggestion = { action: string; question: string };
+export type ChatSuggestion = { action: string; question: string; data?: unknown };
 
 export interface ChatMessage {
   workspaceScope?: string;
