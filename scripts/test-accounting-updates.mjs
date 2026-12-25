@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { parseUpdates, updatesPath } from '../src/products/accounting/updates.ts';
+import { parseUpdates, updateReplyDraft, updatesPath } from '../src/products/accounting/updates.ts';
 
 const general = { firm: '36', month: '' };
 const scope = { ...general, clientId: 17, month: '2026-11' };
@@ -55,4 +55,12 @@ test('sample feeds keep examples isolated from real evidence and actions', async
       assert.deepEqual(row.actions, []);
     }
   }
+});
+
+test('reply draft quotes each line and identifies the client, update and work period', () => {
+  const decision = { ...row, type: 'decision', description: 'Invoice W-101 appears twice.\nKeep one draft?' };
+  assert.equal(updateReplyDraft(decision, 'ABC Electricals'),
+    'ABC Electricals · 2026-11 · Decision needed · Update u-102\n> Invoice W-101 appears twice.\n> Keep one draft?\n\nMy reply: ');
+  assert.ok(updateReplyDraft({ ...decision, client_id: null, work_month: null }, 'Firm')
+    .startsWith('Firm · Decision needed · Update u-102'));
 });

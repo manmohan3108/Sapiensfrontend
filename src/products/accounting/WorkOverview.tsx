@@ -11,7 +11,7 @@ const sections = [
 
 export function WorkOverview({ client, clients, period, items, stages, today, openItem,
   showFiles, showPeople, createTask, busy, followUp, updates }: {
-  updates: ReactNode;
+  updates: false | ((collapse: () => void) => ReactNode);
   client?: string; clients: Map<number, string>; period: string; today: string;
   items: Item[]; stages: Register['stages']; busy: boolean;
   openItem: (item: Item) => void; showFiles: () => void; showPeople: () => void;
@@ -30,7 +30,7 @@ export function WorkOverview({ client, clients, period, items, stages, today, op
 
   return <section className="ca-overview" aria-label={client ? 'Client overview' : 'Firm overview'}
     onKeyDown={event => {
-      if (selected && event.key === 'Escape') {
+      if (selected && event.key === 'Escape' && !(event.target as HTMLElement).closest('dialog')) {
         setSelected(undefined);
         trigger.current?.focus();
       }
@@ -52,7 +52,7 @@ export function WorkOverview({ client, clients, period, items, stages, today, op
       </button>}
     </div>
     <div id={panel} className="overview-body" hidden={!selected} key={selected}>
-      {selected === 'updates' && updates}
+      {selected === 'updates' && updates && updates(() => setSelected(undefined))}
       {section && <>
         <div className="overview-heading">
           <h3>{section.description}</h3>

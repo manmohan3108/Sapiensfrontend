@@ -147,6 +147,8 @@ Return 400 for malformed inputs, 404 for inaccessible resources and 409 for conf
 
 The frontend defaults to a labelled sample feed. General uses fictional companies and client conversations show example activity in the selected scope. Samples never fetch updates, resolve real evidence or invoke actions. Set `VITE_ACCOUNTING_LIVE_UPDATES=true` at build time to use the endpoint below. Live failures never fall back to sample data.
 
+“Reply in chat” quotes a live update in the current conversation as editable text with the subject, period when available and update ID. Sending follows the normal chat path. This is discussion only. The ID is user-editable and cannot authorize a decision or change update status. Sample replies stay in a local preview and are discarded on close.
+
 GET `/api/sapien/{sapien_id}/accounting/updates` is read-only. Verify the signed-in owner, live Accounting experience and client membership on every request. General omits `client_id` and includes firm and client updates. A positive `client_id` restricts results to exactly that client. Optional `work_month=YYYY-MM` filters the associated work period, independent of event time. Omit it for all periods.
 
 Example response for `?client_id=17&work_month=2026-11`:

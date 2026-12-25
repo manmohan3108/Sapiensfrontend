@@ -57,3 +57,14 @@ export function parseUpdates(data: unknown, scope: UpdateScope): UpdatePage {
   }
   return { updates: data.updates, next_cursor: data.next_cursor };
 }
+
+// Keep the quoted context visible and editable in the ordinary chat message.
+export function updateReplyDraft(row: AccountingUpdate, subject: string) {
+  const period = row.work_month ? ' · ' + row.work_month : '';
+  return [
+    subject + period + ' · ' + updateTypes[row.type] + ' · Update ' + row.id,
+    ...row.description.split(/\r?\n/).map(line => '> ' + line),
+    '',
+    'My reply: ',
+  ].join('\n');
+}
