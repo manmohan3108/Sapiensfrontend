@@ -39,3 +39,20 @@ test('reject wrong scope, missing data, malformed records and unsupported action
     assert.throws(() => parseUpdates({ ...sample, updates: [{ ...row, ...bad }] }, scope));
   }
 });
+
+test('sample feeds keep examples isolated from real evidence and actions', async () => {
+  const { sampleUpdates } = await import('../src/products/accounting/sampleUpdates.ts');
+  const firm = sampleUpdates(undefined, '');
+  assert.equal(new Set(firm.updates.map(row => row.client_id)).size, 3);
+  assert.ok(firm.updates.every(row => firm.names.has(row.client_id)));
+  const client = sampleUpdates(17, '2026-03');
+  assert.ok(client.updates.every(row => row.client_id === 17 && row.work_month === '2026-03'));
+  for (const feed of [firm, client]) {
+    assert.equal(new Set(feed.updates.map(row => row.type)).size, 5);
+    for (const row of feed.updates) {
+      assert.ok(feed.evidence.get(row.id).evidence);
+      assert.deepEqual(row.evidence_item_ids, []);
+      assert.deepEqual(row.actions, []);
+    }
+  }
+});

@@ -120,3 +120,18 @@
 .ca-live .ca-updates button.update-source { display:block; text-align:left; padding-inline:0; }
 .ca-live .ca-updates button:disabled { opacity:.6; cursor:default; }
 .ca-live .ca-updates [role=alert] { color:var(--sp-warning); }
+.ca-live .ca-updates p.updates-preview {
+  padding:8px 10px;
+  margin-bottom:8px;
+  border-radius:8px;
+  background:var(--chat-tint);
+  color:var(--sp-ink);
+  font-size:14px;
+}
+.ca-live .ca-updates summary {
+  min-height:44px;
+  padding-block:11px;
+  color:var(--sp-accent);
+  font-weight:600;
+}
+.ca-live .ca-updates details p { padding:10px 12px; background:var(--sp-recessed); border-radius:8px; }

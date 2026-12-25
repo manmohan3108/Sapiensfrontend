@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { authenticatedFetch } from '../../app/core/auth/authSession';
 import { apiConfig } from '../../app/core/config/apiConfig';
+import { sampleUpdates } from './sampleUpdates';
 import { dateLabel, type Item } from './register';
 import { parseUpdates, updateActions, updateStatuses, updateTypes, updatesPath,
   type UpdatePage, type UpdateScope } from './updates';
+
+const preview = import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES !== 'true';
 
 const timestamp = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
@@ -19,11 +22,14 @@ type Props = UpdateScope & {
 // The parent keys the overview by firm, conversation and period.
 export function AccountingUpdates({ firm, clientId, month, clients, items, openItem, select }: Props) {
   const [request, setRequest] = useState<{ cursor?: string }>({});
-  const [page, setPage] = useState<UpdatePage>();
+  const [sample] = useState(() => preview ? sampleUpdates(clientId, month) : undefined);
+  const [page, setPage] = useState<UpdatePage | undefined>(() =>
+    sample ? { updates: sample.updates, next_cursor: null } : undefined);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!sample);
 
   useEffect(() => {
+    if (sample) return;
     const controller = new AbortController();
     const scope = { firm, clientId, month };
     async function read() {
@@ -44,7 +50,7 @@ export function AccountingUpdates({ firm, clientId, month, clients, items, openI
       if (!controller.signal.aborted) setError(request.cursor ? 'Could not load earlier updates.' : 'Updates are unavailable right now.');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [firm, clientId, month, request]);
+  }, [firm, clientId, month, request, sample]);
 
   function load(cursor?: string) {
     if (!cursor) setPage(undefined);
@@ -53,25 +59,32 @@ export function AccountingUpdates({ firm, clientId, month, clients, items, openI
     setRequest({ cursor });
   }
 
-  const records = new Map(items.map(item => [item.id, item]));
+  const records = new Map((sample ? [] : items).map(item => [item.id, item]));
+  const names = sample && clientId === undefined ? sample.names : clients;
   const subject = clientId === undefined ? 'Whole firm' : clients.get(clientId);
   return <section className="ca-updates" aria-label="Sapien updates">
     <div className="overview-heading">
       <h3>{subject} · {month ? dateLabel(month) : 'All periods'}</h3>
-      {!error && <button disabled={loading} onClick={() => load()}>Refresh</button>}
+      {!sample && !error && <button disabled={loading} onClick={() => load()}>Refresh</button>}
     </div>
+    {sample && <p className="updates-preview">Sample updates · Fictional activity. No records will change.</p>}
     {page?.updates.length === 0 && <p role="status">No updates yet. Commitments, issues and decisions will appear here.</p>}
     {page?.updates.map(row => {
       const client = row.client_id;
-      const available = client !== null && clients.has(client);
+      const example = sample?.evidence.get(row.id);
+      const available = !sample && client !== null && clients.has(client);
       return <article key={row.id}>
         <div className="overview-heading">
-          <h4>{client === null ? 'Firm' : clients.get(client) || 'Client unavailable'} · {updateTypes[row.type]}</h4>
+          <h4>{sample && clientId !== undefined ? 'Sample' : client === null ? 'Firm' : names.get(client) || 'Client unavailable'} · {updateTypes[row.type]}</h4>
           <span>{updateStatuses[row.status]}</span>
         </div>
         <p>{row.description}</p>
         <small><time dateTime={row.occurred_at}>{timestamp.format(new Date(row.occurred_at))}</time>
           {!month && row.work_month && ' · Work period ' + dateLabel(row.work_month)}</small>
+        {example && <details>
+          <summary>{example.source}</summary>
+          <p>{example.evidence}</p>
+        </details>}
         {row.evidence_item_ids.map(id => {
           const item = records.get(id);
           return item && available && item.client_id === client
