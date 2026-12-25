@@ -27,6 +27,7 @@ import './workspace.css';
 import './live.css';
 import './overview.css';
 
+const splitView = '(min-width: 1280px)';
 const pages = ['Today', 'Clients', 'Team', 'Services', 'All work', 'Tasks', 'Documents', 'Approvals', 'Previous firm chats', 'Settings'] as const;
 type Page = typeof pages[number];
 const tabs = { Chat: 'Task', Details: 'Record', Files: 'Document', Work: 'Task' } as const;
@@ -88,6 +89,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const today = todayKey();
   const isList = params.has('list');
   const chat = client ? tab === 'Chat' : !page;
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(splitView).matches);
+  useEffect(() => {
+    const media = window.matchMedia(splitView);
+    const resize = () => setWide(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
   const general = !params.has('client') && !page && !isList;
   const tool = !client && page;
   const itemId = route.get('item');
@@ -227,7 +235,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   };
   const ask = (followUp: boolean) => {
     setDraftConflict(false);
-    setDraft(briefing(client, followUp ? missing : client || directory ? open : visible, followUp, names));
+    setDraft(briefing(client, followUp ? missing : visible, followUp, names));
     select(client?.id || 0);
   };
   function openItem(item: Item) {
@@ -239,6 +247,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     && (!route.has('month') || i.work_month === route.get('month'))) : undefined;
   const currentEditor = editor || target;
   const live = firm.activityUnavailableReason !== 'simulation_owned';
+  const besideChat = wide && live && !!client && !chat;
   const actions: ChatWorkspace['actions'] = client ? {
     ['add_task:' + client.id]: { label: 'Add task for ' + client.name, open: () => create('Task') },
     ['track_document:' + client.id]: { label: 'Track document for ' + client.name, open: () => create('Document') },
@@ -330,14 +339,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
       {error && !currentEditor && !review && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
-      {chat ? <>
-        {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a briefing.</p>}
-        <div className="ca-chat-layout">
-          {!!clients.length && <WorkOverview key={workspace.scope + '/' + month} client={client} clients={names}
-            teamSize={team.filter(m => !m.archived).length} period={month} today={today}
-            assignee={client?.member_id ? staff.get(client.member_id) : undefined}
-            open={[...open].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
-            documents={scoped.filter(i => i.kind === 'Document')} openItem={openItem}
+      <div className="ca-workspace" data-split={besideChat}>
+        {(chat || besideChat) && <div className="ca-chat-layout">
+          {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a briefing.</p>}
+          {!!clients.length && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
+            period={month} today={today} busy={busy} stages={stages}
+            items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
+            openItem={openItem} followUp={client && live && !draft ? () => ask(true) : undefined}
             showFiles={() => client ? select(client.id, 'Files') : showTool('Documents')}
             showPeople={() => client ? select(client.id, 'Details') : showTool('Team')}
             createTask={() => create('Task')}/>}
@@ -345,8 +353,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             <div className="workspace-chat-area"><ChatWindow key={workspace.scope + "/" + month} workspace={workspace} personalChat draftSuggestion={draft}
               onDraftConflict={() => { setDraft(null); setDraftConflict(true); }} onDraftSuggestionApplied={() => setDraft(null)} /></div>
           </div> : <p>Live client conversations are unavailable during simulation.</p>}
-        </div>
-      </> : tool === 'Team' ? <Team register={register} edit={editor => { setError(''); setMemberEditor(editor); }}
+        </div>}
+        {!chat && (tool === 'Team' ? <Team register={register} edit={editor => { setError(''); setMemberEditor(editor); }}
         openClient={c => openReview({ client: c })} openItem={item => create(item)}/> :
       tool === 'Services' ? <section className="case-pane ca-team">
         {(Object.keys(serviceNames) as Service[]).map(code => {
@@ -361,7 +369,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <div className="ca-toolbar">Appearance <ThemeToggle/></div>
         <SapienActivityActions sapien={firm} controller={activity} compact/>
       </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
-        <div className="case-pane" key={workspace.scope + tab + page + month}>
+        <div className="case-pane" role="region" aria-label={client ? tab : page} key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
             <div className="ca-toolbar"><h2>Client details</h2>
               <button disabled={busy} onClick={() => openReview({ client })}><Pencil size={16} aria-hidden="true"/>Edit details</button></div>
@@ -427,7 +435,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
                 {kind === 'Task' && <button onClick={() => create('Document')}>Track document</button>}</>}
           </div>}
         </section>
-        </div>}
+        </div>)}
+      </div>
     </main>
     {review && <ClientReview key={review.client ? review.client.id + ':' + review.client.version : 'new'} seed={review} clients={clients} team={team} add={addMember}
       refresh={refreshRequired ? () => void update() : undefined}
