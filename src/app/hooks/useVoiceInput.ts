@@ -30,7 +30,7 @@ function availabilityFailure(error: unknown): string {
 }
 
 export function useVoiceInput(
-  sapienId: string | undefined, scope: string, enabled: boolean, onTranscript: (text: string) => void,
+  sapienId: string | undefined, scope: string, enabled: boolean, onTranscript: (text: string) => void, speechEndpoint?: string,
 ) {
   const [availabilityIssue, setAvailabilityIssue] = useState<string | null>(CHECKING_AVAILABILITY);
   const [showAvailabilityIssue, setShowAvailabilityIssue] = useState(false);
@@ -88,7 +88,7 @@ export function useVoiceInput(
     const browserIssue = browserVoiceIssue();
     if (browserIssue) { setAvailabilityIssue(browserIssue); return; }
     const controller = new AbortController();
-    void getSpeechAvailability(sapienId, controller.signal).then(config => {
+    void getSpeechAvailability(sapienId, controller.signal, speechEndpoint).then(config => {
       if (controller.signal.aborted) return;
       if (config.available === true && Number.isFinite(config.max_duration_seconds) && config.max_duration_seconds > 0) {
         setMaxSeconds(Math.min(30, config.max_duration_seconds));
@@ -102,7 +102,7 @@ export function useVoiceInput(
       if (!controller.signal.aborted) setAvailabilityIssue(availabilityFailure(error));
     });
     return () => controller.abort();
-  }, [sapienId, scope, enabled]);
+  }, [sapienId, scope, enabled, speechEndpoint]);
 
   const stop = useCallback(() => {
     if (!recorder.current) return;
@@ -140,7 +140,7 @@ export function useVoiceInput(
     try {
       const audio = await encodeVoiceRecording(samples, sampleRate);
       if (!isCurrent(token, version)) return;
-      const text = await transcribeSpeech(sapienId, audio, controller.signal);
+      const text = await transcribeSpeech(sapienId, audio, controller.signal, speechEndpoint);
       if (!isCurrent(token, version)) return;
       if (text) {
         onTranscript(text);

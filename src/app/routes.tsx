@@ -3,7 +3,7 @@ import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirect
 import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
 import { createBrowserRouter, Navigate, useSearchParams } from 'react-router';
-import { memoryEntryRoute } from '../products/memory/routes';
+import { memoryEntryRoute, sharedCompanionRoute } from '../products/memory/routes';
 import { productPublicRoutes, productProtectedRoutes } from '../products/routes';
 import { findProduct } from '../products/registry';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -37,7 +37,7 @@ const ITSetup = lazyView(() => import('../platform/ITSetup').then(module => ({ d
 export const router = createBrowserRouter([
   ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
   { path: '/companion', Component: () => <Navigate to={memoryEntryRoute.path} replace /> },
-  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ ...memoryEntryRoute, ErrorBoundary }, { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
+  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ ...memoryEntryRoute, ErrorBoundary }, { ...sharedCompanionRoute, ErrorBoundary }, { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },

@@ -37,6 +37,7 @@ are needed for these offerings.
 | General | / | /setup/general | /workspace |
 | Employee | /employee; /product remains compatible | /setup/employee | /employee/workspace |
 | Companion | /memory | None | /memory/companion |
+| Shared Companion | /memory/groups | Create or redeem a one-use invitation | /memory/groups/:groupId |
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
 The accounting directory uses the firm name for the Sapien. Client files,

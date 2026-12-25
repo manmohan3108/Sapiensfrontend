@@ -10,6 +10,7 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   const [path, query = ''] = requested.split('?');
   if (/^\/it\/setup\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)) return requested;
   if (path.includes('%') || path.includes('#')) return fallback;
+  if (/^\/memory\/groups(?:\/[1-9]\d*)?$/.test(path) && !query) return path;
   if (['/', '/memory', '/companion', '/connections', '/integrations'].includes(path) && !query) return path;
   if (user.role === 'admin' && path === '/admin') return requested;
   if (canAnalyzeAndSimulate(user)) {

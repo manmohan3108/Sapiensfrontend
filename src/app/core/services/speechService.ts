@@ -15,13 +15,13 @@ export interface SpeechTranscript {
   languages: string[];
 }
 
-export async function getSpeechAvailability(sapienId: string, signal: AbortSignal): Promise<SpeechAvailability> {
-  const { data } = await apiClient.get<SpeechAvailability>(API_ENDPOINTS.sapienSpeech(sapienId), { signal });
+export async function getSpeechAvailability(sapienId: string, signal: AbortSignal, endpoint = API_ENDPOINTS.sapienSpeech(sapienId)): Promise<SpeechAvailability> {
+  const { data } = await apiClient.get<SpeechAvailability>(endpoint, { signal });
   return data;
 }
 
-export async function transcribeSpeech(sapienId: string, audio: Blob, signal: AbortSignal): Promise<string> {
-  const { data } = await apiClient.postBinary<SpeechTranscript>(API_ENDPOINTS.sapienSpeech(sapienId), audio, {
+export async function transcribeSpeech(sapienId: string, audio: Blob, signal: AbortSignal, endpoint = API_ENDPOINTS.sapienSpeech(sapienId)): Promise<string> {
+  const { data } = await apiClient.postBinary<SpeechTranscript>(endpoint, audio, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]), rateLimitBucket: 'speech',
   });
   if (typeof data.text !== 'string') throw new Error('Voice input returned an unreadable result. Please try again.');

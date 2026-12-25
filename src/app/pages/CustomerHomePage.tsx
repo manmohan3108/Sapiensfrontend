@@ -4,7 +4,7 @@ import { CreationFeatures, type FeatureOverrides } from '../components/features/
 import { RateLimitButton } from '../components/shared/RateLimitButton';
 import { secondsRemaining } from '../core/api/rateLimits';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Plus, Search, X } from 'lucide-react';
 import { SapiensHomeHeader } from '../components/customer/SapiensHomeHeader';
@@ -126,6 +126,7 @@ export function CustomerHomePage() {
 
   return <div className="customer-surface sapiens-home-screen customer-directory"><a className="customer-skip" href="#customer-main">Skip to content</a>{!companion && (loading || listError || list.length === 0) && <SapiensHomeHeader onCreate={showCreation} />}
     <main id="customer-main" className="customer-container customer-home">
+      {companion && <Link className="customer-secondary" to="/memory/groups">Shared companions · Create or join a group</Link>}
       {openError && !dialogOpen && !filtered.some(item => item.id === openError.id) && (
         <div className="customer-notice" role="alert">
           <p>{openError.message}</p>
