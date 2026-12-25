@@ -1,5 +1,5 @@
-import { useId, useRef, useState } from 'react';
-import { CheckCheck, ChevronDown, ChevronRight, CircleDot, Clock3, Plus } from 'lucide-react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { Bell, CheckCheck, ChevronDown, ChevronRight, CircleDot, Clock3, Plus } from 'lucide-react';
 import { dateLabel, type Item, type Register } from './register';
 import { groupWork } from './workGroups';
 
@@ -10,17 +10,23 @@ const sections = [
 ] as const;
 
 export function WorkOverview({ client, clients, period, items, stages, today, openItem,
-  showFiles, showPeople, createTask, busy, followUp }: {
+  showFiles, showPeople, createTask, busy, followUp, updates }: {
+  updates: ReactNode;
   client?: string; clients: Map<number, string>; period: string; today: string;
   items: Item[]; stages: Register['stages']; busy: boolean;
   openItem: (item: Item) => void; showFiles: () => void; showPeople: () => void;
   createTask: () => void; followUp?: () => void;
 }) {
-  const [selected, setSelected] = useState<typeof sections[number]['key']>();
+  const [selected, setSelected] = useState<typeof sections[number]['key'] | 'updates'>();
   const panel = useId();
   const trigger = useRef<HTMLButtonElement | null>(null);
   const groups = groupWork(items, stages);
   const section = sections.find(s => s.key === selected);
+
+  function toggle(key: NonNullable<typeof selected>, button: HTMLButtonElement) {
+    trigger.current = button;
+    setSelected(selected === key ? undefined : key);
+  }
 
   return <section className="ca-overview" aria-label={client ? 'Client overview' : 'Firm overview'}
     onKeyDown={event => {
@@ -30,21 +36,23 @@ export function WorkOverview({ client, clients, period, items, stages, today, op
       }
     }}>
     <div className="overview-bar">
-      {sections.map(({ key, label, icon: Icon }) =>
+      {updates && <button className="ca-metric" aria-expanded={selected === 'updates'}
+        aria-controls={panel} onClick={event => toggle('updates', event.currentTarget)}>
+        <Bell size={16} aria-hidden="true"/>Updates<ChevronDown size={14} aria-hidden="true"/>
+      </button>}
+      {!!clients.size && sections.map(({ key, label, icon: Icon }) =>
         <button key={key} className="ca-metric" data-group={key} aria-expanded={selected === key}
-          aria-controls={panel} onClick={event => {
-            trigger.current = event.currentTarget;
-            setSelected(selected === key ? undefined : key);
-          }}>
+          aria-controls={panel} onClick={event => toggle(key, event.currentTarget)}>
           <Icon size={16} aria-hidden="true"/>
           <strong>{groups[key].length}</strong>{label}
           <ChevronDown size={14} aria-hidden="true"/>
         </button>)}
-      <button className="overview-add" aria-label="New task" disabled={busy} onClick={createTask}>
+      {!!clients.size && <button className="overview-add" aria-label="New task" disabled={busy} onClick={createTask}>
         <Plus size={17} aria-hidden="true"/><span>New task</span>
-      </button>
+      </button>}
     </div>
-    <div id={panel} className="overview-body" hidden={!section} key={selected}>
+    <div id={panel} className="overview-body" hidden={!selected} key={selected}>
+      {selected === 'updates' && updates}
       {section && <>
         <div className="overview-heading">
           <h3>{section.description}</h3>

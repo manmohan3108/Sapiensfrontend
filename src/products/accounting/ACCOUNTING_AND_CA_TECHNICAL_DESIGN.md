@@ -143,6 +143,38 @@ Example first send, with illustrative IDs:
 
 Return 400 for malformed inputs, 404 for inaccessible resources and 409 for conflicting authorised bindings or stale writes. Keep existing admission, simulation and activity restrictions. Reject unscoped new accounting turns once the new UI is enabled. An old browser should prompt a refresh.
 
+#### Accounting updates (frontend contract, backend pending)
+
+GET `/api/sapien/{sapien_id}/accounting/updates` is read-only. Verify the signed-in owner, live Accounting experience and client membership on every request. General omits `client_id` and includes firm and client updates. A positive `client_id` restricts results to exactly that client. Optional `work_month=YYYY-MM` filters the associated work period, independent of event time. Omit it for all periods.
+
+Example response for `?client_id=17&work_month=2026-11`:
+
+```json
+{
+  "sapien_id": 36,
+  "client_id": 17,
+  "work_month": "2026-11",
+  "updates": [{
+    "id": "u-102",
+    "client_id": 17,
+    "work_month": "2026-11",
+    "type": "issue",
+    "status": "open",
+    "description": "The uploaded statement covers October. The November request is still open.",
+    "occurred_at": "2026-12-09T09:15:00+05:30",
+    "evidence_item_ids": [81],
+    "actions": ["files", "work"]
+  }],
+  "next_cursor": null
+}
+```
+
+- Echo omitted scope fields as null. Each update has a stable unique string ID, plain-text description, timezone-qualified ISO event timestamp, nullable client and nullable work month. Firm-only updates have null client and empty evidence and action lists.
+- Types are `commitment`, `issue`, `completion`, `decision`, `suggestion`. Status is `open`, `waiting`, `completed` or `resolved`. Report only recorded outcomes. Opening the feed changes no state.
+- Evidence IDs reference existing register items for that client. Actions are navigation keys `details`, `files`, `work`. Both arrays are required, may be empty and contain no duplicates. No arbitrary URLs or executable commands.
+- Return at most 20 rows, newest event first with ID as a stable tie-breaker. Pass an opaque `next_cursor` back as `cursor` with the same scope. Bind cursors to owner, firm and filters. Null ends pagination.
+- Use 200 with an empty array and null cursor for no matches, 400 for invalid filters/cursor, 401 for unauthenticated, 404 for unavailable resources and 503 for temporary failure. The UI fetches on expansion, refresh and paging, and distinguishes unavailable data from an empty feed.
+
 ### Linking and completeness
 
 General priorities come from the authorised register, independently of the model's current 20-item context limit. Calculate totals over all matching work before paging. Include record IDs, client IDs, work month and omission counts beside selected evidence. Label partial answers and offer “View all”. Never claim completeness from a sampled prompt.

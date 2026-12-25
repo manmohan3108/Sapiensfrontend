@@ -87,6 +87,11 @@ resourceSession.select('12');
 assert.equal((await authenticatedFetch('https://api.example.test/api/get-all-sapiens')).status, 404);
 assert.equal(resourceSession.selectedId, '12', 'missing discovery endpoint is not an ownership signal');
 
+globalThis.fetch = async url => String(url).endsWith('/get-all-sapiens')
+  ? json({ sapiens: [{ id: 12 }] }) : json({}, 404);
+assert.equal((await authenticatedFetch('https://api.example.test/api/sapien/12/accounting/updates?client_id=17')).status, 404);
+assert.equal(resourceSession.selectedId, '12', 'missing updates must preserve a verified admin selection');
+
 let finishBody;
 globalThis.fetch = async () => new Response(new ReadableStream({ start(controller) {
   finishBody = () => { controller.enqueue(new TextEncoder().encode('{"private":"old data"}')); controller.close(); };

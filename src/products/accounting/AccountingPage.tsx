@@ -6,6 +6,7 @@ import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestio
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
+import { AccountingUpdates } from './AccountingUpdates';
 import { WorkOverview } from './WorkOverview';
 import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
@@ -342,7 +343,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
           {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a briefing.</p>}
-          {!!clients.length && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
+          {(live || !!clients.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
+            updates={live && <AccountingUpdates firm={firm.id} clientId={client?.id} month={month}
+              clients={names} items={items} openItem={openItem} select={select}/>}
             period={month} today={today} busy={busy} stages={stages}
             items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
             openItem={openItem} followUp={client && live && !draft ? () => ask(true) : undefined}
