@@ -1,3 +1,16 @@
+# Explicit permission for Git and deployment
+
+- By default, edit files locally on the current branch and leave changes
+  uncommitted. Never create a branch (local or remote), commit, push, or
+  deploy unless the user explicitly requests that specific action.
+- Permission applies only to the requested action and repository. A commit
+  request does not authorize a push. A push request does not authorize a new
+  branch or deployment. If an action is blocked, stop that action. Never
+  substitute another branch or destination without explicit permission.
+- Requests to implement, fix, build, or proceed grant no Git publication,
+  branch creation, commit, or deployment permission. Deployment instructions
+  describe the procedure only. Each deployment requires its own approval.
+
 # Sapiens UI and UX reference
 
 These are the agreed design guidelines for extending the current Sapiens theme to other pages, one page at a time. They are a flexible reference, not a rigid template. Use judgment to adjust the layout, illustrations, density and interactions to each page's purpose. Prefer a clear, usable result over mechanically following these notes. Explicit user instructions take precedence.
