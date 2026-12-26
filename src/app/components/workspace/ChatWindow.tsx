@@ -1054,7 +1054,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             >
               <X aria-hidden="true" className="w-3.5 h-3.5" />
             </button>
-            <DocumentAttachments key={currentSapiens?.id} draft={documents} disabled={detailLoading || isProcessing || inactive || documentsUnavailable} />
+            <DocumentAttachments key={currentSapiens?.id} draft={documents}
+              disabled={detailLoading || isProcessing}
+              uploadBlocked={inactive || documentsUnavailable ? 'File uploads are unavailable for this Sapien right now.'
+                : paused ? 'Uploads require an active Sapien. Choose Resume to enable uploads and autonomous work, or keep chatting without files.'
+                : undefined} />
           </div>
         )}
         <div data-companion-composer={companion || undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"

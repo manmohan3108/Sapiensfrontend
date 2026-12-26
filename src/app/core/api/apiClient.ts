@@ -121,8 +121,10 @@ class ApiClient {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        const body = await response.json().catch(() => null);
         const error: ApiError = {
-          message: (await response.clone().json().catch(() => null))?.error ?? `Upload failed (HTTP ${response.status})`,
+          code: body?.code,
+          message: body?.error ?? `Upload failed (HTTP ${response.status})`,
           status: response.status,
         };
         throw error;

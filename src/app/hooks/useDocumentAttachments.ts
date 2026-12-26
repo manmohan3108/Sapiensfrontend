@@ -39,7 +39,11 @@ export function useDocumentAttachments(sapienId: string | undefined, sessionId: 
       update({ status: 'ready', attachment: { id: result.reference.id, name: row.file.name },
         notice: [...(!result.extraction_complete ? ['Only part of this file could be read.'] : []), ...(result.warnings ?? [])].join(' ') });
     } catch (error) {
-      update({ status: 'failed', notice: (error as ApiError).message || 'Upload failed. Retry or remove this file.' });
+      const failure = error as ApiError;
+      const notice = failure.code === 'runtime_unavailable'
+        ? 'This Sapien couldn’t accept the file. Check that it’s active, then retry.'
+        : failure.message || 'Retry or remove this file.';
+      update({ status: 'failed', notice });
     } finally {
       store.uploading.delete(row.id);
     }
