@@ -36,8 +36,7 @@ are needed for these offerings.
 | --- | --- | --- | --- |
 | General | / | /setup/general | /workspace |
 | Employee | /employee; /product remains compatible | /setup/employee | /employee/workspace |
-| Companion | /memory | None | /memory/companion |
-| Shared Companion | /memory/groups | Create or redeem a one-use invitation | /memory/groups/:groupId |
+| Companion | /memory | None | /memory/companion or /memory/groups/:groupId |
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
 The accounting directory uses the firm name for the Sapien. Client files,
@@ -68,14 +67,12 @@ other client's Files or Work. Forms stay with the selected client. Summary
 and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 
-After authentication, /memory opens the owner’s only personal Companion or shows the Personal and Shared
-creation options on an empty account. The header and directory use the owner's saved
-Companions only. Selection rechecks that list before opening chat and never changes
-the assigned product. Personal Companions start in chat-only mode. Shared creation opens Members with a one-use code. Invite in the personal header requires explicit confirmation to permanently share that same Companion and its history. Earlier conversations remain readable through Previous conversation. If only shared Companions exist, /memory opens the group list.
-Bookmarks re-enter through /memory. In-app navigation retains the selected ID and
-checks its saved product before displaying any conversation. The directory offers
-a separate chat-only Companion with an optional name via POST /companion/start.
-The optional WhatsApp number belongs to the signed-in account and is unverified.
+Companions start active. The directory combines owned and joined Companions.
+Invite opens membership management for the same Sapien. Only the owner can
+issue and revoke codes. /memory/groups accepts a one-use code. Participants
+share history, files and memories. Only owners have activity controls. An
+older group without an account owner can enable normal background activity
+from Members. The optional WhatsApp number stays with the signed-in account.
 
 Employee currently reuses the shared workspace; Memory reuses the existing
 companion and voice functionality. They do not yet have dedicated operational

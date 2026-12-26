@@ -8,7 +8,7 @@ import { Input } from '../ui/input';
 export type FeatureOverrides = Record<string, boolean>;
 interface Feature {
   id: string; group: string; label: string; description: string;
-  required: boolean; requires: string[]; default_enabled: boolean;
+  required: boolean; requires: string[]; conflicts?: string[]; default_enabled: boolean;
 }
 interface Catalog {
   groups: { id: string; label: string }[];
@@ -21,7 +21,8 @@ function FeatureGroups({ catalog, value, onChange, disabled = false }: {
 }) {
   const [query, setQuery] = useState('');
   const labels = Object.fromEntries(catalog.features.map(item => [item.id, item.label]));
-  const enabled = (id: string) => value[id] !== false;
+  const defaults = Object.fromEntries(catalog.features.map(item => [item.id, item.default_enabled]));
+  const enabled = (id: string) => value[id] ?? defaults[id];
   return <div className="space-y-3">
     <Input aria-label="Find a feature" name="feature-search" autoComplete="off" placeholder="Find a feature…" value={query} onChange={event => setQuery(event.target.value)} />
     {catalog.groups.map(group => {
@@ -31,13 +32,16 @@ function FeatureGroups({ catalog, value, onChange, disabled = false }: {
         <summary className="cursor-pointer rounded py-3 font-medium focus-visible:outline focus-visible:outline-2">{group.label}</summary>
         <div className="space-y-2 pb-2">{items.map(item => {
           const blocked = item.requires.filter(id => !enabled(id));
+          const conflicts = item.conflicts?.filter(enabled) ?? [];
+          const unavailable = Boolean(blocked.length || conflicts.length);
           return <label key={item.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded p-2 hover:bg-muted/30">
-            <input type="checkbox" name={item.id} className="mt-1 size-4 shrink-0 accent-current focus-visible:outline-2 focus-visible:outline-offset-4" checked={enabled(item.id) && !blocked.length}
-              disabled={disabled || item.required || Boolean(blocked.length)}
-              onChange={event => { const next = { ...value }; if (event.target.checked) delete next[item.id]; else next[item.id] = false; onChange(next); }} />
+            <input type="checkbox" name={item.id} className="mt-1 size-4 shrink-0 accent-current focus-visible:outline-2 focus-visible:outline-offset-4" checked={enabled(item.id) && !unavailable}
+              disabled={disabled || item.required || unavailable}
+              onChange={event => { const next = { ...value }; if (event.target.checked === item.default_enabled) delete next[item.id]; else next[item.id] = event.target.checked; onChange(next); }} />
             <span className="min-w-0"><span className="font-medium">{item.label}{item.required && <small className="ml-2 font-normal text-muted-foreground">Required</small>}</span>
               <span className="block text-sm leading-5 text-muted-foreground">{item.description}</span>
               {blocked.length > 0 && <span className="block text-sm text-muted-foreground">Enable {blocked.map(id => labels[id] || id).join(', ')} first.</span>}
+              {conflicts.length > 0 && <span className="block text-sm text-muted-foreground">Unavailable while {conflicts.map(id => labels[id] || id).join(", ")} is on.</span>}
             </span>
           </label>;
         })}</div>

@@ -9,7 +9,7 @@ import { memory } from '../manifest';
 import '../../../styles/science-product-theme.css';
 import '../../../styles/companion.css';
 
-type Entry = { sapien_id: number | null; choose?: boolean; shared?: boolean };
+type Entry = { sapien_id: number | null; choose?: boolean; member_chat?: boolean };
 
 async function resolveEntry(signal: AbortSignal) {
   const options = { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) };
@@ -27,7 +27,7 @@ export function MemoryLandingPage() {
     async function open() {
       const entry = await resolveEntry(signal);
       if (signal.aborted) return;
-      if (entry.shared) { navigate("/memory/groups", { replace: true }); return; }
+      if (entry.member_chat && entry.sapien_id) { navigate("/memory/groups/" + entry.sapien_id, { replace: true }); return; }
       if (entry.choose) { setState('choose'); return; }
       if (entry.sapien_id === null && entry.choose === false) {
         navigate(directoryPath(memory) + "&create=1", { replace: true });

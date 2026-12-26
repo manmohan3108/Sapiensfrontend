@@ -35,6 +35,8 @@ interface BackendCreateSapiensResponse {
 function transformSapiens(backendSapiens: BackendSapiens): Sapiens {
   return {
     id: backendSapiens.id.toString(),
+    memberChat: backendSapiens.member_chat,
+    canManageSapien: backendSapiens.can_manage_sapien,
     name: backendSapiens.name,
     role: backendSapiens.role,
     createdAt: backendSapiens.created_at,

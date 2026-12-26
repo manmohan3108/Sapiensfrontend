@@ -162,7 +162,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
     </header>
     {mobile || companion ? <PersonalAssistantMenu
       open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>{companion ? 'Companion settings' : 'Features for ' + selected.name}</button>}{companion && <>
-        <Link to="/memory/groups" onClick={() => setMenu(false)}>Shared companions</Link>
+        <Link to="/memory/groups" onClick={() => setMenu(false)}>Join with a code</Link>
         <Link state={location.state} to={location.pathname + '?history=1'} onClick={() => setMenu(false)}>History</Link>
         <Link state={location.state} to={location.pathname + '?view=memories'} onClick={() => setMenu(false)}>Memories</Link>
         <Link state={location.state} to={location.pathname + '?view=whatsapp'} onClick={() => setMenu(false)}>WhatsApp number</Link>

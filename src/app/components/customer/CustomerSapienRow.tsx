@@ -8,14 +8,13 @@ export function CustomerSapienRow({ individual, opening, disabled, error, onOpen
   onOpen: () => void;
   onActivityChange: (id: string, activity: SapienActivity | null) => void;
 }) {
-  const controller = useSapienActivity(individual, false, onActivityChange);
   return <article className="customer-sapien-row">
     <button type="button" className="customer-sapien-open" disabled={disabled} onClick={onOpen}
       aria-label={`Open ${individual.name}, ID ${individual.id}`} aria-busy={opening}>
       <span className="customer-sapien-avatar" aria-hidden="true">{Array.from(individual.name)[0]?.toUpperCase()}</span>
       <span className="customer-sapien-identity">
         <span className="customer-sapien-title"><span className="customer-sapien-name">{individual.name}</span><span className="customer-sapien-id">ID {individual.id}</span></span>
-        <span className="customer-sapien-role">{individual.role || 'Generalist'}</span>
+        <span className="customer-sapien-role">{individual.canManageSapien === false ? "Member" : individual.role || "Generalist"}</span>
       </span>
       <span className="customer-sapien-open-label">
         <span>{opening ? 'Opening…' : 'Open'}</span>
@@ -23,6 +22,13 @@ export function CustomerSapienRow({ individual, opening, disabled, error, onOpen
       </span>
     </button>
     {error && <p className="customer-sapien-error" role="alert">{error}</p>}
-    <div className="customer-sapien-controls"><SapienActivityActions sapien={individual} controller={controller} compact secondaryUnderMore /></div>
+    {individual.canManageSapien !== false && <RowActivity individual={individual} onActivityChange={onActivityChange} />}
   </article>;
+}
+
+function RowActivity({ individual, onActivityChange }: {
+  individual: Sapiens; onActivityChange: (id: string, activity: SapienActivity | null) => void;
+}) {
+  const controller = useSapienActivity(individual, false, onActivityChange);
+  return <div className="customer-sapien-controls"><SapienActivityActions sapien={individual} controller={controller} compact secondaryUnderMore /></div>;
 }

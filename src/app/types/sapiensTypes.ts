@@ -12,6 +12,8 @@ export interface SapienActivity {
 
 /** Identity returned by the account-filtered directory. */
 export interface SapiensDirectoryEntry {
+  member_chat?: boolean;
+  can_manage_sapien?: boolean;
   id: number | string;
   name: string;
   role?: string;
@@ -27,6 +29,8 @@ export interface SapiensDirectoryEntry {
 }
 
 export interface Sapiens {
+  memberChat?: boolean;
+  canManageSapien?: boolean;
   id: string;
   name: string;
   role?: string;
