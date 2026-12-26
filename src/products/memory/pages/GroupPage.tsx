@@ -1,5 +1,6 @@
+import { useSapiensStore } from "../../../app/core/state/sapiensStore";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, UsersRound } from 'lucide-react';
 import { apiClient } from '../../../app/core/api/apiClient';
 import { directoryPath } from '../../registry';
@@ -12,7 +13,7 @@ const root = '/companion/groups/';
 const home = '/memory/groups';
 type Summary = { id: number; name: string; owner: boolean };
 type Member = Summary & { relationship: string };
-type Group = Summary & { members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null };
+type Group = Summary & { members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null; previous_chat: number | null };
 type MemoryPage = { more: boolean; items: { id: string; text: string; time?: string }[] };
 
 function Directory() {
@@ -64,23 +65,36 @@ function Directory() {
   </>;
 }
 
-function Members({ group, refresh }: { group: Group; refresh: () => void }) {
-  const [code, setCode] = useState('');
+function Members({ group, refresh, initialCode }: { group: Group; refresh: () => void; initialCode: string }) {
+  const [code, setCode] = useState(initialCode);
   useEffect(() => { if (!group.invited) setCode(''); }, [group.invited]);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(initialCode ? 'Share this code privately. It works once and expires in 24 hours.' : '');
   async function change(action: string, fields = {}) {
     setBusy(true);
     setNotice('');
     try {
       const { data } = await apiClient.post<{ code?: string }>(root + group.id + '/members', { action, ...fields });
-      setCode(data.code ?? '');
+      if (action !== 'profile') setCode(data.code ?? '');
       setNotice(action === 'invite' ? 'Share this one-use code privately. It expires in 24 hours.' : 'Changes saved.');
       refresh();
     } catch (error) { setNotice((error as Error).message); }
     finally { setBusy(false); }
   }
   return <section>
+    {group.owner && <>
+      {code && group.invited && <label>One-use invitation code<input readOnly value={code} onFocus={event => event.target.select()} /></label>}
+      <nav>
+        {code && group.invited && <button className="cg-primary" onClick={async () => {
+          try { await navigator.clipboard.writeText(code); setNotice("Code copied. Send it privately. Choose Shared companions → Join with a code to use it."); }
+          catch { setNotice("Select the code above and copy it manually."); }
+        }}>Copy code</button>}
+        {(!group.invited || !code) && <button className="cg-primary" disabled={busy} onClick={() => void change("invite")}>{group.invited ? "Replace invitation" : "Invite people"}</button>}
+        {group.invited && <button disabled={busy} onClick={() => void change("revoke")}>Revoke code</button>}
+      </nav>
+      <small>Anyone with a valid code can join and read the full history.</small>
+    </>}
+    {notice && <p role="status">{notice}</p>}
     {group.members.map(member => <div className="cg-row" key={member.id}>
       <strong>{member.name}{member.id === group.me && ' (you)'}<small>{member.relationship}</small></strong>
       {member.owner ? 'Owner' : group.owner && <button disabled={busy} onClick={() => {
@@ -94,13 +108,6 @@ function Members({ group, refresh }: { group: Group; refresh: () => void }) {
       <label>Your relationship or role<input name="relationship" maxLength={100} defaultValue={group.members.find(m => m.id === group.me)?.relationship} /></label>
       <button disabled={busy}>Save relationship</button>
     </form>
-    {group.owner && <>
-      <p>Anyone with a valid code can join and read everything shared here.</p>
-      <nav><button className="cg-primary" disabled={busy} onClick={() => void change('invite')}>{group.invited ? 'Replace invitation' : 'Create invitation'}</button>
-        {group.invited && <button disabled={busy} onClick={() => void change('revoke')}>Revoke code</button>}</nav>
-      {code && group.invited && <label>Invitation code<input readOnly value={code} onFocus={event => event.target.select()} /></label>}
-    </>}
-    <p role="status">{notice}</p>
   </section>;
 }
 
@@ -128,12 +135,21 @@ function Memories({ path }: { path: string }) {
 
 function Room({ id }: { id: string }) {
   const path = root + id;
-  const [tab, setTab] = useState('Chat');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [initialCode] = useState<string>(location.state?.inviteCode || '');
+  const [tab, setTab] = useState(initialCode || location.state?.members ? 'Members' : 'Chat');
+  useEffect(() => {
+    const store = useSapiensStore.getState();
+    if (location.state?.inviteCode && store.currentSapiens?.id === id) store.setCurrentSapiens(null);
+    if (location.state?.inviteCode || location.state?.members) navigate(location.pathname, { replace: true, state: null });
+  }, [id, location, navigate]);
   const [group, setGroup] = useState<Group>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(value => value + 1);
   const [before, setBefore] = useState('');
+  const [archive, setArchive] = useState<number | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useEffect(() => {
@@ -141,7 +157,10 @@ function Room({ id }: { id: string }) {
     let timer: number;
     async function load() {
       try {
-        const { data } = await apiClient.get<Group>(path + (before ? '?before=' + before : ''), { signal: controller.signal });
+        const params = new URLSearchParams();
+        if (before) params.set('before', before);
+        if (archive !== null) params.set('archive', String(archive));
+        const { data } = await apiClient.get<Group>(path + '?' + params.toString(), { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (String(data.id) !== id) throw new Error('Group changed');
         setGroup(data);
@@ -155,11 +174,11 @@ function Room({ id }: { id: string }) {
         }
         setError('Unable to refresh. Trying again…');
       }
-      timer = window.setTimeout(load, tab === 'Chat' && !before ? 4000 : 15000);
+      timer = window.setTimeout(load, tab === 'Chat' && !before && archive === null ? 4000 : 15000);
     }
     void load();
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [path, revision, tab, id, before]);
+  }, [path, revision, tab, id, before, archive]);
   useEffect(() => {
     if (tab === 'Chat' && stick.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [group, tab]);
@@ -175,12 +194,14 @@ function Room({ id }: { id: string }) {
         const el = event.currentTarget;
         stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
       }}>
-        {tab === 'Members' && <Members group={group} refresh={refresh} />}
+        <div hidden={tab !== "Members"}><Members initialCode={initialCode} group={group} refresh={refresh} /></div>
         {tab === 'Memories' && <Memories path={path} />}
         <div hidden={tab !== 'Chat'}>
           <nav>{group.before && <button onClick={() => { stick.current = true; setBefore(group.before!); }}>Earlier messages</button>}
-            {before && <button onClick={() => { stick.current = true; setBefore(''); }}>Latest messages</button>}</nav>
-          <GroupChat path={path} id={id} messages={group.messages} older={!!before || tab !== 'Chat'} refresh={() => { stick.current = true; refresh(); }} />
+            {group.previous_chat != null && <button onClick={() => { stick.current = true; setArchive(group.previous_chat); setBefore(''); }}>Previous conversation</button>}
+            {(before || archive !== null) && <button onClick={() => { stick.current = true; setArchive(null); setBefore(''); }}>Latest messages</button>}</nav>
+          {archive !== null && <p>Earlier conversation · Read only</p>}
+          <GroupChat path={path} id={id} messages={group.messages} older={!!before || archive !== null || tab !== 'Chat'} refresh={() => { stick.current = true; refresh(); }} />
         </div>
       </div>
     </>}

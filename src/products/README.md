@@ -68,10 +68,10 @@ other client's Files or Work. Forms stay with the selected client. Summary
 and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 
-After authentication, /memory opens the owner's only Companion or creates a chat-only
-Companion on an empty account. The header and directory use the owner's saved
+After authentication, /memory opens the owner’s only personal Companion or shows the Personal and Shared
+creation options on an empty account. The header and directory use the owner's saved
 Companions only. Selection rechecks that list before opening chat and never changes
-the assigned product. A new Companion always starts in chat-only mode.
+the assigned product. Personal Companions start in chat-only mode. Shared creation opens Members with a one-use code. Invite in the personal header requires explicit confirmation to permanently share that same Companion and its history. Earlier conversations remain readable through Previous conversation. If only shared Companions exist, /memory opens the group list.
 Bookmarks re-enter through /memory. In-app navigation retains the selected ID and
 checks its saved product before displaying any conversation. The directory offers
 a separate chat-only Companion with an optional name via POST /companion/start.

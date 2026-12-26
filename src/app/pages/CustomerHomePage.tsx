@@ -1,3 +1,4 @@
+import { apiClient } from "../core/api/apiClient";
 import { createCompanion } from '../../products/memory/creation';
 import { findProduct, setupPath } from '../../products/registry';
 import { CreationFeatures, type FeatureOverrides } from '../components/features/FeatureSettings';
@@ -31,6 +32,8 @@ export function CustomerHomePage() {
   const accounting = requestedProduct?.id === 'accounting';
   const employee = requestedProduct?.id === 'employee';
   const companion = requestedProduct?.id === 'memory';
+  const [shared, setShared] = useState(false);
+  const [displayName, setDisplayName] = useState(user?.profile?.preferred_name || user?.profile?.first_name || "");
   const [list, setList] = useState<Sapiens[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState(false);
@@ -98,11 +101,19 @@ export function CustomerHomePage() {
     event.preventDefault();
     if (secondsRemaining('create_sapien') > 0) return;
     if (busy.current || confirmed || unknown) return;
+    if (companion && shared && name.trim().length > 80) { setErrors({ name: "Use 80 characters or fewer." }); return; }
     const invalid = validateCreation(companion && !name.trim() ? 'Companion' : name, companion ? '' : focus);
     setErrors(invalid);
     if (Object.keys(invalid).length) { if (invalid.name) nameInput.current?.focus(); else document.getElementById('sapiens-focus')?.focus(); return; }
     busy.current = true; setCreating(true); setCreateError('');
     try {
+      if (companion && shared) {
+        const { data } = await apiClient.post<{ id: number; code?: string }>("/companion/groups/create", {
+          name: name.trim() || "Companion", display_name: displayName.trim(), invite: true,
+        }, { rateLimitBucket: "create_sapien" });
+        if (active.current) navigate("/memory/groups/" + data.id, { state: { members: true, inviteCode: data.code } });
+        return;
+      }
       const result = companion ? await createCompanion(name.trim()) : await sapiensService.createSapiens({
         product: requestedProduct?.id,
         feature_overrides: features,
@@ -115,7 +126,7 @@ export function CustomerHomePage() {
       await openIndividual(identity, true);
     } catch (error) {
       if (!active.current) return;
-      if (creationFailureIsDefinitive(error)) setCreateError('We couldn’t create your Sapiens. Check your entries and try again.');
+      if (creationFailureIsDefinitive(error)) setCreateError(companion && shared ? (error as Error).message : 'We couldn’t create your Sapiens. Check your entries and try again.');
       else { setUnknown(true); setCreateError('We couldn’t confirm whether your Sapiens was created.'); }
     } finally { busy.current = false; if (active.current) setCreating(false); }
   };
@@ -161,13 +172,23 @@ export function CustomerHomePage() {
       <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" /><Dialog.Content className="customer-surface sapiens-home-screen customer-dialog fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 border p-8 shadow-2xl" onOpenAutoFocus={event => { if (!confirmed && !unknown) { event.preventDefault(); nameInput.current?.focus(); } }} onCloseAutoFocus={event => { event.preventDefault(); (trigger.current?.isConnected ? trigger.current : heading.current)?.focus(); }}>
         <SapiensPresence tone="orange" size={40} className="mb-3" />
         <Dialog.Title className="customer-form-title">{confirmed ? `${confirmed.name} was created` : accounting ? 'Create an accounting Sapien' : companion ? 'New companion' : employee ? 'Name your AI teammate' : 'Create your Sapiens'}</Dialog.Title>
-        <Dialog.Description className="customer-form-description mt-3">{confirmed ? 'Open this Sapiens to continue. You won’t create another.' : accounting ? 'Use your firm name for this private workspace. Add your first client inside.' : companion ? 'Start a separate conversation with its own memories. Your new companion starts in chat-only mode.' : employee ? 'Choose a name like Atlas. You’ll connect company tools separately.' : 'Name your AI individual. After creation, continue to its experience or setup.'}</Dialog.Description>
+        <Dialog.Description className="customer-form-description mt-3">{confirmed ? 'Open this Sapiens to continue. You won’t create another.' : accounting ? 'Use your firm name for this private workspace. Add your first client inside.' : companion ? 'Choose who can talk to this companion.' : employee ? 'Choose a name like Atlas. You’ll connect company tools separately.' : 'Name your AI individual. After creation, continue to its experience or setup.'}</Dialog.Description>
         <button className="customer-icon-button absolute right-3 top-3" aria-label="Close creation" disabled={creating || opening !== null} onClick={() => setDialogOpen(false)}><X size={18} /></button>
         {confirmed ? <div><p className="customer-notice" role="status">{openError?.message || (companion ? 'Opening your companion…' : 'Opening the workspace…')}</p><div className="customer-form-actions"><button className="customer-secondary" disabled={opening !== null} onClick={inspectHome}>Back to your Sapiens</button><button className="customer-primary" disabled={opening !== null} onClick={() => void openIndividual(confirmed, true)}>{opening ? 'Opening…' : `Open ${confirmed.name}`}</button></div></div>
           : <form onSubmit={submit} noValidate>
             {!employee && !companion && list.length > 0 && <p className="customer-form-description mt-4">This creates a separate Sapiens. To continue with an existing one, open it from your home.</p>}
             {createError && <div className="customer-notice" role="alert">{createError}{unknown && <p>Check your Sapiens before deciding what to do next. Refreshing the list or finding a matching name cannot confirm this request’s outcome. We won’t submit it again automatically.</p>}</div>}
-            <div className="customer-field"><label htmlFor="sapiens-name">{accounting ? 'Firm name' : 'Name'}{companion && ' (optional)'}</label><input ref={nameInput} id="sapiens-name" autoComplete="off" placeholder={accounting ? 'e.g. Shah & Associates' : companion ? 'Companion' : 'e.g. Atlas'} value={name} disabled={creating || unknown} aria-required={!companion} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'name-error' : undefined} onChange={e => setName(e.target.value)} onBlur={() => { if (name.trim()) setErrors(value => ({ ...value, name: validateCreation(name, focus).name })); }} />{errors.name && <p id="name-error" className="customer-field-error" role="alert">{errors.name}</p>}</div>
+            {companion && <div className="flex gap-2 mt-4" role="group" aria-label="Companion access">
+              {["Personal", "Shared"].map((label, index) => <button key={label} type="button" disabled={creating || unknown}
+                className={shared === Boolean(index) ? "customer-primary flex-1" : "customer-secondary flex-1"}
+                aria-pressed={shared === Boolean(index)} onClick={() => { setShared(Boolean(index)); setCreateError(""); }}>{label}</button>)}
+            </div>}
+            <div className="customer-field"><label htmlFor="sapiens-name">{accounting ? 'Firm name' : 'Name'}{companion && ' (optional)'}</label><input ref={nameInput} id="sapiens-name" maxLength={companion && shared ? 80 : 255} autoComplete="off" placeholder={accounting ? 'e.g. Shah & Associates' : companion ? 'Companion' : 'e.g. Atlas'} value={name} disabled={creating || unknown} aria-required={!companion} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'name-error' : undefined} onChange={e => setName(e.target.value)} onBlur={() => { if (name.trim()) setErrors(value => ({ ...value, name: validateCreation(name, focus).name })); }} />{errors.name && <p id="name-error" className="customer-field-error" role="alert">{errors.name}</p>}</div>
+            {companion && shared && <div className="customer-field">
+              <label htmlFor="group-display-name">Your name in the group</label>
+              <input id="group-display-name" required maxLength={80} value={displayName} disabled={creating || unknown} onChange={event => setDisplayName(event.target.value)} />
+              <small>Everyone who joins can read all chats, files and memories.</small>
+            </div>}
             {!companion && !accounting && <>
             <div className="customer-field"><label htmlFor="sapiens-focus">Focus <span className="font-normal">(optional)</span></label><input id="sapiens-focus" autoComplete="off" placeholder={employee ? 'e.g. Learn how refunds work' : 'e.g. Ideas and reading'} value={focus} disabled={creating || unknown} aria-invalid={Boolean(errors.focus)} aria-describedby={`focus-help${errors.focus ? ' focus-error' : ''}`} onChange={e => setFocus(e.target.value)} onBlur={() => setErrors(value => ({ ...value, focus: validateCreation(name, focus).focus }))} /><small id="focus-help">{employee ? 'What should your teammate learn about?' : 'Descriptive context about what you’d like to explore together. It may inform conversations; it does not add specialist skills or access. Leave it blank to use the default, “generalist.”'}</small>{errors.focus && <p id="focus-error" className="customer-field-error" role="alert">{errors.focus}</p>}</div>
             <CreationFeatures value={features} onChange={setFeatures} disabled={creating || unknown} />
@@ -179,7 +200,7 @@ export function CustomerHomePage() {
               <p id="customer-simulation-help" className="customer-form-description">Allow this Sapien to be selected in Simulation Lab. This does not start a simulation or reset its memories.</p>
             </div>}
             </>}
-            <div className="customer-form-actions"><button type="button" className="customer-secondary" disabled={creating} onClick={() => unknown ? inspectHome() : setDialogOpen(false)}>{unknown ? 'Check your Sapiens' : 'Cancel'}</button>{!unknown && <RateLimitButton rateLimitBucket="create_sapien" type="submit" className="customer-primary" disabled={creating}>{creating ? 'Creating…' : 'Create and open'}</RateLimitButton>}</div>
+            <div className="customer-form-actions"><button type="button" className="customer-secondary" disabled={creating} onClick={() => unknown ? inspectHome() : setDialogOpen(false)}>{unknown ? 'Check your Sapiens' : 'Cancel'}</button>{!unknown && <RateLimitButton rateLimitBucket="create_sapien" type="submit" className="customer-primary" disabled={creating || (companion && shared && !displayName.trim())}>{creating ? 'Creating…' : companion && shared ? 'Create and invite' : 'Create and open'}</RateLimitButton>}</div>
             <p className="sr-only" role="status">{creating ? 'Creating your Sapiens. Please wait.' : ''}</p>
           </form>}
       </Dialog.Content></Dialog.Portal>

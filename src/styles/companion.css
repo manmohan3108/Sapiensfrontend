@@ -107,3 +107,8 @@
   .companion-shell .workspace-conversation .workspace-scrollbar { padding:16px 16px 10px; }
   .companion-shell .workspace-composer { padding-inline:12px; }
 }
+.companion-invite { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 10px; border-radius:22px; color:var(--sp-action); font-weight:600; }
+.app-menu-dialog.companion-share { overflow:auto; overflow-wrap:anywhere; max-height:calc(100dvh - 24px); }
+.companion-share .companion-consent { display:flex; align-items:center; gap:10px; padding-block:8px; }
+.companion-share .companion-consent input { width:18px; min-height:18px; height:18px; flex:none; padding:0; }
+.companion-share [role=alert] { color:var(--sp-danger); }

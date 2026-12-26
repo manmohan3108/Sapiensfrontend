@@ -1,3 +1,4 @@
+import { InviteCompanion } from "../../../products/memory/InviteCompanion";
 import { WorkspaceClockProvider, WorkspaceTime } from '../workspace/WorkspaceClock';
 import { FeatureSettings } from '../features/FeatureSettings';
 import { usePresentation } from '../../contexts/PresentationContext';
@@ -151,6 +152,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
           <WorkspaceHeaderControls key={selected.id} sapien={selected} />
         </div>
       ) : sapienPicker}
+      {companion && selected && <InviteCompanion key={selected.id} id={selected.id} name={selected.name} />}
       {!mobile && !companion && <div className="app-account-controls"><ThemeToggle /><details ref={accountMenu} className="app-account" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
         <summary aria-label="Account menu"><span className="app-account-name" title={accountName}>{accountName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
         <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link>{selected && <button type="button" onClick={() => { if (accountMenu.current) accountMenu.current.open = false; setFeaturesOpen(true); }}>Features for {selected.name}</button>}<button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>

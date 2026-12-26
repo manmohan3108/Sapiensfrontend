@@ -9,13 +9,12 @@ import { memory } from '../manifest';
 import '../../../styles/science-product-theme.css';
 import '../../../styles/companion.css';
 
-type Entry = { sapien_id: number | null; choose?: boolean };
+type Entry = { sapien_id: number | null; choose?: boolean; shared?: boolean };
 
 async function resolveEntry(signal: AbortSignal) {
   const options = { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) };
   const { data } = await apiClient.get<Entry>('/companion', options);
-  if (data.sapien_id !== null || data.choose !== false) return data;
-  return (await apiClient.post<Entry>('/companion/start', {}, { ...options, rateLimitBucket: 'create_sapien' })).data;
+  return data;
 }
 
 export function MemoryLandingPage() {
@@ -28,7 +27,12 @@ export function MemoryLandingPage() {
     async function open() {
       const entry = await resolveEntry(signal);
       if (signal.aborted) return;
+      if (entry.shared) { navigate("/memory/groups", { replace: true }); return; }
       if (entry.choose) { setState('choose'); return; }
+      if (entry.sapien_id === null && entry.choose === false) {
+        navigate(directoryPath(memory) + "&create=1", { replace: true });
+        return;
+      }
       if (!entry.sapien_id || !Number.isSafeInteger(entry.sapien_id)) throw new Error('Invalid Companion');
       const selected = await sapiensService.verifyAccess(String(entry.sapien_id));
       if (signal.aborted) return;
