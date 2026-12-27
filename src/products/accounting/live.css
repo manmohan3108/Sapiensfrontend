@@ -1,6 +1,10 @@
 .ca.ca-live { height:var(--ca-height); min-height:0; }
 .ca-live .live-chat,.ca-live .workspace-chat-area { display:flex; flex:1; min-height:0; min-width:0; flex-direction:column; }
 .ca-live .live-chat .workspace-conversation { border:0!important; border-radius:0; }
+.ca-live :is(.firm-trigger, .thread-heading button) {
+  background:var(--chat-tint);
+  color:var(--sp-ink);
+}
 .ca-live .firm-menu { width:min(228px,90vw); max-height:var(--radix-popover-content-available-height,75dvh); overflow:auto; overscroll-behavior:contain; }
 .ca-live .firm-menu :is(button,a),.ca-live .client-review summary { min-height:44px; }
 .ca-live .client-review summary { padding-block:12px; color:var(--sp-accent); }
@@ -8,7 +12,7 @@
 
 /* Give actions a visible edge on touch screens. Keep chat, tabs and register rows independent. */
 .ca.ca-live :is(.ca-toolbar, .ca-filters, .ca-empty, .ca-dialog footer, .review-account, .file-link)>button,
-.ca.ca-live :is(.ca-follow, .firm-trigger, .thread-heading button, .ca-dialog header button,
+.ca.ca-live :is(.ca-follow, .ca-dialog header button,
   .review-scroll fieldset>button, .member-picker>button:last-child, .ca-dialog [role=alert] button) {
   min-height:44px;
   border:1px solid color-mix(in srgb,var(--sp-ink) 38%,var(--sp-panel));

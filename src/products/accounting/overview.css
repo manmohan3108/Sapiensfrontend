@@ -34,7 +34,6 @@
   flex-direction:column;
   flex:none;
   max-height:max(54px,45%);
-  border-bottom:1px solid var(--sp-line);
   background:var(--sp-panel);
 }
 .ca-live .overview-bar,
@@ -100,15 +99,37 @@
 
 .ca-live .live-chat .workspace-scrollbar {
   background-color:var(--sp-bg);
-  background-image:radial-gradient(color-mix(in srgb,var(--sp-line) 44%,transparent) 0.8px,transparent 1px);
+  background-image:radial-gradient(color-mix(in srgb,var(--sp-line) 22%,transparent) 0.8px,transparent 1px);
   background-size:20px 20px;
 }
 .ca-live .live-chat .workspace-scrollbar>div { max-width:820px; margin-inline:auto; }
+/* The shared chat sets its borders inline. Keep alerts and expanded controls distinct. */
+.ca-live .live-chat [data-message-body]:not([data-message-error]) {
+  border:0!important;
+  background:var(--sp-panel)!important;
+}
+.ca-live .live-chat .flex-row-reverse [data-message-body] { background:var(--chat-tint)!important; }
+.ca-live .live-chat .workspace-scrollbar [role=separator] > [aria-hidden] { opacity:.35; }
+.ca-live .live-chat .workspace-composer {
+  background:var(--sp-bg)!important;
+  border-top:0!important;
+}
 .ca-live .live-chat .workspace-composer>div:has(>textarea) {
   border-color:var(--sp-line)!important; background:var(--sp-panel)!important; border-radius:16px;
   box-shadow:0 3px 12px #0a262010;
 }
-.ca-live .live-chat .workspace-composer>div:has(>textarea):focus-within { border-color:var(--sp-accent)!important; }
+.ca-live .live-chat .workspace-composer>div:has(>textarea:focus) {
+  border-color:var(--sp-accent)!important;
+  outline:1px solid var(--sp-accent);
+}
+.ca-live .live-chat .workspace-composer textarea:focus { outline:none; }
+.ca-live .live-chat .workspace-composer button[aria-expanded=false]:has(+textarea) {
+  border:0!important;
+  background:transparent!important;
+}
+.ca-live .live-chat .workspace-composer button[aria-expanded=false]:has(+textarea):enabled:hover {
+  background:var(--chat-tint)!important;
+}
 
 .ca-live .ca-updates { padding-block:2px 10px; }
 .ca-live .ca-updates article { border-top:1px solid var(--sp-line); padding-block:12px 6px; }

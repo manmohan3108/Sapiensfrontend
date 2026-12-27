@@ -493,9 +493,10 @@ function EmptyState({ name, onHint, recent, onResume, loading, companion = false
   );
 }
 
-const MessageList = memo(function MessageList({ workspace, messages, now, simulation, sapienName, onSignal, onEdit, onReply, refresh, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
+const MessageList = memo(function MessageList({ workspace, actionsDisabled, messages, now, simulation, sapienName, onSignal, onEdit, onReply, refresh, editDisabled, highlightedId, onLoadBefore, historyLoading, playback, playbackDisabled, companion }: {
   refresh: () => void;
   workspace?: ChatWorkspace;
+  actionsDisabled: boolean;
   messages: ChatMessage[]; now: number | null; simulation: boolean; sapienName: string;
   onSignal: (id: string, signal: UserSignalType) => void; onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
@@ -525,6 +526,8 @@ const MessageList = memo(function MessageList({ workspace, messages, now, simula
           highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
             ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
+        {workspace && !!message.suggestions?.length &&
+          <ChatSuggestions workspace={workspace} reply={message} disabled={actionsDisabled} />}
         {workspace && message.workspaceScope === workspace.scope && message.workspaceItems?.map(id => {
           const label = workspace.itemLabel(id);
           return label && <button key={id} className="chat-link" onClick={() => workspace.openItem(id)}>{label} ›</button>;
@@ -993,6 +996,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
               : (
                 <>
                   <MessageList workspace={workspace} companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
+                    actionsDisabled={detailLoading || !!openingError || inactive || isProcessing || voice.busy}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage} onReply={beginReply}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
