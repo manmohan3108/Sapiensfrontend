@@ -12,6 +12,7 @@ export interface AccountProfile {
 
 export interface AuthUser {
   profile?: AccountProfile;
+  browser_timezone?: string;
   user_id: string;
   username: string;
   email: string;

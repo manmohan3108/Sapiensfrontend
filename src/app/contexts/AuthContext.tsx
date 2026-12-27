@@ -20,6 +20,20 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+async function syncBrowserTimezone(user: AuthUser) {
+  if (user.profile?.timezone || user.browser_timezone === undefined) return;
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!timezone || timezone === user.browser_timezone) return;
+    await authenticatedFetch(authSession.url('me/'), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ browser_timezone: timezone }), signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    // Optional device context must not block sign-in. Retry on the next account load.
+  }
+}
+
 async function loadMe() {
   const user = await parseAuthResponse<AuthUser>(await authenticatedFetch(authSession.url('me/'), { signal: AbortSignal.timeout(30_000) }));
   resourceSession.customer = user.role === 'customer';
@@ -47,6 +61,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [notice, setNotice] = useState('');
   const restored = useRef(false);
+
+  useEffect(() => {
+    if (status === 'authenticated' && user) void syncBrowserTimezone(user);
+  }, [status, user]);
 
   const clearSession = useCallback(() => {
     authSession.clear();
