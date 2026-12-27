@@ -22,7 +22,11 @@ export function FileReview({ draft, register, busy, error, save, close, refresh 
   const linked = register.items.find(i => i.receipts?.some(r => r.reference_id === reference_id));
   const original = linked?.receipts?.find(r => r.reference_id === reference_id);
   const general = source_scope === 'accounting';
-  const [selected, setSelected] = useState(linked?.client_id || (general ? 0 : Number(source_scope.split(':')[1])));
+  const [selected, setSelected] = useState(() => {
+    if (linked) return linked.client_id;
+    if (!general) return Number(source_scope.split(':')[1]);
+    return register.clients.find(c => c.id === draft.client_id)?.id ?? 0;
+  });
   const client = register.clients.find(c => c.id === selected);
   const [request, setRequest] = useState(linked);
   const target = request?.id || 0;

@@ -21,7 +21,7 @@ export type ReviewSeed = { client?: Client; fields?: Partial<ClientInput> };
 export const categories = ['Bank statement', 'Purchase register', 'Sales register', 'GSTR-2B', 'Other'];
 type Upload = { reference_id: string; source_scope: string };
 type FileFields = { category: string; bank: string; last4: string; covered_from: string; covered_to: string };
-export type FileDraft = Upload & Partial<FileFields> & { section_id?: string };
+export type FileDraft = Upload & Partial<FileFields> & { section_id?: string; client_id?: number };
 export type FilePreview = {
   reference_id: string; name: string; complete: boolean; observed_at: string;
   warnings: string[]; matches: number[]; examples: { location: string; text: string }[];
@@ -78,6 +78,10 @@ export function fileDraft(data: unknown, scope: string): FileDraft | null {
   if (typeof draft.reference_id !== 'string' || !/^[0-9a-f-]{36}$/.test(draft.reference_id)
     || typeof draft.category !== 'string' || !categories.includes(draft.category)) return null;
   const result: FileDraft = { source_scope: scope, reference_id: draft.reference_id, category: draft.category };
+  const id = draft.client_id;
+  if (scope === 'accounting' && typeof id === 'number' && Number.isSafeInteger(id) && id > 0) {
+    result.client_id = id;
+  }
   for (const key of ['last4', 'covered_from', 'covered_to', 'section_id'] as const) {
     const value = draft[key];
     if (typeof value === 'string' && value.length <= 120) result[key] = value;
