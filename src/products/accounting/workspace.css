@@ -57,7 +57,6 @@
 .ca-live .sapien-message { width:fit-content; max-width:91%; background:var(--sp-panel); border-radius:16px 16px 16px 4px; padding:13px 18px; font-size:16px; line-height:1.48; }
 .ca-live .sapien-message p { color:var(--sp-ink); white-space:pre-wrap; }
 .ca-live .sapien-message strong { color:var(--sp-accent); font-size:14px; display:block; margin-bottom:4px; }
-.ca-live main .chat-link { color:var(--sp-accent); padding:6px 8px; font-size:14px; text-align:left; overflow-wrap:anywhere; }
 .ca-live main .file-link { width:100%; display:flex; padding:13px 4px; justify-content:space-between; border-top:1px solid var(--sp-line); border-radius:0; text-align:left; }
 .ca-live .case-pane { padding-block:18px 60px; }
 .ca-live .case-pane dt { color:var(--sp-muted); }

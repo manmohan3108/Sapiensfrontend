@@ -1,5 +1,7 @@
 import { useSearchParams } from 'react-router';
-import { Close as PopoverClose } from '@radix-ui/react-popover';
+import { Close as PopoverClose, Trigger as PopoverTrigger } from '@radix-ui/react-popover';
+import { Popover, PopoverContent } from '../ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/dialog';
 import { MessageOptions } from './MessageOptions';
 import { useSpokenReplies } from '../../hooks/useSpokenReplies';
@@ -301,10 +303,58 @@ function ReplyPreview({ quote, sapienName, drafting = false }: {
   </button>;
 }
 
+function RecordCitation({ number, label, open }: { number: number; label: string; open: () => void }) {
+  const mouse = useRef(false);
+  const title = 'Referenced record [' + number + ']';
+  const preview = <><strong className="block">{title}</strong>{label}</>;
+  return <Popover>
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>
+        <PopoverTrigger asChild>
+          <button type="button" aria-label={title + ' · ' + label}
+            className="min-h-10 min-w-10 rounded-lg text-sm font-semibold text-sp-accent hover:bg-sp-recessed focus-visible:outline-2"
+            onPointerDown={event => { mouse.current = event.pointerType === 'mouse'; }}
+            onClick={event => {
+              if (mouse.current && event.detail > 0) {
+                event.preventDefault();
+                open();
+              }
+            }}>[{number}]</button>
+        </PopoverTrigger>
+      </TooltipTrigger>
+      <TooltipContent side="top" collisionPadding={12} className="max-w-72 text-left text-sm [overflow-wrap:anywhere]">
+        {preview}
+      </TooltipContent>
+    </Tooltip>
+    <PopoverContent aria-label={title} side="top" collisionPadding={12}
+      className="max-w-[calc(100vw-24px)] text-sm [overflow-wrap:anywhere]">
+      {preview}
+      <PopoverClose asChild>
+        <button type="button" className="mt-2 block min-h-11 w-full rounded-lg bg-primary font-semibold text-primary-foreground"
+          onClick={open}>View record</button>
+      </PopoverClose>
+    </PopoverContent>
+  </Popover>;
+}
+
+function RecordCitations({ workspace, ids }: { workspace: ChatWorkspace; ids: number[] }) {
+  const records = ids.flatMap(id => {
+    const label = workspace.itemLabel(id);
+    return label ? [{ id, label }] : [];
+  });
+  if (!records.length) return null;
+  return <div className="mt-1 flex flex-wrap items-center text-sm text-sp-muted">
+    <span>{records.length === 1 ? 'Reference' : 'References'}</span>
+    {records.map(({ id, label }, index) =>
+      <RecordCitation key={id} number={index + 1} label={label} open={() => workspace.openItem(id)} />)}
+  </div>;
+}
+
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, replyActions, attachmentAction,
+  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, citations, replyActions, attachmentAction,
 }: {
   msg: ChatMessage;
+  citations?: React.ReactNode;
   replyActions?: React.ReactNode;
   attachmentAction?: ChatWorkspace['attachmentAction'];
   refresh: () => void;
@@ -412,6 +462,7 @@ const MessageBubble = memo(function MessageBubble({
                 ? <TypingDots name={sapienName} />
                 : <FormattedText text={msg.content ?? ''} />
               }
+              {!msg.isLoading && !isError && citations}
               {!msg.isLoading && !isError && replyActions}
             </div>
 
@@ -530,6 +581,8 @@ const MessageList = memo(function MessageList({ workspace, actionsDisabled, mess
           <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
+          citations={workspace && message.workspaceScope === workspace.scope && !!message.workspaceItems?.length &&
+            <RecordCitations workspace={workspace} ids={message.workspaceItems} />}
           attachmentAction={workspace && message.workspaceScope === workspace.scope ? workspace.attachmentAction : undefined}
           replyActions={workspace && !!message.suggestions?.length &&
             <ChatSuggestions workspace={workspace} reply={message} disabled={actionsDisabled} />}
@@ -538,10 +591,6 @@ const MessageList = memo(function MessageList({ workspace, actionsDisabled, mess
           highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
             ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
-        {workspace && message.workspaceScope === workspace.scope && message.workspaceItems?.map(id => {
-          const label = workspace.itemLabel(id);
-          return label && <button key={id} className="chat-link" onClick={() => workspace.openItem(id)}>{label} ›</button>;
-        })}
       </Fragment>;
     })}
   </>;
