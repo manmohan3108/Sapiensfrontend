@@ -89,9 +89,29 @@
 .client-review .review-services label { display:flex; align-items:center; min-height:44px; gap:8px; margin:0; }
 .client-review .review-services input[type=checkbox] { width:18px; height:18px; padding:0; }
 .client-review p { overflow-wrap:anywhere; }
-.ca-live .work-review fieldset { border-top:1px solid var(--sp-line); padding-bottom:16px; }
-.ca-live .work-review .work-choice { display:flex; align-items:center; gap:10px; min-height:44px; font-weight:600; }
-.ca-live .work-review .work-choice input { width:18px; height:18px; flex:none; }
+.ca-live .work-review .review-scroll { padding-top:4px; overflow-wrap:anywhere; }
+.ca-live .work-review .review-scroll>strong { font-size:17px; }
+.ca-live .work-review p { font-size:14px; margin:6px 0 0; }
+.ca-live .work-review fieldset { margin-top:18px; border:0; padding:0; }
+.ca-live .work-review legend { font-size:14px; font-weight:600; padding-bottom:5px; }
+.ca-live .plan-item { position:relative; border-top:1px solid var(--sp-line); }
+.ca-live .work-review .work-choice {
+  display:flex; align-items:center; gap:10px; min-height:48px; margin:0;
+  padding:8px 0; width:calc(100% - 5.5rem); font-weight:600; cursor:pointer;
+}
+.ca-live .work-review .work-choice input { width:18px; height:18px; padding:0; flex:none; }
+.ca-live .work-review .plan-item summary {
+  position:absolute; top:2px; right:0; width:5.25rem; display:flex; align-items:center;
+  justify-content:flex-end; gap:4px; font-size:14px; border:0; background:none; padding:0;
+}
+.ca-live .plan-item summary::-webkit-details-marker { display:none; }
+.ca-live .plan-item summary:focus-visible { outline:2px solid var(--sp-accent); }
+.ca-live .plan-item details[open] svg { transform:rotate(180deg); }
+.ca-live .plan-fields { padding:0 0 12px; }
+.ca-live .plan-fields label { margin-top:6px; font-size:14px; }
+.ca-live .plan-fields textarea { field-sizing:content; min-height:5em; }
+.ca-live .work-review footer { flex-wrap:wrap; margin:0; flex:none; }
+.ca-live .work-review footer p { flex-basis:100%; margin:0; }
 .ca-live .weekly-review { margin-top:20px; padding-top:16px; border-top:1px solid var(--sp-line); }
 .ca-live .weekly-review p { margin-block:8px; }
 .ca-live .weekly-review fieldset { min-width:0; }

@@ -502,7 +502,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       busy={busy} error={memberEditor ? '' : error} save={change => void update(change)}
       close={() => { setReview(undefined); setError(''); }}
       choose={existing => openReview({ client: existing })}/>}
-    {proposal && <WorkReview proposal={proposal} register={register} busy={busy} error={error}
+    {proposal && <WorkReview proposal={proposal} proposer={firm.name} register={register} busy={busy} error={error}
       close={() => { setProposal(undefined); setError(''); }} save={change => void update(change)}/>}
     {upload && <FileReview draft={upload} register={register} error={error} busy={busy}
       close={() => { setUpload(undefined); setError(''); }} save={change => void update(change)}
