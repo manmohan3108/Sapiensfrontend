@@ -8,13 +8,15 @@ import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
 import { AccountingUpdates } from './AccountingUpdates';
 import { WorkOverview } from './WorkOverview';
+import { WorkReview } from './WorkReview';
+import { WeeklyReviewSettings } from './WeeklyReviewSettings';
 import { isOpenWork } from './workGroups';
 import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
 import { ClientReview, serviceNames } from './ClientReview';
 import { FileReview } from './FileReview';
-import { fileDraft, profileFields, reviewSeed, type AddMember, type Service, type FileDraft, type ReviewSeed } from './register';
+import { fileDraft, profileFields, reviewSeed, workProposal, type AddMember, type Service, type FileDraft, type ReviewSeed, type WorkProposal } from './register';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
@@ -74,6 +76,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [filterMember, setFilterMember] = useState('');
   const [dueBy, setDueBy] = useState('');
   const [review, setReview] = useState<ReviewSeed>();
+  const [proposal, setProposal] = useState<WorkProposal>();
   const [upload, setUpload] = useState<FileDraft>();
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,7 +159,10 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       }
       setReview(undefined);
       setUpload(undefined);
-      if (change.action === 'confirm_document') {
+      setProposal(undefined);
+      if (change.action === 'confirm_work') {
+        select(change.client_id, change.rows.some(row => row.kind === 'Task') ? 'Work' : 'Files', change.work_month);
+      } else if (change.action === 'confirm_document') {
         select(change.client_id, 'Files', change.work_month);
       } else if (change.action === 'client' || change.action === 'update_client') {
         const id = result.client_id!;
@@ -166,7 +172,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         select(change.id, change.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(change.kind) ? 'Work' : 'Details', change.work_month);
       } else if (itemId) closeRecord(change.action === 'edit' ? change.work_month : month);
     } catch (caught) {
-      if ((review || upload || memberEditor || editor) && change && !controller.signal.aborted) {
+      if (change && (review || proposal || upload || memberEditor || editor || change.action === 'weekly_review') && !controller.signal.aborted) {
         try {
           const current = await loadRegister(firm.id, controller.signal);
           if (!controller.signal.aborted) setRegister(current);
@@ -185,14 +191,14 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     }
   }
   useEffect(() => {
-    const refresh = () => { if (!editor && !itemId && !review && !upload && !memberEditor) void update(); };
+    const refresh = () => { if (!editor && !itemId && !review && !proposal && !upload && !memberEditor) void update(); };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [editor, itemId, review, upload, memberEditor, firm.id]);
+  }, [editor, itemId, review, proposal, upload, memberEditor, firm.id]);
   const filesOpen = client ? tab === 'Files' : page === 'Documents';
   useEffect(() => { if (general || filesOpen) void update(); }, [general, filesOpen, client?.id]);
   useEffect(() => {
-    if (!register || !reviewReply || upload || editor || review || memberEditor) return;
+    if (!register || !reviewReply || upload || editor || review || proposal || memberEditor) return;
     const newReview = reviewReply.suggestions?.some(row => row.action.startsWith('review_document:') &&
       !register.pending_uploads.some(saved => saved.action === row.action));
     if (newReview || filesOpen) void update();
@@ -291,6 +297,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     else if (client) select(client.id, 'Files');
     else showTool('Documents');
   } };
+  if (live) actions.review_work = { label: 'Review proposed work', open: data => {
+    if (pending.current) return;
+    const draft = workProposal(data, register, client);
+    if (!draft) { setError('Request a new work proposal for this client.'); return; }
+    setError('');
+    setProposal(draft);
+  } };
   actions.review_client = { label: 'Review client', open: data => {
     const seed = reviewSeed(data, register, client);
     if (!seed) { setError('This draft is out of date. Refresh and request a new draft.'); return; }
@@ -314,7 +327,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
     actions,
     starters: missing.length && client ? [{ action: 'documents:' + client.id, question: '' }]
-      : open.length ? [{ action: 'ask', question: 'What work is still pending?' }] : [],
+      : open.length ? [{ action: 'ask', question: 'What work is still pending?' }]
+      : client?.services.length ? [{ action: 'ask', question: 'What work and documents do you propose for this client?' }] : [],
   };
   const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id) : client;
   const invalid = (params.has('client') && !client) || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) || (itemId && !target);
@@ -364,7 +378,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       </header>
       {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
         <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
-      {error && !currentEditor && !review && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
+      {error && !currentEditor && !review && !proposal && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
           {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a new message.</p>}
@@ -403,6 +417,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <h2>{firm.name}</h2>
         <div className="ca-toolbar">Appearance <ThemeToggle/></div>
         <SapienActivityActions sapien={firm} controller={activity} compact/>
+        {live && <WeeklyReviewSettings review={register.weekly_review} busy={busy} save={change => void update(change)}/>}
       </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
         <div className="case-pane" role="region" aria-label={client ? tab : page} key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
@@ -487,6 +502,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       busy={busy} error={memberEditor ? '' : error} save={change => void update(change)}
       close={() => { setReview(undefined); setError(''); }}
       choose={existing => openReview({ client: existing })}/>}
+    {proposal && <WorkReview proposal={proposal} register={register} busy={busy} error={error}
+      close={() => { setProposal(undefined); setError(''); }} save={change => void update(change)}/>}
     {upload && <FileReview draft={upload} register={register} error={error} busy={busy}
       close={() => { setUpload(undefined); setError(''); }} save={change => void update(change)}
       refresh={refreshRequired ? () => void update() : undefined}/>}

@@ -18,6 +18,9 @@ export type ClientInput = Assignment & {
 };
 export type Client = ClientInput & { id: number; version: number };
 export type ReviewSeed = { client?: Client; fields?: Partial<ClientInput> };
+export type WorkRow = { kind: 'Task' | 'Document'; title: string; details: string; category?: string; last4?: string };
+export type WorkProposal = { client_id: number; work_month: string; revision: string; rows: WorkRow[] };
+export type WeeklyReview = { weekday: number; time: string; next_at: string | null; version: string };
 export const categories = ['Bank statement', 'Purchase register', 'Sales register', 'GSTR-2B', 'Other'];
 type Upload = { reference_id: string; source_scope: string };
 type FileFields = { category: string; bank: string; last4: string; covered_from: string; covered_to: string };
@@ -36,20 +39,24 @@ export type Receipt = Upload & FileFields & {
 };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
 export type Item = {
+  request_category?: string; request_last4?: string;
   member_id: number | null; receipts?: Receipt[];
   id: number; work_month: string; client_id: number; title: string; kind: Kind; details: string;
   due: string | null; status: string; created_at: string; updated_at: string;
 };
 export type Register = {
+  weekly_review?: WeeklyReview | null;
   pending_uploads: (FileDraft & { name: string; action: string; review_version: string })[];
   team: Member[]; member_id?: number;
   sapien_id: number; clients: Client[]; items: Item[]; stages: Record<Kind, string[]>; revision: string;
-  client_id?: number; item_id?: number; work_month?: string;
+  client_id?: number; item_id?: number; item_ids?: number[]; work_month?: string;
 };
 export type MemberChange = ({ action: 'member'; id?: number; version?: number } & MemberFields)
   | ({ action: 'archive_member'; id: number; revision: string } & Assignment);
 export type Change =
   | MemberChange
+  | ({ action: 'confirm_work' } & WorkProposal)
+  | { action: 'weekly_review'; mode: 'schedule' | 'pause' | 'cancel'; version: string | null; weekday?: number; time?: string }
   | { action: 'dismiss_document_review'; reference_id: string; review_version: string }
   | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
   | (Upload & FileFields & { action: 'confirm_document'; client_id: number; work_month: string;
@@ -76,6 +83,18 @@ export async function loadRegister(id: string, signal: AbortSignal, change?: Cha
   }
   if (data.sapien_id !== Number(id)) throw new Error('Register unavailable');
   return { ...data, team: data.team ?? [], pending_uploads: data.pending_uploads ?? [] };
+}
+
+export function workProposal(data: unknown, register: Register, selected?: Client): WorkProposal | null {
+  if (!data || typeof data !== 'object') return null;
+  const draft = data as WorkProposal;
+  if (draft.revision !== register.revision || (selected && draft.client_id !== selected.id)
+    || !register.clients.some(c => c.id === draft.client_id) || typeof draft.work_month !== 'string'
+    || (draft.work_month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(draft.work_month))
+    || !Array.isArray(draft.rows) || !draft.rows.length || draft.rows.length > 12) return null;
+  return draft.rows.every(row => row && typeof row.title === 'string' && typeof row.details === 'string'
+    && (row.kind === 'Task' || (row.kind === 'Document' && categories.includes(row.category ?? '')))
+    && (row.last4 === undefined || (typeof row.last4 === 'string' && /^\d{4}$/.test(row.last4)))) ? draft : null;
 }
 
 export function fileDraft(data: unknown, scope: string): FileDraft | null {

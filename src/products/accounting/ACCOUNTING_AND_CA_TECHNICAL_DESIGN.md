@@ -408,10 +408,10 @@ The CA and Sapien use one firm register. The CA is the signed-in owner. A staff 
 | Step | Shared Sapien capability | Accounting product responsibility |
 |---|---|---|
 | 4A. Guidance | Use existing workspace context. Evaluate the Skill Engine separately if reusable training needs it. | Teach how to check evidence, identify gaps and ask for decisions. Keep client facts in the register. |
-| 4B. Prepare work | Conversation carries the request. Awareness applies the skill and uses Motor to read the register and offer an editable draft. | Accounting owns service guidance, client facts, draft validation, review UI and confirmed writes to the existing register. |
-| 4C. Responsibilities | Verify Goal and Plan review scheduling, Hold for blocked work and Attention Scheduler admission. Extend only demonstrated gaps in recurrence or pause behaviour. | Offer optional instructions such as a weekly review of outstanding document requests. The CA chooses frequency, time, time zone and scope. |
-| 4D. Review and delivery | Awareness decides what needs attention. Motor executes permitted reads. Reuse Conversation for owner updates and Engram for remembered context. | Supply current requests, confirmed files and client links. Return a consolidated update to General or a client-specific update to its authorised chat. |
-| 4E. Controls | Reuse shared skill and goal management where available. | Keep setup conversational. Show the next review and allow editing, pausing or cancelling from existing controls. Avoid a separate calendar or workflow builder. |
+| 4B. Prepare work | Awareness reads the register and calls the accounting tool through Motor. | `prepare_work_review` offers `review_work`. The CA can edit titles and reasons and select rows. Only `confirm_work` saves them. |
+| 4C. Responsibilities | Goal interprets register observations alongside existing goals. | The product supplies confirmed changes as evidence. A CRM task exists independently of whether Goal adopts or pauses an objective. |
+| 4D. Review and delivery | The job queue handles delivery timing and retries. Conversation stores the owner update. | The optional weekly check reads outstanding requests across all clients and periods. It lists up to 20 with links in General and skips empty weeks. |
+| 4E. Controls | Sapien activity gates background work. | Firm tools → Settings shows the next weekly check, weekday and time (IST), with pause, resume and removal. |
 
 ### From client services to confirmed work
 
@@ -425,7 +425,7 @@ Keep service rules and writes in Accounting. Shared engines need no knowledge of
 ### Runtime boundaries
 
 - **Skills.** `sapiens/engines/skill_engine/` exists but is not registered in `sapiens/orchestrator/setup.py`. Shared setup handles lifecycle and safe repeated installation. Accounting pack content and selection belong in `product_experiences/`. Keep the guidance free of client data and automatic recurring goals. Pausing a responsibility must work independently of skill activation.
-- **Timing.** Reuse the existing Goal or Plan record appropriate to the work. A simple review need not create both. Due work follows Goal/Plan → `AttentionScheduler` → Bus → Awareness. Hold may preserve a blocker such as a promised file. Verify calendar recurrence across restarts and missed runs. No product cron job, direct Bus publishing or per-client polling.
+- **Timing.** Goal and Plan retain their own review decisions. The weekly list is a deterministic register summary. A versioned job runs on the shared queue, rechecks current records and schedules the next future occurrence. Missed weeks produce at most one catch-up. There is no per-client polling.
 - **Access.** Current accounting tools require an owner chat. A scheduled review needs a trusted, owner-authorised context derived from the saved responsibility. Shared runtime carries the identity and scope. Accounting rechecks current firm access and exposes only the permitted reads. Never fabricate a chat message or relax the existing chat guard. If permission or data is unavailable, skip the affected work and disclose incomplete coverage.
 - **Delivery.** Verify background delivery to the intended conversation before enabling recurring reviews. Recheck the current register before reporting. Reuse the scheduled occurrence identity to avoid duplicate updates on retry. Prefer one firm review with paged reads over separate model calls for each client. Skip empty reminders and measure cost before expanding frequency.
 
@@ -434,7 +434,7 @@ Keep service rules and writes in Accounting. Shared engines need no knowledge of
 1. Start with ABC, Bookkeeping, GST and HDFC ending 4812. A confirmed October statement remains in Files, requires no further decision and cannot satisfy November. Ask for November 2026. Expect a bookkeeping review task, HDFC statement, purchase and sales registers and a conditional GSTR-2B suggestion. Cancel and verify no work was saved.
 2. Reopen, remove GSTR-2B because the firm will obtain it, edit the task and approve once. Expect one Open task and three Missing requests. Retry the same approval and ask again. Neither should duplicate the records. Confirm a purchase register, then check it is excluded from new requests. Verify a pre-existing manual request is respected, a stale proposal requires review and manual creation still works without the skill.
 3. The CA says Rajesh promised the November statement by Friday. Retain the commitment with ABC and its source. The promise leaves the request open. Avoid a premature follow-up.
-4. The CA requests a weekly review on Monday at 9 am India time. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
+4. The CA enables a weekly review on Monday at 9 am India time in Settings. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
 5. Confirm receipt before the next review. Verify the reminder disappears even if an older chat still says the statement is missing. Check pause, cancellation, restart, retry and revoked access. Another firm's data must never appear.
 
 ## 10. Milestone 5

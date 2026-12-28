@@ -44,9 +44,14 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
     return register.clients.find(c => c.id === draft.client_id)?.id ?? 0;
   });
   const client = register.clients.find(c => c.id === selected);
-  const [request, setRequest] = useState(linked);
-  const target = request?.id || 0;
   const requests = register.items.filter(i => i.kind === 'Document' && i.client_id === selected && i.status !== 'Processed');
+  const [request, setRequest] = useState(() => {
+    if (linked || !draft.work_month || !draft.category || draft.warning || !preview.complete) return linked;
+    const matches = requests.filter(i => i.status === 'Missing' && i.work_month === draft.work_month
+      && i.request_category === draft.category && (!i.request_last4 || i.request_last4 === draft.last4));
+    return matches.length === 1 ? matches[0] : undefined;
+  });
+  const target = request?.id || 0;
   const stale = request && register.items.find(i => i.id === target)?.updated_at !== request.updated_at;
   const [start, setStart] = useState(original?.covered_from || draft.covered_from || '');
   const [end, setEnd] = useState(original?.covered_to || draft.covered_to || '');
@@ -61,6 +66,8 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
   const [chosenBank, setChosenBank] = useState(matching.length === 1 ? matching[0] : undefined);
   const account = accounts.findIndex(a => a.bank === chosenBank?.bank && a.last4 === chosenBank?.last4);
   const bank = accounts[account];
+  const mismatch = !!request && ((!!request.request_category && request.request_category !== category)
+    || (!!request.request_last4 && request.request_last4 !== bank?.last4));
   const [editing, setEditing] = useState(!client || !category || !!linked || !!conflict || (!!suffix && !bank));
   const workPeriod = month && new Date(month + '-01T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const replacing = request?.receipts?.[0] && request.receipts[0].reference_id !== reference_id;
@@ -70,7 +77,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked || !client || !category || unavailable || conflict) return;
+    if (locked || !client || !category || unavailable || conflict || mismatch) return;
     const form = new FormData(event.currentTarget);
     save({ action: 'confirm_document', client_id: client.id, source_scope, reference_id,
       review_version: draft.review_version,
@@ -140,7 +147,8 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
             Replace the current file and keep the earlier version in history.</label>}
           {(!preview.complete || !preview.examples.length) && <label className="file-check">
             <input type="checkbox" name="verified" required/>I checked the original file.</label>}
-          {request && !linked && <small>This marks the request received.</small>}
+          {mismatch ? <p role="alert">Check the document type and account against the selected request.</p>
+            : request && !linked && <small>This marks the request received.</small>}
         </fieldset>
         {draft.review_version && !changed && <button type="button" className="dismiss-filing" disabled={busy}
           onClick={() => save({ action: 'dismiss_document_review', reference_id, review_version: draft.review_version! })}>
@@ -149,7 +157,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
-          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable}>
+          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch}>
             {busy ? 'Saving…' : linked ? 'Save correction' : general ? 'Link to client' : 'Confirm details'}</button>}
       </footer>
     </form>;
