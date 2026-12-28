@@ -80,16 +80,14 @@
   .ca-live .overview-add span { display:none; }
 }
 @container (max-width:680px) {
-  .ca-live .overview-bar { gap:0; padding-inline:4px; justify-content:space-between; }
+  .ca-live .overview-bar { gap:4px; padding-inline:4px; }
+  .ca-live .overview-bar .ca-metric { flex:1; }
   .ca-live .overview-bar button { font-size:14px; padding-inline:5px; gap:4px; }
   .ca-live .ca-metric svg:first-child { display:none; }
 }
 @container (max-width:490px) {
   .ca-live .ca-metric svg:last-child { display:none; }
-  .ca-live .overview-bar button { padding-inline:2px; }
-}
-@container (max-width:365px) {
-  .ca-live .overview-bar .ca-metric { flex-direction:column; gap:0; line-height:1.15; }
+  .ca-live .overview-bar .ca-metric { flex-direction:column; gap:2px; padding:4px 0; line-height:1.15; }
 }
 @container (max-width:390px) {
   .ca-live button.overview-item { grid-template-columns:1fr 16px; gap:2px; }
@@ -157,8 +155,8 @@
   text-wrap:pretty;
 }
 .ca-live .ca-updates button { min-height:44px; color:var(--sp-accent); }
-.ca-live .ca-updates button.update-source,
-.ca-live .ca-updates summary {
+.ca-live .ca-updates button.update-source {
+  display:block;
   min-height:44px;
   padding:11px 0;
   text-align:left;
@@ -166,26 +164,6 @@
   font-weight:500;
   color:var(--sp-ink);
 }
-.ca-live .ca-updates button.update-source { display:block; }
-.ca-live .ca-updates summary::marker { color:var(--sp-accent); }
-.ca-live .ca-updates :is(summary,button.update-source):hover { text-decoration:underline; }
+.ca-live .ca-updates button.update-source:hover { text-decoration:underline; }
 .ca-live .ca-updates button:disabled { opacity:.6; cursor:default; }
 .ca-live .ca-updates [role=alert] { color:var(--sp-warning); }
-.ca-live .ca-updates details p { padding:10px 12px; background:var(--sp-recessed); border-radius:8px; color:var(--sp-ink); }
-.ca-live .update-reply blockquote {
-  border-inline-start:3px solid var(--sp-accent);
-  padding-inline-start:12px;
-  overflow-wrap:anywhere;
-}
-.ca-live .update-reply blockquote p { margin-top:4px; color:var(--sp-ink); }
-.ca-live .update-reply .sample-answer {
-  width:fit-content;
-  max-width:92%;
-  margin-inline-start:auto;
-  padding:10px 14px;
-  border-radius:14px 14px 3px 14px;
-  background:var(--chat-tint);
-  color:var(--sp-ink);
-  white-space:pre-wrap;
-  overflow-wrap:anywhere;
-}

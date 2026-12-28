@@ -145,7 +145,7 @@ Return 400 for malformed inputs, 404 for inaccessible resources and 409 for conf
 
 #### Accounting updates (frontend contract, backend pending)
 
-The frontend defaults to a labelled sample feed. General uses fictional companies and client conversations show example activity in the selected scope. Samples never fetch updates, resolve real evidence or invoke actions. Set `VITE_ACCOUNTING_LIVE_UPDATES=true` at build time to use the endpoint below. Live failures never fall back to sample data.
+Updates are hidden unless `VITE_ACCOUNTING_LIVE_UPDATES=true` is set at build time. The panel only shows activity returned by the endpoint below.
 
 “Reply in chat” quotes a live update in the current conversation as editable text with the subject, period when available and update ID. Sending follows the normal chat path. This is discussion only. The ID is user-editable and cannot authorize a decision or change update status. Sample replies stay in a local preview and are discarded on close.
 

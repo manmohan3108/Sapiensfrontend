@@ -260,6 +260,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     && (!route.has('month') || i.work_month === route.get('month'))) : undefined;
   const currentEditor = editor || target;
   const live = firm.activityUnavailableReason !== 'simulation_owned';
+  const showUpdates = live && import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES === 'true';
   const besideChat = wide && live && !!client && !chat;
   const actions: ChatWorkspace['actions'] = client ? {
     ['add_task:' + client.id]: { label: 'Add task for ' + client.name, open: () => create('Task') },
@@ -309,7 +310,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
     actions,
     starters: missing.length && client ? [{ action: 'documents:' + client.id, question: '' }]
-      : open.length ? [{ action: 'ask', question: 'What needs my attention?' }] : [],
+      : open.length ? [{ action: 'ask', question: 'What work is still pending?' }] : [],
   };
   const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id) : client;
   const invalid = (params.has('client') && !client) || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) || (itemId && !target);
@@ -361,8 +362,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
           {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a new message.</p>}
-          {(live || !!clients.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
-            updates={live && (collapse => <AccountingUpdates firm={firm.id} clientId={client?.id} month={month}
+          {(showUpdates || !!clients.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
+            updates={showUpdates && (collapse => <AccountingUpdates firm={firm.id} clientId={client?.id} month={month}
               clients={names} items={items} openItem={openItem} select={select} replyPending={!!draft}
               reply={message => {
                 setDraftConflict(false);
