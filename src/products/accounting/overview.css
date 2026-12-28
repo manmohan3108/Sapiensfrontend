@@ -33,11 +33,9 @@
   display:flex;
   flex-direction:column;
   flex:none;
-  max-height:max(54px,45%);
   background:var(--sp-panel);
 }
-.ca-live .overview-bar,
-.ca-live .overview-body {
+.ca-live .overview-bar {
   width:min(100%,820px);
   margin-inline:auto;
   padding:4px 16px;
@@ -53,11 +51,23 @@
 .ca-live .ca-metric strong { font-size:18px; color:var(--sp-ink); }
 .ca-live .ca-metric[data-group=needs] svg:first-child { color:var(--sp-warning); }
 .ca-live .ca-metric[data-group=done] svg:first-child { color:var(--sp-success); }
-.ca-live .ca-metric[aria-expanded=true] { background:var(--chat-tint); color:var(--sp-ink); }
-.ca-live .ca-metric[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
 .ca-live .overview-bar .overview-add { color:var(--sp-accent); margin-left:auto; }
 .ca-live .ca-overview button:focus-visible { outline-offset:-3px; }
-.ca-live .overview-body { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.ca-live .work-overview[open] { display:flex; flex-direction:column; gap:10px; overflow-wrap:anywhere; }
+.ca-live .overview-pills { display:flex; flex-wrap:wrap; gap:6px; }
+.ca-live .overview-pills button {
+  min-height:44px;
+  padding:6px 10px;
+  border:1px solid var(--sp-line);
+  border-radius:999px;
+  font-size:14px;
+}
+.ca-live .work-overview .overview-pills button[aria-pressed=true] {
+  background:var(--sp-action);
+  border-color:var(--sp-action);
+  color:var(--sp-on-action);
+}
+.ca-live .overview-body { container-type:inline-size; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .ca-live .overview-heading,
 .ca-live .overview-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; }
 .ca-live .overview-heading { justify-content:space-between; padding:8px 4px; }
@@ -86,7 +96,6 @@
   .ca-live .ca-metric svg:first-child { display:none; }
 }
 @container (max-width:490px) {
-  .ca-live .ca-metric svg:last-child { display:none; }
   .ca-live .overview-bar .ca-metric { flex-direction:column; gap:2px; padding:4px 0; line-height:1.15; }
 }
 @container (max-width:390px) {

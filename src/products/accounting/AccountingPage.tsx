@@ -364,7 +364,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a new message.</p>}
           {(showUpdates || !!clients.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
             updates={showUpdates && (collapse => <AccountingUpdates firm={firm.id} clientId={client?.id} month={month}
-              clients={names} items={items} openItem={openItem} select={select} replyPending={!!draft}
+              clients={names} items={items} replyPending={!!draft}
+              openItem={item => { collapse(); openItem(item); }}
+              select={(id, tab) => { collapse(); select(id, tab); }}
               reply={message => {
                 setDraftConflict(false);
                 setDraft(message);
