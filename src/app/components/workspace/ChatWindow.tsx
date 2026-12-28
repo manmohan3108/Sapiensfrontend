@@ -302,9 +302,10 @@ function ReplyPreview({ quote, sapienName, drafting = false }: {
 }
 
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false,
+  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, replyActions,
 }: {
   msg: ChatMessage;
+  replyActions?: React.ReactNode;
   refresh: () => void;
   onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
@@ -404,6 +405,7 @@ const MessageBubble = memo(function MessageBubble({
                 ? <TypingDots name={sapienName} />
                 : <FormattedText text={msg.content ?? ''} />
               }
+              {!msg.isLoading && !isError && replyActions}
             </div>
 
             {!companion && !msg.isLoading && <TransparencyStrip msg={msg} />}
@@ -521,13 +523,13 @@ const MessageList = memo(function MessageList({ workspace, actionsDisabled, mess
           <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
+          replyActions={workspace && !!message.suggestions?.length &&
+            <ChatSuggestions workspace={workspace} reply={message} disabled={actionsDisabled} />}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}
           onReply={onReply} companion={companion} refresh={refresh}
           highlightId={highlightedId && (highlightedId === message.id || message.revisions?.some(row => row.id === highlightedId))
             ? highlightedId : undefined}
           playback={playback} playbackDisabled={playbackDisabled} />
-        {workspace && !!message.suggestions?.length &&
-          <ChatSuggestions workspace={workspace} reply={message} disabled={actionsDisabled} />}
         {workspace && message.workspaceScope === workspace.scope && message.workspaceItems?.map(id => {
           const label = workspace.itemLabel(id);
           return label && <button key={id} className="chat-link" onClick={() => workspace.openItem(id)}>{label} ›</button>;
