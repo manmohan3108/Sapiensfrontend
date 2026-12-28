@@ -1,17 +1,23 @@
 import type { Item, Register } from './register';
 
-export function groupWork(items: Item[], stages: Register['stages']) {
+export function isLinkedReceipt(item: Item) {
+  return item.kind === 'Document' && item.status === 'Received' && !!item.receipts?.length;
+}
+
+export function isOpenWork(item: Item, stages: Register['stages']) {
+  const steps = stages[item.kind];
+  return !isLinkedReceipt(item) && item.status !== steps[steps.length - 1];
+}
+
+export function groupWork(items: Item[]) {
   const needs: Item[] = [];
   const waiting: Item[] = [];
   const done: Item[] = [];
 
   for (const item of items) {
-    const steps = stages[item.kind];
-    // One-step notes, records and communication logs aren't completed tasks.
-    if (steps.length < 2) continue;
-    if (item.status === steps[steps.length - 1]) done.push(item);
+    if (item.status === 'In review') needs.push(item);
     else if (item.kind === 'Document' && item.status === 'Missing') waiting.push(item);
-    else needs.push(item);
+    else if (item.status === 'Completed') done.push(item);
   }
   return { needs, waiting, done };
 }

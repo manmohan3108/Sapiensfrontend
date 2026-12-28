@@ -70,7 +70,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const { adminView: admin, analysisAccess } = usePresentation();
   const accountName = user?.profile?.preferred_name || [user?.profile?.first_name, user?.profile?.last_name].filter(Boolean).join(' ') || user?.username || 'Account';
   const destinations = appDestinations(admin, analysisAccess)
-    .filter(item => area === 'accounting' ? ['directory', 'integrations'].includes(item.id)
+    .filter(item => area === 'accounting' ? ['directory', 'integrations', 'analyse'].includes(item.id)
       : productDirectory ? item.id === 'directory'
       : companion ? item.id === 'directory'
       : !product?.accessPath || !['companion', 'integrations'].includes(item.id));

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AccountingDialog } from './EntryDialog';
+import { isOpenWork } from './workGroups';
 import { assignment, memberLabel } from './MemberPicker';
 import type { Client, Item, Member, MemberChange, Register } from './register';
 
@@ -29,7 +30,7 @@ export function Team({ register, edit, openClient, openItem }: {
     {!members.length && <p role="status">{query ? 'No matches.' : archived ? 'No archived members.' : 'No team members yet.'}</p>}
     {members.map(member => {
       const assigned = clients.filter(c => c.member_id === member.id);
-      const work = items.filter(i => i.member_id === member.id && i.status !== stages[i.kind][stages[i.kind].length - 1]);
+      const work = items.filter(i => i.member_id === member.id && isOpenWork(i, stages));
       return <details key={member.id}>
         <summary>{memberLabel(member)}
           {!archived && <small>{assigned.length} clients · {work.length} open items across all periods</small>}

@@ -8,6 +8,7 @@ import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
 import { AccountingUpdates } from './AccountingUpdates';
 import { WorkOverview } from './WorkOverview';
+import { isOpenWork } from './workGroups';
 import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
@@ -213,7 +214,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setSearch(''); setStatus(''); setFilterClient(''); setFilterMember(''); setDueBy('');
   };
   const names = new Map(clients.map(c => [c.id, c.name]));
-  const active = (item: Item) => item.status !== stages[item.kind][stages[item.kind].length - 1];
+  const active = (item: Item) => isOpenWork(item, stages);
   const clientItems = items.filter(i => !client || i.client_id === client.id);
   const periods = [...new Set(clientItems.map(i => i.work_month).filter(Boolean))].sort().reverse();
   if (month && !periods.includes(month)) periods.unshift(month);
@@ -227,7 +228,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const kind = client ? tabs[tab] : page === 'Documents' ? 'Document' : 'Task';
   const rows = client ? scoped.filter(i => tab === 'Files' ? i.kind === 'Document'
     : tab === 'Work' ? i.kind !== 'Document' : ['Communication','Record','Observation'].includes(i.kind))
-    : allWork ? scoped : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
+    : allWork ? scoped.filter(i => i.kind !== 'Document' || active(i))
+    : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
     : page === 'Documents' ? scoped.filter(i => i.kind === 'Document') : scoped.filter(i => ['Task','Compliance'].includes(i.kind));
   const match = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
   const visible = rows.filter(item => (!status || status === item.status)
@@ -278,6 +280,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   };
   const scope = client ? 'accounting:' + client.id : 'accounting';
   const reviews = register.pending_uploads.filter(row => row.source_scope === scope || (client && row.client_id === client.id));
+  const periodReviews = register.pending_uploads.filter(row => !month || row.work_month === month);
+  const filingReviews = client ? periodReviews.filter(row => row.client_id === client.id) : periodReviews;
   for (const row of reviews) {
     actions[row.action] = { label: 'Review document', open: () => reviewFile(row) };
   }
@@ -327,7 +331,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       add={() => create('client')} select={id => select(id)}
       people={clients.filter(c => (c.name + ' ' + c.email).toLowerCase().includes(query.toLowerCase().trim())).map(c => {
         const work = summaries.get(c.id) || [];
-        return { ...c, needs: work.some(i => priority(i) < 3), preview: work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
+        const filing = periodReviews.find(row => row.client_id === c.id);
+        return { ...c, needs: !!filing || work.some(i => i.status === 'In review'),
+          preview: filing ? 'Review document · ' + filing.name : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
       })}/>}
     <main ref={main} id="ca-main" tabIndex={-1} aria-label={client?.name || page || 'General'}>
       <header className="conversation-head">
@@ -362,7 +368,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
           {draftConflict && <p role="alert">Existing draft kept. Finish or clear it before adding a new message.</p>}
-          {(showUpdates || !!clients.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
+          {(showUpdates || !!clients.length || !!filingReviews.length) && <WorkOverview key={workspace.scope + '/' + month} client={client?.name} clients={names}
             updates={showUpdates && (collapse => <AccountingUpdates firm={firm.id} clientId={client?.id} month={month}
               clients={names} items={items} replyPending={!!draft}
               openItem={item => { collapse(); openItem(item); }}
@@ -372,7 +378,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
                 setDraft(message);
                 collapse();
               }}/>)}
-            period={month} today={today} busy={busy} stages={stages}
+            period={month} today={today} busy={busy} reviews={filingReviews} reviewFile={reviewFile}
             items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
             openItem={openItem} followUp={client && live && !draft ? () => ask(true) : undefined}
             showFiles={() => client ? select(client.id, 'Files') : showTool('Documents')}

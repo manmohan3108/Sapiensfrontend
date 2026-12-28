@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Original } from './WorkspaceRecords';
+import { isLinkedReceipt } from './workGroups';
 import { assignment, memberLabel, MemberPicker } from './MemberPicker';
 import { dateLabel, type AddMember, type Change, type Client, type FileDraft, type Item, type Kind, type Member, type Register } from './register';
 
@@ -52,6 +53,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const [kind, setKind] = useState<Kind>(typeof editor === 'string' ? editor : editor.kind);
   const stages = item ? register.stages[item.kind] : [];
   const index = item ? stages.indexOf(item.status) : -1;
+  const linked = item && isLinkedReceipt(item);
   const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
   return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
     {item && !editing ? <>
@@ -61,7 +63,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
         {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
           save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
       </> : original && <p>Assigned to · {memberLabel(original)}</p>}
-      <p className="ca-details">{item.details || 'No additional details.'}</p>
+      {item.details && <p className="ca-details">{item.details}</p>}
       {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{index ? 'Previous' : 'Current'} · {file.category}</strong>
         <small>{['Owner confirmed',
@@ -78,7 +80,8 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       </section>)}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
-      {!assignmentChanged && <footer>
+      {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
+      {!linked && !assignmentChanged && <footer>
         {index === 0 && <button disabled={busy} onClick={() => setEditing(true)}>Edit entry</button>}
         {index > 0 && <button disabled={busy} onClick={() => changeStatus(stages[index - 1])}>
           {item.status === 'In review' ? 'Return for changes' : 'Back to ' + stages[index - 1]}</button>}

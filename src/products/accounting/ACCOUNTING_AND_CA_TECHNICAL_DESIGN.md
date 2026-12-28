@@ -27,7 +27,7 @@ Sharma & Co.                                       Firm tools  ·  Settings
 ─────────────────────────┬────────────────────────────────────────────────
 Conversations        ＋  │ General · Sapien                     All periods
 Search clients…          │
-                         │ Needs your attention                         3
+                         │ Open work                                    3
 ● General · Sapien       │ ABC Electricals     Nov 2026   Bank file due  ›
                          │ Sunrise Traders     Oct 2026   Review needed  ›
 Clients                  │ Mehta Tools         Nov 2026   Missing bills  ›
@@ -36,12 +36,12 @@ Sunrise Traders      1  │ You       What is still pending for ABC?
 Mehta Tools           1  │ Sapien    The November statement is missing.
                          │           Open ABC Electricals · November   ›
                          │
-                         │ [ Add client ] [ What needs my attention? ]
+                         │ [ Add client ] [ What work is still pending? ]
                          │ [ Ask Sapien about the firm…               ↑ ]
 ─────────────────────────┴────────────────────────────────────────────────
 ```
 
-The directory counts distinct clients needing attention across periods. Each client preview counts open items. General counts priority items for the selected period and shows three before “Show all”. The frontend ranks overdue items first, then reviews and missing documents, breaking ties by due date and record ID. Choose All periods to include older unfinished work.
+Client previews count open work. General can sort open work by urgency, but only a specific decision for the owner counts under Needs you. Choose All periods to include older unfinished work.
 
 Use the existing green workspace theme, type scale and dark/light tokens. At 900 CSS pixels and above use a 280–320 px directory and flexible conversation pane. Keep bubbles readable at roughly 70 characters per line. Show status in text as well as colour. Keep existing Today, Tasks, Documents and Approvals accessible under Firm tools. Preserve old bookmarks.
 
@@ -378,13 +378,36 @@ Replace free text with a searchable **Assigned to** picker including Unassigned 
 
 ## 9. Milestone 4
 
+### CRM operations and permissions · proposed behaviour
+
+The CA and Sapien use one firm register. The CA is the signed-in owner. A staff assignment names the person responsible for work and grants no account access. The first release keeps confirmation with the CA.
+
+| Operation | CA through the frontend | Sapien through Motor |
+|---|---|---|
+| Client and team | Save profiles, services, team members and assignments. | Read permitted records and propose client edits. Ask the CA to resolve an ambiguous assignment. |
+| Documents | Confirm, correct or dismiss a filing. Select the request it satisfies, if any. | Inspect evidence and propose a client, type, period and matching request. Explain conflicts. |
+| Work and requests | Create manually or edit and approve selected rows together. Assign responsibility. | Check existing work and receipts. Propose only the gaps with reasons. A service alone creates no work. |
+| Progress and decisions | Record progress, decide on submitted work and confirm outcomes. | Investigate, report evidence and ask a specific question when blocked. No direct status changes or self-approval in this phase. |
+| Recurring reviews | Choose scope and frequency, pause or cancel. | Recheck authorised records and report changes or blockers. No client contact, posting or filing authority follows from a review schedule. |
+
+**What the counts mean**
+
+- **Needs you** counts unresolved owner decisions with a concrete action, such as a pending filing or work submitted for review. Open tasks, deadlines and received files alone do not qualify. An unsaved chat draft stays in its reply. A dismissed or resolved decision leaves the count.
+- **Waiting** shows explicit outstanding requests. A promised file remains outstanding until received. Confirming a file against a request satisfies that request only.
+- **Done** shows completed work. Approval completes a task only when approval itself is the deliverable. Compliance approval alone does not prove filing.
+- **Files** keeps received evidence and its history. **Work** keeps the task and outcome. Remove generic “Back to Missing” and “Mark processed” actions for linked receipts. Preserve existing receipts and historical statuses. Use the filing correction flow for wrong links.
+
+**Code ownership.** In `my-memory-keeper`, Accounting owns access, allowed transitions and confirmed writes in `product_experiences/accounting.py`, receipt rules in `accounting_files.py` and tool exposure in `chat_setup.py`. Manual and proposed work must pass the same validation. In `Sapiensfrontend`, `register.ts` carries the product data, `workGroups.ts` groups it, and the accounting views open the relevant record or review. Derive counts from the current records and pending reviews, never from chat text. Keep authorisation on the server.
+
+**Delivery order.** First correct the counts and receipt actions. Then add one draft-only `prepare_work_review` tool and one editable confirmation using the existing register. Validate this flow before adding recurring reviews. Start with existing accounting guidance. Skill installation is optional for this flow.
+
 ### Accounting skills, work creation and recurring reviews
 
 **Question for the CA** — “Can Sapien work out what we need for this client, set it up with my approval and revisit it when asked?” A skill guides what to propose and how to review evidence. A responsibility records what the owner wants revisited and when. Installing a skill grants no access and starts no scheduled reviews.
 
 | Step | Shared Sapien capability | Accounting product responsibility |
 |---|---|---|
-| 4A. Skills | Wire the existing Skill Engine into runtime setup. Reuse its versioned packs, installation, memory and goal attribution. | Own the accounting pack and selection for accounting Sapiens. Cover document recognition, bookkeeping checks, reconciliation principles and when to ask for evidence. Reuse milestone 3 guidance. Keep client facts in the register. |
+| 4A. Guidance | Use existing workspace context. Evaluate the Skill Engine separately if reusable training needs it. | Teach how to check evidence, identify gaps and ask for decisions. Keep client facts in the register. |
 | 4B. Prepare work | Conversation carries the request. Awareness applies the skill and uses Motor to read the register and offer an editable draft. | Accounting owns service guidance, client facts, draft validation, review UI and confirmed writes to the existing register. |
 | 4C. Responsibilities | Verify Goal and Plan review scheduling, Hold for blocked work and Attention Scheduler admission. Extend only demonstrated gaps in recurrence or pause behaviour. | Offer optional instructions such as a weekly review of outstanding document requests. The CA chooses frequency, time, time zone and scope. |
 | 4D. Review and delivery | Awareness decides what needs attention. Motor executes permitted reads. Reuse Conversation for owner updates and Engram for remembered context. | Supply current requests, confirmed files and client links. Return a consolidated update to General or a client-specific update to its authorised chat. |
@@ -408,7 +431,7 @@ Keep service rules and writes in Accounting. Shared engines need no knowledge of
 
 ### ABC Electricals acceptance
 
-1. Start with ABC, Bookkeeping, GST and HDFC ending 4812, with no manual work. Ask for November 2026. Expect a bookkeeping review task, HDFC statement, purchase and sales registers and a conditional GSTR-2B suggestion. Cancel and verify nothing was saved.
+1. Start with ABC, Bookkeeping, GST and HDFC ending 4812. A confirmed October statement remains in Files, requires no further decision and cannot satisfy November. Ask for November 2026. Expect a bookkeeping review task, HDFC statement, purchase and sales registers and a conditional GSTR-2B suggestion. Cancel and verify no work was saved.
 2. Reopen, remove GSTR-2B because the firm will obtain it, edit the task and approve once. Expect one Open task and three Missing requests. Retry the same approval and ask again. Neither should duplicate the records. Confirm a purchase register, then check it is excluded from new requests. Verify a pre-existing manual request is respected, a stale proposal requires review and manual creation still works without the skill.
 3. The CA says Rajesh promised the November statement by Friday. Retain the commitment with ABC and its source. The promise leaves the request open. Avoid a premature follow-up.
 4. The CA requests a weekly review on Monday at 9 am India time. Confirm the schedule and next review. If the statement remains outstanding after Friday, show ABC once in the Monday General update with a link to its request. Do not contact Rajesh.
