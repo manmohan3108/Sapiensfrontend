@@ -10,7 +10,6 @@ export type ChatWorkspace = {
   openItem: (id: number) => void;
   attachmentAction?: (id: string) => { label: string; open: () => void } | undefined;
   actions: Record<string, { label: string; open: (data?: unknown) => void }>;
-  starters: ChatSuggestion[];
 };
 
 type SuggestionProps = { workspace: ChatWorkspace } & (
@@ -20,16 +19,15 @@ type SuggestionProps = { workspace: ChatWorkspace } & (
 
 export function ChatSuggestions(props: SuggestionProps) {
   const { workspace } = props;
-  const { actions, scope, starters } = workspace;
+  const { actions, scope } = workspace;
   const inline = 'reply' in props;
   const message = inline ? props.reply : props.latest;
   const proposed = message?.workspaceScope === scope && message.workspaceRevision === workspace.revision
     && message.workMonth === workspace.month && message.role === 'assistant' ? message.suggestions : undefined;
   const supported = ({ action, question }: ChatSuggestion) => action === 'ask'
     ? !inline && !!question.trim() && question.length <= 150
-    : (inline || !message) && Object.prototype.hasOwnProperty.call(actions, action);
+    : inline && Object.prototype.hasOwnProperty.call(actions, action);
   const choices = proposed?.filter(supported) ?? [];
-  if (!inline && !choices.length) choices.push(...starters.filter(supported));
   if (!choices.length) return null;
   return <div key={message?.id} role="group" aria-label={inline ? 'Reply actions' : 'Suggested next steps'}
     className={inline ? 'mt-3 flex min-w-0 flex-wrap gap-2' : 'flex min-w-0 gap-2 overflow-x-auto p-1'}>

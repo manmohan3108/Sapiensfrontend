@@ -67,8 +67,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [register, setRegister] = useState<Register>();
   const reviewReply = useSapiensStore(state => {
     const last = state.chatMessages[state.chatMessages.length - 1];
-    return last?.role === 'assistant' && !last.isLoading &&
-      last.suggestions?.some(row => row.action.startsWith('review_document:')) ? last : undefined;
+    return last?.role === 'assistant' && !last.isLoading && last.workspaceScope?.startsWith('accounting') ? last : undefined;
   });
   const [editor, setEditor] = useState<Editor>();
   const [memberEditor, setMemberEditor] = useState<MemberEditor>();
@@ -199,9 +198,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   useEffect(() => { if (general || filesOpen) void update(); }, [general, filesOpen, client?.id]);
   useEffect(() => {
     if (!register || !reviewReply || upload || editor || review || proposal || memberEditor) return;
-    const newReview = reviewReply.suggestions?.some(row => row.action.startsWith('review_document:') &&
-      !register.pending_uploads.some(saved => saved.action === row.action));
-    if (newReview || filesOpen) void update();
+    // A review can be saved even if the reply omitted its action button.
+    void update();
   }, [reviewReply?.id]);
   useEffect(() => {
     void update();
@@ -288,6 +286,16 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const reviews = register.pending_uploads.filter(row => row.source_scope === scope || (client && row.client_id === client.id));
   const periodReviews = register.pending_uploads.filter(row => !month || row.work_month === month);
   const filingReviews = client ? periodReviews.filter(row => row.client_id === client.id) : periodReviews;
+  const periodPlans = register.pending_work.filter(row => !month || row.work_month === month);
+  const plans = client ? periodPlans.filter(row => row.client_id === client.id) : periodPlans;
+  const reviewPlan = (plan: Register['pending_work'][number]) => {
+    if (pending.current) return;
+    setError('');
+    setProposal({ ...plan, revision: register.revision });
+  };
+  for (const plan of plans) {
+    actions[plan.action] = { label: 'Review work plan', open: () => reviewPlan(plan) };
+  }
   for (const row of reviews) {
     actions[row.action] = { label: 'Review document', open: () => reviewFile(row) };
   }
@@ -318,17 +326,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     attachmentAction: id => ({ label: 'Review document',
       open: () => reviewFile({ reference_id: id, source_scope: scope }) }),
     revision: register.revision,
-    empty: client ? 'Ask about ' + client.name + ' or add work to get started.' :
-      clients.length ? 'Ask about pending work across your firm.' : 'Add a client to keep their files, tasks and conversations together.',
+    empty: clients.length ? 'No messages yet.' : 'Add a client to keep their files, tasks and conversations together.',
     itemLabel: id => {
       const item = items.find(i => i.id === id);
       return item && [names.get(item.client_id), item.work_month, item.title, item.status].filter(Boolean).join(' · ');
     },
     openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
     actions,
-    starters: missing.length && client ? [{ action: 'documents:' + client.id, question: '' }]
-      : open.length ? [{ action: 'ask', question: 'What work is still pending?' }]
-      : client?.services.length ? [{ action: 'ask', question: 'What work and documents do you propose for this client?' }] : [],
   };
   const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id) : client;
   const invalid = (params.has('client') && !client) || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) || (itemId && !target);
@@ -346,8 +350,10 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       people={clients.filter(c => (c.name + ' ' + c.email).toLowerCase().includes(query.toLowerCase().trim())).map(c => {
         const work = summaries.get(c.id) || [];
         const filing = periodReviews.find(row => row.client_id === c.id);
-        return { ...c, needs: !!filing || work.some(i => i.status === 'In review'),
-          preview: filing ? 'Review document · ' + filing.name : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
+        const plan = periodPlans.find(row => row.client_id === c.id);
+        return { ...c, needs: !!filing || !!plan || work.some(i => i.status === 'In review'),
+          preview: filing ? 'Review document · ' + filing.name : plan ? 'Review work plan · ' + plan.rows[0].title
+            : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
       })}/>}
     <main ref={main} id="ca-main" tabIndex={-1} aria-label={client?.name || page || 'General'}>
       <header className="conversation-head">
@@ -393,6 +399,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
                 collapse();
               }}/>)}
             period={month} today={today} busy={busy} reviews={filingReviews} reviewFile={reviewFile}
+            plans={plans} reviewPlan={reviewPlan}
             items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
             openItem={openItem} followUp={client && live && !draft ? () => ask(true) : undefined}
             showFiles={() => client ? select(client.id, 'Files') : showTool('Documents')}

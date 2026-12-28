@@ -14,7 +14,10 @@ export function WorkReview({ proposal, proposer, register, busy, error, save, cl
 }) {
   const client = register.clients.find(c => c.id === proposal.client_id);
   const assignee = register.team.find(m => m.id === client?.member_id);
-  const stale = !client || proposal.revision !== register.revision;
+  const reviewId = proposal.review_id;
+  const stale = !client || proposal.revision !== register.revision ||
+    (reviewId !== undefined && !register.pending_work.some(plan => plan.review_id === reviewId));
+  const [dismissing, setDismissing] = useState(false);
   const [entries, setEntries] = useState(() => proposal.rows.map(row => ({
     row, selected: row.category !== 'Other',
   })));
@@ -30,8 +33,8 @@ export function WorkReview({ proposal, proposer, register, busy, error, save, cl
   return <AccountingDialog title="Review work plan" className="client-review work-review" busy={busy} close={close}>
     <form onSubmit={event => {
       event.preventDefault();
-      if (busy || stale || invalid || !selected.length) return;
-      save({ action: 'confirm_work', client_id: proposal.client_id, revision: proposal.revision,
+      if (busy || stale || dismissing || invalid || !selected.length) return;
+      save({ action: 'confirm_work', review_id: reviewId, client_id: proposal.client_id, revision: proposal.revision,
         work_month: proposal.work_month, rows: selected });
     }}>
       <div className="review-scroll">
@@ -41,7 +44,7 @@ export function WorkReview({ proposal, proposer, register, busy, error, save, cl
         {sections.map(({ kind, heading }) => {
           const group = entries.map((entry, index) => ({ ...entry, index })).filter(entry => entry.row.kind === kind);
           if (!group.length) return null;
-          return <fieldset key={kind} disabled={busy || stale}>
+          return <fieldset key={kind} disabled={busy || stale || dismissing}>
             <legend>{heading} · {group.filter(entry => entry.selected).length} of {group.length} selected</legend>
             {group.map(({ row, selected: checked, index }) => <div className="plan-item" key={index}>
               <label className="work-choice">
@@ -69,14 +72,21 @@ export function WorkReview({ proposal, proposer, register, busy, error, save, cl
           </fieldset>;
         })}
       </div>
-      {stale ? <p role="alert">The register changed. Check Work and Files before requesting a fresh proposal.</p>
+      {stale ? <p role="alert">This view is out of date. Close it and check Needs you.</p>
         : error && <p role="alert">{error}</p>}
-      <footer>
-        <p>Approval saves only the selected items. Nothing is sent to the client.</p>
-        <button type="button" disabled={busy} onClick={close}>Cancel</button>
+      {dismissing && reviewId !== undefined ? <footer>
+        <p>Dismiss this plan without creating any tasks or document requests?</p>
+        <button type="button" disabled={busy} onClick={() => setDismissing(false)}>Go back</button>
+        <button type="button" disabled={busy || stale}
+          onClick={() => save({ action: 'dismiss_work_review', review_id: reviewId })}>Dismiss plan</button>
+      </footer> : <footer>
+        <p>Approval saves only the selected items. Nothing is sent to the client.
+          {reviewId && ' Later keeps the original plan without your edits.'}</p>
+        <button type="button" disabled={busy} onClick={close}>{reviewId ? 'Later' : 'Cancel'}</button>
+        {reviewId && <button type="button" disabled={busy || stale} onClick={() => setDismissing(true)}>Dismiss</button>}
         <button className="ca-primary" disabled={busy || stale || invalid || !selected.length}>
           {busy ? 'Saving…' : 'Approve plan (' + selected.length + ')'}</button>
-      </footer>
+      </footer>}
     </form>
   </AccountingDialog>;
 }

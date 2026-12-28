@@ -19,7 +19,8 @@ export type ClientInput = Assignment & {
 export type Client = ClientInput & { id: number; version: number };
 export type ReviewSeed = { client?: Client; fields?: Partial<ClientInput> };
 export type WorkRow = { kind: 'Task' | 'Document'; title: string; details: string; category?: string; last4?: string };
-export type WorkProposal = { client_id: number; work_month: string; revision: string; rows: WorkRow[] };
+export type WorkProposal = { client_id: number; work_month: string; revision: string; rows: WorkRow[]; review_id?: number };
+export type PendingPlan = Omit<WorkProposal, 'revision'> & { review_id: number; action: string };
 export type WeeklyReview = { weekday: number; time: string; next_at: string | null; version: string };
 export const categories = ['Bank statement', 'Purchase register', 'Sales register', 'GSTR-2B', 'Other'];
 type Upload = { reference_id: string; source_scope: string };
@@ -45,6 +46,7 @@ export type Item = {
   due: string | null; status: string; created_at: string; updated_at: string;
 };
 export type Register = {
+  pending_work: PendingPlan[];
   weekly_review?: WeeklyReview | null;
   pending_uploads: (FileDraft & { name: string; action: string; review_version: string })[];
   team: Member[]; member_id?: number;
@@ -56,6 +58,7 @@ export type MemberChange = ({ action: 'member'; id?: number; version?: number } 
 export type Change =
   | MemberChange
   | ({ action: 'confirm_work' } & WorkProposal)
+  | { action: 'dismiss_work_review'; review_id: number }
   | { action: 'weekly_review'; mode: 'schedule' | 'pause' | 'cancel'; version: string | null; weekday?: number; time?: string }
   | { action: 'dismiss_document_review'; reference_id: string; review_version: string }
   | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
@@ -82,7 +85,7 @@ export async function loadRegister(id: string, signal: AbortSignal, change?: Cha
     return data;
   }
   if (data.sapien_id !== Number(id)) throw new Error('Register unavailable');
-  return { ...data, team: data.team ?? [], pending_uploads: data.pending_uploads ?? [] };
+  return { ...data, team: data.team ?? [], pending_uploads: data.pending_uploads ?? [], pending_work: data.pending_work ?? [] };
 }
 
 export function workProposal(data: unknown, register: Register, selected?: Client): WorkProposal | null {

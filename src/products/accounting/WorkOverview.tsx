@@ -1,26 +1,27 @@
 import { useState, type ReactNode } from 'react';
 import { Bell, CheckCheck, ChevronRight, CircleDot, Clock3, Plus } from 'lucide-react';
 import { AccountingDialog } from './EntryDialog';
-import { dateLabel, type FileDraft, type Item, type Register } from './register';
+import { dateLabel, type FileDraft, type Item, type PendingPlan, type Register } from './register';
 import { groupWork } from './workGroups';
 
 const sections = [
-  { key: 'needs', label: 'Needs you', icon: CircleDot, description: 'Documents to confirm and work to approve' },
+  { key: 'needs', label: 'Needs you', icon: CircleDot, description: 'Plans, documents and work to review' },
   { key: 'waiting', label: 'Waiting', icon: Clock3, description: 'Requested documents still missing' },
   { key: 'done', label: 'Done', icon: CheckCheck, description: 'Completed work' },
 ] as const;
 
-export function WorkOverview({ client, clients, period, items, reviews, reviewFile, today, openItem,
+export function WorkOverview({ client, clients, period, items, reviews, reviewFile, plans, reviewPlan, today, openItem,
   showFiles, showPeople, createTask, busy, followUp, updates }: {
   updates: false | ((collapse: () => void) => ReactNode);
   client?: string; clients: Map<number, string>; period: string; today: string;
   items: Item[]; reviews: Register['pending_uploads']; reviewFile: (file: FileDraft) => void; busy: boolean;
+  plans: PendingPlan[]; reviewPlan: (plan: PendingPlan) => void;
   openItem: (item: Item) => void; showFiles: () => void; showPeople: () => void;
   createTask: () => void; followUp?: () => void;
 }) {
   const [selected, setSelected] = useState<typeof sections[number]['key'] | 'updates'>();
   const groups = groupWork(items);
-  const counts = { needs: groups.needs.length + reviews.length, waiting: groups.waiting.length, done: groups.done.length };
+  const counts = { needs: groups.needs.length + reviews.length + plans.length, waiting: groups.waiting.length, done: groups.done.length };
   const showGroups = clients.size > 0 || reviews.length > 0;
   const section = sections.find(s => s.key === selected);
 
@@ -56,6 +57,14 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             <small>{period ? dateLabel(period) : 'All periods'}</small>
           </div>
           {!counts[section.key] && <p>No items in this group.</p>}
+          {section.key === 'needs' && plans.map(plan =>
+            <button className="overview-item" key={plan.action} disabled={busy} onClick={() => { close(); reviewPlan(plan); }}>
+              <span>Review work plan · {plan.rows[0].title}
+                <small>{[!client && clients.get(plan.client_id), plan.work_month && dateLabel(plan.work_month),
+                  plan.rows.length === 1 ? '1 item' : plan.rows.length + ' items'].filter(Boolean).join(' · ')}</small>
+              </span>
+              <ChevronRight size={16} aria-hidden="true"/>
+            </button>)}
           {section.key === 'needs' && reviews.map(row =>
             <button className="overview-item" key={row.action} disabled={busy} onClick={() => { close(); reviewFile(row); }}>
               <span>Review document · {row.name}
