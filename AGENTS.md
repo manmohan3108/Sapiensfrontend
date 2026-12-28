@@ -1,5 +1,7 @@
 # Explicit permission for Git and deployment
 
+- Never deploy locally. For an explicitly approved deployment, run
+  `deploy.sh` on the VM as documented in `DEPLOYMENT.md`.
 - By default, edit files locally on the current branch and leave changes
   uncommitted. Never create a branch (local or remote), commit, push, or
   deploy unless the user explicitly requests that specific action.
