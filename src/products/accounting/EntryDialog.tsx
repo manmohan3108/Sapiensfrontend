@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Original } from './WorkspaceRecords';
 import { assignment, memberLabel, MemberPicker } from './MemberPicker';
-import { dateLabel, type AddMember, type Change, type Client, type Item, type Kind, type Member, type Register } from './register';
+import { dateLabel, type AddMember, type Change, type Client, type FileDraft, type Item, type Kind, type Member, type Register } from './register';
 
 export type Editor = Kind | Item;
 const labels: Record<Kind, string> = {
@@ -32,7 +32,8 @@ export function AccountingDialog({ title, busy, close, children, className = '' 
   </dialog>;
 }
 
-export function EntryDialog({ editor, client, register, add, save, close, busy, error, month }: {
+export function EntryDialog({ editor, client, register, add, save, close, busy, error, month, reviewFile }: {
+  reviewFile: (file: FileDraft) => void;
   month?: string;
   editor: Editor; add: AddMember; client?: Client; register: Register; save: (change: Change) => void;
   close: () => void; busy: boolean; error: string;
@@ -63,11 +64,17 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       <p className="ca-details">{item.details || 'No additional details.'}</p>
       {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{index ? 'Previous' : 'Current'} · {file.category}</strong>
+        <small>{['Owner confirmed',
+          register.clients.find(row => row.id === file.filed_client_id)?.name, file.filed_month].filter(Boolean).join(' · ')}</small>
         <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
           file.covered_to && 'To ' + file.covered_to, 'Confirmed ' + dateLabel(file.confirmed_at)].filter(Boolean).join(' · ')}</small>
         {file.status === 'unavailable' ? <p role="alert">Original unavailable. This is a historical receipt.</p> :
           <Original firm={String(register.sapien_id)} reference={file.reference_id} scope={file.source_scope} name={file.name!}/>}
         {file.status === 'partial' && <small>Partial extraction. Check the original.</small>}
+        {!index && file.status !== 'unavailable' && item.status === 'Received' &&
+          <button type="button" disabled={busy} onClick={() => reviewFile({
+            reference_id: file.reference_id, source_scope: file.source_scope,
+          })}>Review filing</button>}
       </section>)}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}

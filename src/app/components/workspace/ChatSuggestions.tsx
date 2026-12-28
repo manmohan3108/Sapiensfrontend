@@ -8,6 +8,7 @@ export type ChatWorkspace = {
   empty: string;
   itemLabel: (id: number) => string | undefined;
   openItem: (id: number) => void;
+  attachmentAction?: (id: string) => { label: string; open: () => void } | undefined;
   actions: Record<string, { label: string; open: (data?: unknown) => void }>;
   starters: ChatSuggestion[];
 };

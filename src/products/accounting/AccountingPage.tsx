@@ -62,6 +62,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const searchString = background ?? location.search;
   const params = useMemo(() => new URLSearchParams(searchString), [searchString]);
   const [register, setRegister] = useState<Register>();
+  const reviewReply = useSapiensStore(state => {
+    const last = state.chatMessages[state.chatMessages.length - 1];
+    return last?.role === 'assistant' && !last.isLoading &&
+      last.suggestions?.some(row => row.action.startsWith('review_document:')) ? last : undefined;
+  });
   const [editor, setEditor] = useState<Editor>();
   const [memberEditor, setMemberEditor] = useState<MemberEditor>();
   const [filterClient, setFilterClient] = useState('');
@@ -183,7 +188,14 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [editor, itemId, review, upload, memberEditor, firm.id]);
-  useEffect(() => { if (general) void update(); }, [general]);
+  const filesOpen = client ? tab === 'Files' : page === 'Documents';
+  useEffect(() => { if (general || filesOpen) void update(); }, [general, filesOpen, client?.id]);
+  useEffect(() => {
+    if (!register || !reviewReply || upload || editor || review || memberEditor) return;
+    const newReview = reviewReply.suggestions?.some(row => row.action.startsWith('review_document:') &&
+      !register.pending_uploads.some(saved => saved.action === row.action));
+    if (newReview || filesOpen) void update();
+  }, [reviewReply?.id]);
   useEffect(() => {
     void update();
     return () => { pending.current?.abort(); pending.current = null; };
@@ -256,7 +268,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     clients: { label: 'View clients', open: () => showTool('Clients') },
     documents: { label: 'View documents', open: () => showTool('Documents') },
     work: { label: 'View all work', open: () => showTool('All work') },
-    approvals: { label: 'Review approvals', open: () => showTool('Approvals') },
   };
   if (!client && clients.length) actions.add_client = { label: 'Add client', open: () => create('client') };
   const reviewFile = (file: FileDraft) => {
@@ -264,6 +275,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setError(''); setUpload(file);
     if (refreshRequired) void update();
   };
+  const scope = client ? 'accounting:' + client.id : 'accounting';
+  const reviews = register.pending_uploads.filter(row => row.source_scope === scope || (client && row.client_id === client.id));
+  for (const row of reviews) {
+    actions[row.action] = { label: 'Review upload', open: () => reviewFile(row) };
+  }
   actions.review_document = { label: 'Review upload', open: data => {
     const file = fileDraft(data, client ? 'accounting:' + client.id : 'accounting');
     if (file) reviewFile(file);
@@ -280,7 +296,12 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     actions['work:' + id] = { label: 'View work for ' + name, open: () => select(id, 'Work') };
   }
   const workspace: ChatWorkspace = {
-    scope: client ? 'accounting:' + client.id : 'accounting', month,
+    scope, month,
+    attachmentAction: id => {
+      const linked = items.some(item => item.receipts?.some(receipt => receipt.reference_id === id));
+      return { label: linked ? 'Review filing' : 'Review upload',
+        open: () => reviewFile({ reference_id: id, source_scope: scope }) };
+    },
     revision: register.revision,
     empty: client ? 'Ask about ' + client.name + ' or add work to get started.' :
       clients.length ? 'Ask about pending work across your firm.' : 'Add a client to keep their files, tasks and conversations together.',
@@ -389,6 +410,15 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               ['Accounts', client.bank_accounts.map(a => a.bank + ' ••' + a.last4).join(', ')],
             ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
           </section>}
+          {live && (client ? tab === 'Files' : page === 'Documents') && !!reviews.length &&
+            <section aria-label="Pending confirmation">
+              <h2>Pending confirmation · All periods</h2>
+              {reviews.map(row => <button type="button" key={row.reference_id} className="ca-row" disabled={busy}
+                onClick={() => reviewFile(row)}>
+                <span>{row.name}<small>{[row.client_id && names.get(row.client_id), row.category, row.work_month,
+                  row.warning].filter(Boolean).join(' · ')}</small></span>Review upload
+              </button>)}
+            </section>}
           {live && (client ? tab === 'Files' : page === 'Documents') &&
             <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope} entries={items}
               review={reviewFile} busy={busy} refresh={() => void update()}/>}
@@ -455,6 +485,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       close={() => { setUpload(undefined); setError(''); }} save={change => void update(change)}
       refresh={refreshRequired ? () => void update() : undefined}/>}
     {currentEditor && <EntryDialog add={addMember} editor={currentEditor} client={selected} month={month} register={register}
+      reviewFile={file => { closeRecord(); reviewFile(file); }}
       close={() => closeRecord()}
       save={change => void update(change)} busy={busy} error={memberEditor ? '' : error}/>}
     {memberEditor && <MemberDialog editor={memberEditor} register={register} busy={busy} error={error}

@@ -302,10 +302,11 @@ function ReplyPreview({ quote, sapienName, drafting = false }: {
 }
 
 const MessageBubble = memo(function MessageBubble({
-  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, replyActions,
+  msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, replyActions, attachmentAction,
 }: {
   msg: ChatMessage;
   replyActions?: React.ReactNode;
+  attachmentAction?: ChatWorkspace['attachmentAction'];
   refresh: () => void;
   onEdit: EditChatMessage;
   onReply: (msg: ChatMessage) => void;
@@ -384,9 +385,15 @@ const MessageBubble = memo(function MessageBubble({
               {msg.replyPreview && <div className="mb-2"><ReplyPreview quote={msg.replyPreview} sapienName={sapienName} /></div>}
               <FormattedText text={msg.content ?? ''} />
               {!!msg.attachments?.length && <ul className="mt-2 space-y-1">
-                {msg.attachments.map(file => <li key={file.id} className="flex min-w-0 items-start gap-2 break-words">
-                  <Paperclip aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span>
-                </li>)}
+                {msg.attachments.map(file => {
+                  const action = attachmentAction?.(file.id);
+                  return <li key={file.id} className="flex min-w-0 flex-wrap items-center gap-2 break-words">
+                    <Paperclip aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span>
+                    {action && <button type="button" onClick={action.open} aria-label={action.label + ' · ' + file.name}
+                      className="min-h-11 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2"
+                      style={{ background: 'var(--sp-action)', color: 'var(--sp-on-action)' }}>{action.label}</button>}
+                  </li>;
+                })}
               </ul>}
             </div>
           </ChatMessageEditor>
@@ -523,6 +530,7 @@ const MessageList = memo(function MessageList({ workspace, actionsDisabled, mess
           <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
+          attachmentAction={workspace && message.workspaceScope === workspace.scope ? workspace.attachmentAction : undefined}
           replyActions={workspace && !!message.suggestions?.length &&
             <ChatSuggestions workspace={workspace} reply={message} disabled={actionsDisabled} />}
           onSignal={onSignal} onEdit={onEdit} editDisabled={editDisabled}

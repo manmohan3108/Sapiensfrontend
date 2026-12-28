@@ -21,13 +21,17 @@ export type ReviewSeed = { client?: Client; fields?: Partial<ClientInput> };
 export const categories = ['Bank statement', 'Purchase register', 'Sales register', 'GSTR-2B', 'Other'];
 type Upload = { reference_id: string; source_scope: string };
 type FileFields = { category: string; bank: string; last4: string; covered_from: string; covered_to: string };
-export type FileDraft = Upload & Partial<FileFields> & { section_id?: string; client_id?: number };
+export type FileDraft = Upload & Partial<FileFields> & {
+  section_id?: string; client_id?: number | null; work_month?: string; warning?: string; review_version?: string;
+};
 export type FilePreview = {
+  draft?: FileDraft | null;
   reference_id: string; name: string; complete: boolean; observed_at: string;
   warnings: string[]; matches: number[]; examples: { location: string; text: string }[];
 };
 type PreviewRequest = Upload & { action: 'preview_document'; section_id?: string };
 export type Receipt = Upload & FileFields & {
+  standalone?: boolean; filed_client_id?: number | null; filed_month?: string;
   name?: string; observed_at?: string; confirmed_at: string; status: 'ready' | 'partial' | 'unavailable';
 };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
@@ -37,6 +41,7 @@ export type Item = {
   due: string | null; status: string; created_at: string; updated_at: string;
 };
 export type Register = {
+  pending_uploads: (FileDraft & { name: string; action: string; review_version: string })[];
   team: Member[]; member_id?: number;
   sapien_id: number; clients: Client[]; items: Item[]; stages: Record<Kind, string[]>; revision: string;
   client_id?: number; item_id?: number; work_month?: string;
@@ -45,9 +50,10 @@ export type MemberChange = ({ action: 'member'; id?: number; version?: number } 
   | ({ action: 'archive_member'; id: number; revision: string } & Assignment);
 export type Change =
   | MemberChange
+  | { action: 'dismiss_document_review'; reference_id: string; review_version: string }
   | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
   | (Upload & FileFields & { action: 'confirm_document'; client_id: number; work_month: string;
-      verified_original: boolean; item_id?: number; updated_at?: string })
+      verified_original: boolean; item_id?: number; updated_at?: string; review_version?: string })
   | ({ action: 'client' } & ClientInput)
   | ({ action: 'update_client' } & Client)
   | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)
@@ -69,7 +75,7 @@ export async function loadRegister(id: string, signal: AbortSignal, change?: Cha
     return data;
   }
   if (data.sapien_id !== Number(id)) throw new Error('Register unavailable');
-  return { ...data, team: data.team ?? [] };
+  return { ...data, team: data.team ?? [], pending_uploads: data.pending_uploads ?? [] };
 }
 
 export function fileDraft(data: unknown, scope: string): FileDraft | null {
