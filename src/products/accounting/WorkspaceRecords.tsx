@@ -134,9 +134,9 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
         <div><Original firm={firm} reference={item.reference.id} scope={scope} name={item.source.name}/>
           <small>{dateLabel(item.observed_at)} · {linked ? 'Linked to ' + linked.title : 'Unconfirmed'}
             {!item.extraction_complete && ' · Partial read'}</small></div>
-        <button aria-label={(linked ? 'Review filing for ' : 'Link to client · ') + item.source.name} disabled={busy || !!deleting}
+        <button aria-label={'Review document · ' + item.source.name} disabled={busy || !!deleting}
           onClick={() => review({ reference_id: item.reference.id, source_scope: scope })}>
-          {linked ? 'Review filing' : 'Link to client'}</button>
+          Review document</button>
         <button aria-label={'Delete ' + item.source.name} disabled={busy || !!deleting || loading} onClick={() => void remove(item)}>
           {deleting === item.reference.id ? 'Deleting…' : 'Delete'}
         </button>

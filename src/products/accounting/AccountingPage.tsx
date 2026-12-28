@@ -278,9 +278,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const scope = client ? 'accounting:' + client.id : 'accounting';
   const reviews = register.pending_uploads.filter(row => row.source_scope === scope || (client && row.client_id === client.id));
   for (const row of reviews) {
-    actions[row.action] = { label: 'Link to client', open: () => reviewFile(row) };
+    actions[row.action] = { label: 'Review document', open: () => reviewFile(row) };
   }
-  actions.review_document = { label: 'Link to client', open: data => {
+  actions.review_document = { label: 'Review document', open: data => {
     const file = fileDraft(data, client ? 'accounting:' + client.id : 'accounting');
     if (file) reviewFile(file);
     else if (client) select(client.id, 'Files');
@@ -297,11 +297,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   }
   const workspace: ChatWorkspace = {
     scope, month,
-    attachmentAction: id => {
-      const linked = items.some(item => item.receipts?.some(receipt => receipt.reference_id === id));
-      return { label: linked ? 'Review filing' : 'Link to client',
-        open: () => reviewFile({ reference_id: id, source_scope: scope }) };
-    },
+    attachmentAction: id => ({ label: 'Review document',
+      open: () => reviewFile({ reference_id: id, source_scope: scope }) }),
     revision: register.revision,
     empty: client ? 'Ask about ' + client.name + ' or add work to get started.' :
       clients.length ? 'Ask about pending work across your firm.' : 'Add a client to keep their files, tasks and conversations together.',
@@ -416,7 +413,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               {reviews.map(row => <button type="button" key={row.reference_id} className="ca-row" disabled={busy}
                 onClick={() => reviewFile(row)}>
                 <span>{row.name}<small>{[row.client_id && names.get(row.client_id), row.category, row.work_month,
-                  row.warning].filter(Boolean).join(' · ')}</small></span>Link to client
+                  row.warning].filter(Boolean).join(' · ')}</small></span>Review document
               </button>)}
             </section>}
           {live && (client ? tab === 'Files' : page === 'Documents') &&

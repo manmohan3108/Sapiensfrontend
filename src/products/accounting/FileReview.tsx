@@ -23,7 +23,7 @@ export function FileReview(props: ReviewProps) {
   }, [firm, reference_id, source_scope, section_id]);
 
   const linked = register.items.find(i => i.receipts?.some(r => r.reference_id === reference_id));
-  return <AccountingDialog className="client-review file-review" title={linked ? 'Review document link' : 'Link document to client'} busy={busy} close={close}>
+  return <AccountingDialog className="client-review file-review" title="Review document" busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
       draft.review_version && !preview.draft ? <p role="alert">This review has closed. Refresh Files.</p> :
       <ReviewForm {...props} linked={linked} preview={preview} draft={preview.draft ?? draft} />}
@@ -84,7 +84,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
     }}>
       <div className="review-scroll">
         <div className="filing-summary">
-          <strong>{client ? <>{linked ? 'Client' : 'Link to'} · {client.name}</> : 'Choose a client'}</strong>
+          <strong>{client ? <>{general && !linked ? 'Link to' : 'Client'} · {client.name}</> : 'Choose a client'}</strong>
           <span>{category || 'Choose a document type'}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>
           <span>Work period · {workPeriod || 'Unassigned'}</span>
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
@@ -150,7 +150,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
       <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
           <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable}>
-            {busy ? 'Saving…' : linked ? 'Save correction' : 'Confirm and link'}</button>}
+            {busy ? 'Saving…' : linked ? 'Save correction' : general ? 'Link to client' : 'Confirm details'}</button>}
       </footer>
     </form>;
 }

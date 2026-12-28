@@ -74,7 +74,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
         {!index && file.status !== 'unavailable' && item.status === 'Received' &&
           <button type="button" disabled={busy} onClick={() => reviewFile({
             reference_id: file.reference_id, source_scope: file.source_scope,
-          })}>Review filing</button>}
+          })}>Review document</button>}
       </section>)}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
