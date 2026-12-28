@@ -123,6 +123,18 @@
 .ca-live .file-review>p { margin:20px; }
 .ca-live .file-review [role=alert] { color:var(--sp-warning); }
 .ca-live .file-review select { max-width:100%; }
+.ca-live .file-review .filing-summary { display:grid; gap:4px; overflow-wrap:anywhere; }
+.ca-live .file-review .filing-summary strong { font-size:18px; line-height:1.35; }
+.ca-live .file-review .filing-summary small { margin:0; }
+.ca-live .file-review details { margin-top:10px; }
+.ca-live .file-review .source-samples { font-size:14px; overflow-wrap:anywhere; }
+.ca-live .file-review :is(.file-original,.dismiss-filing) { min-height:44px; padding-block:8px; }
+.ca-live .file-review .dismiss-filing { color:var(--sp-muted); text-decoration:underline; text-underline-offset:3px; }
+.ca-live .file-review footer { flex-shrink:0; }
+@media (max-width:600px) {
+  .ca-live .file-review :is(input,select) { font-size:16px; min-width:0; max-width:100%; }
+  .ca-live .file-review footer button.ca-primary { flex:2; }
+}
 @media (max-width:480px) {
   .ca-live main .file-link>div { flex-basis:100%; }
   .ca-live main .file-link>button { flex:1; justify-content:center; }

@@ -22,17 +22,19 @@ export function FileReview(props: ReviewProps) {
     return () => controller.abort();
   }, [firm, reference_id, source_scope, section_id]);
 
-  return <AccountingDialog className="client-review file-review" title="Review upload" busy={busy} close={close}>
+  const linked = register.items.find(i => i.receipts?.some(r => r.reference_id === reference_id));
+  return <AccountingDialog className="client-review file-review" title={linked ? 'Review document link' : 'Link document to client'} busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
       draft.review_version && !preview.draft ? <p role="alert">This review has closed. Refresh Files.</p> :
-      <ReviewForm {...props} preview={preview} draft={preview.draft ?? draft} />}
+      <ReviewForm {...props} linked={linked} preview={preview} draft={preview.draft ?? draft} />}
   </AccountingDialog>;
 }
 
-function ReviewForm({ draft, register, busy, error, save, close, refresh, preview }: ReviewProps & { preview: FilePreview }) {
+function ReviewForm({ draft, register, busy, error, save, close, refresh, preview, linked }: ReviewProps & {
+  preview: FilePreview; linked?: Register['items'][number];
+}) {
   const { reference_id, source_scope } = draft;
   const firm = String(register.sapien_id);
-  const linked = register.items.find(i => i.receipts?.some(r => r.reference_id === reference_id));
   const original = linked?.receipts?.find(r => r.reference_id === reference_id);
   const standalone = original?.standalone && linked?.receipts?.every(r => r.reference_id === reference_id);
   const general = source_scope === 'accounting';
@@ -55,7 +57,12 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
   const accounts = client?.bank_accounts || [];
   const suffix = original?.last4 || draft.last4;
   const matching = accounts.filter(a => a.last4 === suffix && (!original || a.bank === original.bank));
-  const account = matching.length === 1 ? accounts.indexOf(matching[0]) : -1;
+  const [category, setCategory] = useState(original?.category || draft.category || '');
+  const [chosenBank, setChosenBank] = useState(matching.length === 1 ? matching[0] : undefined);
+  const account = accounts.findIndex(a => a.bank === chosenBank?.bank && a.last4 === chosenBank?.last4);
+  const bank = accounts[account];
+  const [editing, setEditing] = useState(!client || !category || !!linked || !!conflict || (!!suffix && !bank));
+  const workPeriod = month && new Date(month + '-01T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const replacing = request?.receipts?.[0] && request.receipts[0].reference_id !== reference_id;
   const locked = busy || !!refresh;
   const changed = stale || (linked && linked.id !== target);
@@ -63,77 +70,87 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked || !client || unavailable || conflict) return;
+    if (locked || !client || !category || unavailable || conflict) return;
     const form = new FormData(event.currentTarget);
-    const bank = form.has('account') ? accounts[Number(form.get('account'))] : undefined;
     save({ action: 'confirm_document', client_id: client.id, source_scope, reference_id,
       review_version: draft.review_version,
-      category: String(form.get('category')), bank: bank?.bank || '', last4: bank?.last4 || '',
+      category, bank: bank?.bank || '', last4: bank?.last4 || '',
       covered_from: start, covered_to: end, work_month: month, verified_original: form.has('verified'),
       ...(request ? { item_id: request.id, updated_at: request.updated_at } : {}) });
   }
 
   return <form onSubmit={submit} onKeyDown={event => {
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
-      }}>
-        <div className="review-scroll">
-          <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
-          <small>Uploaded {dateLabel(preview.observed_at)} · {general ? 'General' : client?.name}</small>
-          {!preview.complete && <p role="alert">Only part of the file could be read. Check the original.</p>}
-          <details open className="file-evidence">
-            <summary>Source excerpts · selected rows and columns</summary>
-            {preview.examples.map((row, index) => <p key={index}><strong>{row.location}</strong> {row.text}</p>)}
-            {!preview.examples.length && <p>No readable examples. Check the original.</p>}
-            {preview.warnings.map((warning, index) => <small key={index}>{warning}</small>)}
-          </details>
-          {draft.category && !linked && <small>Sapien suggested these details. Check them against the original.</small>}
-          {draft.warning && <p role="alert">{draft.warning}</p>}
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
+    }}>
+      <div className="review-scroll">
+        <div className="filing-summary">
+          <strong>{client ? <>{linked ? 'Client' : 'Link to'} · {client.name}</> : 'Choose a client'}</strong>
+          <span>{category || 'Choose a document type'}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>
+          <span>Work period · {workPeriod || 'Unassigned'}</span>
+          {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
+        </div>
+        {draft.warning && <p role="alert">{draft.warning}</p>}
+        {!preview.complete && <p role="alert">Only part of the file could be read. Check the original.</p>}
+        <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
+        {general && <small>The original stays in General.</small>}
+        <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
+          <summary>Edit details</summary>
           <fieldset disabled={locked}>
             {general && <label>Client<select required disabled={!!linked && !standalone} value={selected || ''}
-              onChange={e => { setSelected(Number(e.target.value)); if (!linked) setRequest(undefined); }}>
+              onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); if (!linked) setRequest(undefined); }}>
               <option value="">Choose a client</option>
               {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select><small>{register.clients.length ? 'The original stays in General.' : 'Add a client first, then return to Documents.'}</small></label>}
-            <label>Document type<select required name="category" defaultValue={original?.category || draft.category || ''}>
+            </select>{!register.clients.length && <small>Add a client first, then return to Documents.</small>}</label>}
+            <label>Document type<select required value={category} onChange={e => setCategory(e.target.value)}>
               <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
             </select></label>
-            {!!accounts.length && <label>Account (optional)<select key={selected + ':' + client?.version} name="account" defaultValue={account}>
+            {!!accounts.length && <label>Account (optional)<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
               <option value="-1">No account linked</option>
               {accounts.map((a, i) => <option value={i} key={i}>{a.bank} ••{a.last4}</option>)}
             </select></label>}
-            {suffix && account < 0 && client && <small role="alert">Check the account ending {suffix} against this client's profile.</small>}
             <div className="review-grid">
               <label>Covered from<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
               <label>Covered to<input type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)}/></label>
             </div>
-            {duplicate && <p role="alert">Identical content previously received for {duplicate.title}. Check Files before saving.</p>}
-            {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
-              : unavailable ? <p role="alert">Reopen the processed entry before correcting it.</p> :
-              linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
-              !!requests.length && <label>Document request<select value={target}
-                onChange={e => setRequest(requests.find(i => i.id === Number(e.target.value)))}>
-                <option value={0}>Save without linking a request</option>
-                {requests.map(i => <option key={i.id} value={i.id}>{i.title} · {i.work_month || 'No period'} · {i.status}</option>)}
-              </select></label>}
             {((!request && !linked) || standalone) && <label>Work period (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
-            {linked && linked.client_id !== selected && <label className="file-check"><input type="checkbox" required key={selected}/>
-              Move this filing to {client?.name} and use their default assignee. Keep the previous classification in history.</label>}
-            {conflict && <p role="alert">Coverage falls outside {dateLabel(month)}. Check the dates or choose another entry.</p>}
-            {replacing && <label className="file-check"><input type="checkbox" required key={target}/>
-              Replace the current file and keep the earlier version in history.</label>}
-            {(!preview.complete || !preview.examples.length) && <label className="file-check">
-              <input type="checkbox" name="verified" required/>I checked the original file.</label>}
-            {client && !linked && <small>{request ? 'This marks the request received.' : 'This files the original separately.'} Check the client and period before saving.</small>}
           </fieldset>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
-          {draft.review_version && !changed && <button type="button" disabled={busy}
-            onClick={() => save({ action: 'dismiss_document_review', reference_id, review_version: draft.review_version! })}>
-            Dismiss suggestion</button>}
-          {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
-            <button className="ca-primary" disabled={locked || !client || !!conflict || unavailable}>
-              {busy ? 'Saving…' : linked ? 'Save correction' : 'Confirm file'}</button>}
-        </footer>
-      </form>;
+        </details>
+        <details className="source-samples">
+          <summary>View source excerpts</summary>
+          <small>Uploaded {dateLabel(preview.observed_at)} · Selected rows and columns</small>
+          {preview.examples.map((row, index) => <p key={index}><strong>{row.location}</strong> {row.text}</p>)}
+          {!preview.examples.length && <p>No readable examples. Check the original.</p>}
+          {preview.warnings.map((warning, index) => <small key={index}>{warning}</small>)}
+        </details>
+        <fieldset disabled={locked}>
+          {suffix && !bank && client && <small role="alert">Check the account ending {suffix} in Edit details.</small>}
+          {duplicate && <p role="alert">Identical content previously received for {duplicate.title}. Check Files before saving.</p>}
+          {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
+            : unavailable ? <p role="alert">Reopen the processed entry before correcting it.</p> :
+            linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
+            !!requests.length && <label>Document request<select value={target}
+              onChange={e => setRequest(requests.find(i => i.id === Number(e.target.value)))}>
+              <option value={0}>Save without linking a request</option>
+              {requests.map(i => <option key={i.id} value={i.id}>{i.title} · {i.work_month || 'No period'} · {i.status}</option>)}
+            </select></label>}
+          {linked && linked.client_id !== selected && <label className="file-check"><input type="checkbox" required key={selected}/>
+            Move this filing to {client?.name} and use their default assignee. Keep the previous classification in history.</label>}
+          {conflict && <p role="alert">Coverage falls outside {dateLabel(month)}. Check the dates or choose another entry.</p>}
+          {replacing && <label className="file-check"><input type="checkbox" required key={target}/>
+            Replace the current file and keep the earlier version in history.</label>}
+          {(!preview.complete || !preview.examples.length) && <label className="file-check">
+            <input type="checkbox" name="verified" required/>I checked the original file.</label>}
+          {request && !linked && <small>This marks the request received.</small>}
+        </fieldset>
+        {draft.review_version && !changed && <button type="button" className="dismiss-filing" disabled={busy}
+          onClick={() => save({ action: 'dismiss_document_review', reference_id, review_version: draft.review_version! })}>
+          Dismiss suggestion</button>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
+        {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
+          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable}>
+            {busy ? 'Saving…' : linked ? 'Save correction' : 'Confirm and link'}</button>}
+      </footer>
+    </form>;
 }
