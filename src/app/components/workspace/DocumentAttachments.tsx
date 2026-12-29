@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
+import { DOCUMENT_ACCEPT, MAX_CHAT_ATTACHMENTS } from '../../core/services/documentService';
 import type { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
 
 export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
@@ -10,8 +10,16 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
   const [showConsentHint, setShowConsentHint] = useState(false);
   const checkbox = useRef<HTMLInputElement>(null);
   const helpId = useId();
-  const needsConsent = !uploadBlocked && !consent && draft.rows.some(row => row.status === 'selected' || row.status === 'failed');
-  const highlight = needsConsent && showConsentHint;
+  const picker = useRef<HTMLInputElement>(null);
+  const hasPendingFiles = draft.rows.some(row => row.status === 'selected' || row.status === 'failed');
+  const uploading = draft.rows.some(row => row.status === 'uploading');
+  const highlight = !consent && showConsentHint;
+  useEffect(() => {
+    if ((!hasPendingFiles && !uploading) || uploadBlocked) {
+      setConsent(false);
+      setShowConsentHint(false);
+    }
+  }, [hasPendingFiles, uploading, uploadBlocked]);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   const actionClass = 'min-h-10 shrink-0 rounded px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
@@ -19,15 +27,18 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
     className="space-y-2 px-3 py-2 text-sm text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
     {uploadBlocked && <p role="status">{uploadBlocked}</p>}
     {!uploadBlocked && <>
-      <label className="block space-y-1">
-        <span>Attach files</span>
-        <input type="file" multiple accept={DOCUMENT_ACCEPT} disabled={disabled || draft.rows.length >= 8}
-          aria-describedby={helpId} className="block w-full min-w-0 rounded text-sm file:mr-2 file:rounded file:border-0 file:px-3 file:py-2 focus-visible:outline-2"
-          onChange={event => { draft.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
-      </label>
-      <p id={helpId} className="text-sp-muted">PDF, Word (.docx), Excel (.xlsx, .xls), CSV, TXT or Markdown. Up to 8 files; the server checks file size.</p>
+      <input ref={picker} hidden type="file" multiple accept={DOCUMENT_ACCEPT} disabled={disabled || draft.rows.length >= MAX_CHAT_ATTACHMENTS}
+        onChange={event => { draft.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
+      <button type="button" className={`${actionClass} border border-sp-line text-sp-accent hover:bg-sp-accent/10`}
+        disabled={disabled || draft.rows.length >= MAX_CHAT_ATTACHMENTS} aria-describedby={helpId}
+        onClick={() => picker.current?.click()}>
+        {draft.rows.length ? 'Add more files' : 'Choose files'}
+      </button>
+      <p id={helpId} className="text-sp-muted">
+        {draft.rows.length ? `${draft.rows.length} of ${MAX_CHAT_ATTACHMENTS} files` : `Up to ${MAX_CHAT_ATTACHMENTS} files · PDF, DOCX, XLSX, XLS, CSV, TXT, MD`}
+      </p>
     </>}
-    {draft.rows.length > 0 && <ul className="max-h-52 space-y-2 overflow-y-auto">
+    {draft.rows.length > 0 && <ul className="space-y-2">
       {draft.rows.map(row => <li key={row.id} className="rounded border border-sp-line px-2 py-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-24 flex-1 break-words">{row.attachment?.name ?? row.file?.name}</span>
@@ -45,21 +56,24 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
           {row.status === 'uploading' && <><Loader2 aria-hidden="true" className="mr-1 inline size-4 animate-spin motion-reduce:animate-none" />Uploading…</>}
           {row.status === 'ready' && 'Uploaded'}
           {row.status === 'failed' && 'Upload failed'}
-          {row.status === 'selected' && !uploadBlocked && consent && 'Tap Upload to continue.'}
           {row.notice && ` — ${row.notice}`}
         </p>
+        {!!row.warnings?.length && <details className="text-sp-muted">
+          <summary className="cursor-pointer py-2 text-sp-accent focus-visible:outline-2">Reading limitations</summary>
+          {row.warnings.map((warning, index) => <p key={index} className="mb-2 break-words">{warning}</p>)}
+        </details>}
       </li>)}
     </ul>}
-    {!uploadBlocked && <label className={`flex cursor-pointer items-start gap-2 rounded-lg p-2 ${highlight ? 'bg-sp-accent/10 ring-2 ring-sp-accent' : ''}`}>
+    {!uploadBlocked && hasPendingFiles && <label className={`flex cursor-pointer items-start gap-2 rounded-lg p-2 ${highlight ? 'bg-sp-accent/10 ring-2 ring-sp-accent' : ''}`}>
       <input ref={checkbox} type="checkbox" checked={consent} disabled={disabled}
         aria-invalid={highlight} className="mt-1 size-5 shrink-0"
         onChange={event => { setConsent(event.target.checked); setShowConsentHint(false); }} />
       <span>
-        {needsConsent && <strong className="block text-sp-accent">Check this box before uploading.</strong>}
-        Store these files with this Sapien. Read content may remain in its chat history and memory after a file is deleted.
+        {highlight && <strong className="block text-sp-accent">Check this box before uploading.</strong>}
+        Store these files with this Sapien. Content may remain in chat history and memory after deletion.
       </span>
     </label>}
-    {draft.rows.some(row => row.status === 'ready' || row.status === 'failed') && <p className="text-sp-muted">Removing an attachment only removes it from this message; any stored file remains with this Sapien.</p>}
+    {draft.rows.some(row => row.status === 'ready' || row.status === 'failed') && <p className="text-sp-muted">Remove only detaches the file from this message.</p>}
     {draft.error && <p role="alert" className="text-sp-danger">{draft.error}</p>}
   </section>;
 }

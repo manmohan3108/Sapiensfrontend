@@ -6,6 +6,7 @@ export interface DraftDocument {
   status: 'selected' | 'uploading' | 'ready' | 'failed';
   attachment?: ChatAttachment;
   notice?: string;
+  warnings?: string[];
 }
 
 interface MessageEdit {

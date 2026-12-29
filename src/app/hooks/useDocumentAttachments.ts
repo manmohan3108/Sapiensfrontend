@@ -37,7 +37,8 @@ export function useDocumentAttachments(sapienId: string | undefined, sessionId: 
     try {
       const result = await uploadDocument(sapienId, row.file, row.id, workspaceScope);
       update({ status: 'ready', attachment: { id: result.reference.id, name: row.file.name },
-        notice: [...(!result.extraction_complete ? ['Only part of this file could be read.'] : []), ...(result.warnings ?? [])].join(' ') });
+        notice: result.extraction_complete ? undefined : 'Only part of this file could be read.',
+        warnings: result.warnings });
     } catch (error) {
       const failure = error as ApiError;
       const notice = failure.code === 'runtime_unavailable'
