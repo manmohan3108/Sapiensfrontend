@@ -43,6 +43,7 @@ export type Receipt = Upload & FileFields & {
 };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
 export type Item = {
+  document_review_open?: boolean;
   request_category?: string; request_last4?: string;
   member_id: number | null; receipts?: Receipt[];
   id: number; work_month: string; client_id: number; title: string; kind: Kind; details: string;
@@ -78,6 +79,7 @@ export type Change =
   | ({ action: 'update_client' } & Client)
   | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)
   | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string; work_month: string }
+  | { action: 'dismiss_document_concern'; id: number; updated_at: string }
   | { action: 'status'; id: number; status: string; updated_at: string };
 
 export function loadRegister(id: string, signal: AbortSignal, change: PreviewRequest): Promise<FilePreview>;
@@ -167,9 +169,10 @@ export function dateLabel(day: string) {
 }
 
 export function briefing(client: Client | undefined, items: Item[], followUp: boolean, names: Map<number, string>) {
-  const rows = items.slice(0, 20).map(({ client_id, kind, title, status, due, work_month }) => {
+  const rows = items.slice(0, 20).map(({ client_id, kind, title, status, due, work_month, document_review_open }) => {
     const owner = client ? '' : names.get(client_id) + ' · ';
-    return '- ' + owner + kind + ' · ' + title + ' · ' + (work_month || 'Unassigned period') + ' · ' + status + (due ? ' · due ' + due : '');
+    return '- ' + owner + kind + ' · ' + title + ' · ' + (work_month || 'Unassigned period') + ' · ' + status
+      + (document_review_open ? ' · Needs review' : '') + (due ? ' · due ' + due : '');
   });
   const instruction = followUp
     ? 'Draft a polite request for the missing documents below. Do not send anything.'

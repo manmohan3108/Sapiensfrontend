@@ -64,8 +64,9 @@ function canUse(group: FileGroup, request: Item) {
 }
 
 function fileState(group: FileGroup) {
-  if (group.entry?.status === 'In review') return 'Check file';
+  if (group.entry?.document_review_open) return 'Received · Needs review';
   if (group.pending) return 'Needs confirmation';
+  if (group.entry?.status === 'Received' && !currentReceipt(group.entry)?.standalone) return 'Received';
   return group.entry ? 'Filed' : 'Uploaded';
 }
 
@@ -177,7 +178,7 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
       {showFilters && <div className="file-options-row">
         <select aria-label="File status" value={filter} onChange={e => setFilter(e.target.value)}>
           <option value="">All statuses</option><option>Uploaded</option><option>Needs confirmation</option>
-          <option>Check file</option><option>Filed</option>
+          <option>Received · Needs review</option><option>Received</option><option>Filed</option>
         </select>
         <select aria-label="Document type" value={category} onChange={e => setCategory(e.target.value)}>
           <option value="">All types</option>{categories.map(type => <option key={type}>{type}</option>)}
@@ -206,7 +207,7 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
             </span>
             <small className="file-client">{clients.get(fileClient(group) || clientId || 0) || 'General'}</small>
             <small>{period ? dateLabel(period) : uploaded ? 'Uploaded ' + dateLabel(uploaded) : 'No period'}</small>
-            <small data-attention={!!pending || entry?.status === 'In review' || receipt?.status === 'unavailable'}>
+            <small data-attention={!!pending || !!entry?.document_review_open || receipt?.status === 'unavailable'}>
               {status}{receipt?.status === 'unavailable' && ' · Original unavailable'}</small>
           </button>
           <button className="file-menu" aria-label={'Actions for ' + title} aria-haspopup="dialog"

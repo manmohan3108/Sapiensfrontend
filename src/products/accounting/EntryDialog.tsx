@@ -54,7 +54,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const stages = item ? register.stages[item.kind] : [];
   const index = item ? stages.indexOf(item.status) : -1;
   const linked = item && isLinkedReceipt(item);
-  const checking = item?.kind === 'Document' && item.status === 'In review';
+  const checking = !!item?.document_review_open;
   const cancelled = item?.status === 'Cancelled';
   const missing = item?.kind === 'Document' && item.status === 'Missing';
   const current = item?.receipts?.[0];
@@ -66,7 +66,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const receipts = item?.receipts?.map((file, index) => checking && canReopen && !index ? null :
       <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{file.rejected ? 'Rejected' : index || missing || cancelled ? 'Previous' : 'Current'} · {file.category}</strong>
-        {file.review_issue && <p className="ca-details">{!index && checking ? 'Please check' : 'Previous concern'} · {file.review_issue}</p>}
+        {file.review_issue && <details><summary>Previous concern</summary><p className="ca-details">{file.review_issue}</p></details>}
         <small>{['Filed under',
           register.clients.find(row => row.id === file.filed_client_id)?.name, file.filed_month].filter(Boolean).join(' · ')}</small>
         <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
@@ -80,7 +80,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
           })}>Review document</button>}
       </section>);
   if (item && checking && current && canReopen) {
-    return <AccountingDialog title="Does this file meet the request?" className="client-review receipt-check" busy={busy} close={close}>
+    return <AccountingDialog title="Review a received file" className="client-review receipt-check" busy={busy} close={close}>
       <div className="review-scroll">
         <small>{[client?.name, item.work_month && dateLabel(item.work_month)].filter(Boolean).join(' · ')}</small>
         <strong>{item.title}</strong>
@@ -108,12 +108,17 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
             current.covered_to && 'To ' + dateLabel(current.covered_to)].filter(Boolean).join(' · ')}</small>
           {receipts}
         </details>
-        <p className="receipt-choice">Keeping this file closes the review without changing its details. Reopen the request to move it back to Waiting for a replacement.</p>
+        <p className="receipt-choice">Dismiss the concern to keep this file unchanged. Reject it only if you need a replacement.</p>
         {error && <p role="alert">{error}</p>}
       </div>
       <footer>
-        <button disabled={busy} onClick={reopen}>Reopen request</button>
-        <button className="ca-primary" disabled={busy} onClick={() => changeStatus('Received')}>Keep as received</button>
+        <button className="reject-file" disabled={busy} onClick={reopen}>Reject file</button>
+        <button disabled={busy} onClick={() => save({
+          action: 'dismiss_document_concern', id: item.id, updated_at: item.updated_at,
+        })}>Dismiss concern</button>
+        {current.status !== 'unavailable' && <button className="ca-primary" disabled={busy} onClick={() => reviewFile({
+          reference_id: current.reference_id, source_scope: current.source_scope,
+        })}>Edit details</button>}
       </footer>
     </AccountingDialog>;
   }
@@ -131,8 +136,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       {item.status === 'In review' && !checking && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
       {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
       {canReopen && !assignmentChanged && <footer>
-        <button disabled={busy} onClick={reopen}>Reopen request</button>
-        {checking && <button className="ca-primary" disabled={busy} onClick={() => changeStatus('Received')}>Keep as received</button>}
+        <button disabled={busy} onClick={reopen}>Reject file</button>
       </footer>}
       {!linked && !checking && !cancelled && !assignmentChanged && <footer>
         {missing && <button disabled={busy} onClick={() => {

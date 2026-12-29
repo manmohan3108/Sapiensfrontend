@@ -392,7 +392,8 @@ The CA and Sapien use one firm register. The CA is the signed-in owner. A staff 
 
 **What the counts mean**
 
-- **Needs you** counts each pending work plan, pending document filing and item submitted for review once. General shows firm decisions and the client view shows its own, filtered by period. Open tasks, deadlines and received files alone do not qualify. A dismissed or resolved decision leaves the count.
+- **Needs you** counts each pending work plan, pending document filing, open document concern and item submitted for review once. General shows firm decisions and the client view shows its own, filtered by period. Open tasks, deadlines and received files alone do not qualify.
+- **Received · Needs review** means the file satisfies the request while `document_review_open` identifies an unresolved concern. Edit details corrects the filing. Dismiss concern keeps the file and closes the concern without another receipt. Reject file keeps the upload in history and returns the request to Waiting. Historical review text alone never counts as an open concern.
 - **Waiting** shows explicit outstanding requests. A promised file remains outstanding until received. Confirming a file against a request satisfies that request only.
 - **Done** shows completed work. Approval completes a task only when approval itself is the deliverable. Compliance approval alone does not prove filing.
 - **Files** keeps received evidence and its history. **Work** keeps the task and outcome. Remove generic “Back to Missing” and “Mark processed” actions for linked receipts. Preserve existing receipts and historical statuses. Use the filing correction flow for wrong links.

@@ -145,15 +145,14 @@ function ReviewUpload(props: ReviewProps) {
   }, [firm, reference_id, source_scope, section_id]);
 
   const filings = register.items.filter(i => currentReceipt(i)?.reference_id === reference_id);
-  const linked = filings[0];
-  const sharedRequest = filings.length > 1 && filings.find(i => !i.receipts?.[0]?.standalone);
+  // A reused file has two filings. Only edit the request's own receipt here.
+  const linked = filings.find(i => !i.receipts?.[0]?.standalone) ?? filings[0];
   const optional = !linked && !props.requested && !preview?.draft && !draft.category;
   const requested = typeof choice === 'object' ? choice : props.requested;
   const title = requested ? (requested.status === 'Received' ? 'Replace the current file?' : 'Use this file for the request?') : choice === 'organise' ? 'Organise file'
-    : optional ? 'File options' : 'Review document';
+    : linked?.document_review_open ? 'Edit filing details' : optional ? 'File options' : 'Review document';
   return <AccountingDialog className="client-review file-review" title={title} busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
-      sharedRequest ? <p>This filing is also recorded under “{sharedRequest.title}”. Reopen that request before changing the filing.</p> :
       draft.review_version && !preview.draft ? <p role="alert">This review has closed. Refresh Files.</p> :
       optional && !choice ? <FileOptions register={register} scope={source_scope} preview={preview} choose={setChoice} close={close}/> :
       <ReviewForm {...props} requested={requested} linked={linked} preview={preview} draft={preview.draft ?? draft}
@@ -202,6 +201,9 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
   const [chosenBank, setChosenBank] = useState(matching.length === 1 ? matching[0] : undefined);
   const account = accounts.findIndex(a => a.bank === chosenBank?.bank && a.last4 === chosenBank?.last4);
   const bank = accounts[account];
+  const unchangedConcern = linked?.document_review_open && original && category === original.category &&
+    (bank?.bank || '') === original.bank && (bank?.last4 || '') === original.last4 &&
+    start === original.covered_from && end === original.covered_to;
   const mismatch = !!request && ((!!request.request_category && request.request_category !== category)
     || (!!request.request_last4 && request.request_last4 !== bank?.last4));
   const [editing, setEditing] = useState(!client || !category || !!linked || !!conflict || (!!suffix && !bank));
@@ -217,7 +219,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (locked || !client || !category || unavailable || conflict || mismatch) return;
+    if (locked || !client || !category || unavailable || conflict || mismatch || unchangedConcern) return;
     const form = new FormData(event.currentTarget);
     save({ action: 'confirm_document', client_id: client.id, source_scope, reference_id,
       review_version: draft.review_version,
@@ -256,6 +258,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           {back && !requested && <small>This saves the file under the client without marking any document received.</small>}
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
         </div>
+        {linked?.document_review_open && <p className="ca-details">{original?.review_issue}</p>}
         {draft.warning && <p role="alert">{draft.warning}</p>}
         {!preview.complete && <p role="alert">Only part of the file could be read. Check the original.</p>}
         {!requested && <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>}
@@ -273,7 +276,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
               <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
             </select></label>
             {((!request && !linked) || standalone) && <label>Work month (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
-            <details open={!!suffix || !!conflict || !!start || !!end}>
+            <details open={!!linked?.document_review_open || !!suffix || !!conflict || !!start || !!end}>
               <summary>{accounts.length ? 'Account and dates' : 'Dates covered'}{!request?.request_last4 && ' (optional)'}</summary>
               {!!accounts.length && <label>Account<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
                 <option value="-1">No account linked</option>
@@ -332,7 +335,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
-          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch || (!!requested && !verified)}>
+          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch || !!unchangedConcern || (!!requested && !verified)}>
             {busy ? 'Saving…' : replacing ? 'Replace file' : linked && !reuse ? 'Save correction' : request ? 'Mark as received' : general ? 'Link to client' : 'Save details'}</button>}
       </footer>
     </form>;

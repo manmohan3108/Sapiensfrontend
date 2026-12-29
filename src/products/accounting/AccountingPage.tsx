@@ -13,7 +13,7 @@ import { AccountingUpdates } from './AccountingUpdates';
 import { WorkOverview } from './WorkOverview';
 import { WorkReview } from './WorkReview';
 import { WeeklyReviewSettings } from './WeeklyReviewSettings';
-import { isOpenWork } from './workGroups';
+import { isOpenWork, needsReview } from './workGroups';
 import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
@@ -232,14 +232,14 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const scoped = periodItems.filter(i => !client || i.client_id === client.id);
   const open = scoped.filter(active).sort(byDeadline);
   const missing = open.filter(i => i.status === 'Missing');
-  const priority = (item: Item) => item.due && item.due < today ? 0 : item.status === 'In review' ? 1 : item.status === 'Missing' ? 2 : 3;
+  const priority = (item: Item) => item.due && item.due < today ? 0 : needsReview(item) ? 1 : item.status === 'Missing' ? 2 : 3;
 
   const directory = !client && page === 'Clients';
   const kind = client ? tabs[tab] : page === 'Documents' ? 'Document' : 'Task';
   const rows = client ? scoped.filter(i => tab === 'Files' ? i.kind === 'Document'
     : tab === 'Work' ? i.kind !== 'Document' : ['Communication','Record','Observation'].includes(i.kind))
     : allWork ? scoped.filter(i => i.kind !== 'Document' || active(i))
-    : page === 'Today' ? open : page === 'Approvals' ? open.filter(i => i.status === 'In review')
+    : page === 'Today' ? open : page === 'Approvals' ? open.filter(needsReview)
     : page === 'Documents' ? scoped.filter(i => i.kind === 'Document') : scoped.filter(i => ['Task','Compliance'].includes(i.kind));
   const match = (text: string) => text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
   const visible = rows.filter(item => (!status || status === item.status)
@@ -383,7 +383,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         const work = summaries.get(c.id) || [];
         const filing = periodReviews.find(row => row.client_id === c.id);
         const plan = periodPlans.find(row => row.client_id === c.id);
-        return { ...c, needs: !!filing || !!plan || work.some(i => i.status === 'In review'),
+        return { ...c, needs: !!filing || !!plan || work.some(needsReview),
           preview: filing ? 'Review document · ' + filing.name : plan ? 'Review work plan · ' + plan.rows[0].title
             : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
       })}/>}
@@ -515,7 +515,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               {item.receipts?.[0] && !item.receipts[0].rejected && <small>{item.receipts[0].status === 'unavailable' ? 'Original unavailable' :
                 [item.receipts[0].name, item.receipts[0].status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>}
             </span>
-            <span className="ca-status" data-state={item.status}>{item.status}</span>
+            <span className="ca-status" data-state={item.status}>{item.status}{item.document_review_open && ' · Needs review'}</span>
             <span data-warn={!!item.due && item.due < today && active(item)}>
               {item.due ? (item.due < today && active(item) ? 'Overdue · ' : 'Due ') + dateLabel(item.due) : dateLabel(item.created_at)}
             </span><ChevronRight size={16} /></button>)}

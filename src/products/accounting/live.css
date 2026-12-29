@@ -196,6 +196,12 @@
 .ca-live .receipt-check .receipt-choice { margin:0; padding-top:12px; border-top:1px solid var(--sp-line); font-size:15px; }
 .ca-live .receipt-check footer { flex:none; }
 .ca-live .receipt-check footer button { white-space:normal; }
+.ca-live .receipt-check footer .reject-file { color:var(--sp-danger); margin-right:auto; }
+@media (max-width:520px) {
+  .ca-live .receipt-check footer { display:grid; grid-template-columns:1fr 1.35fr; gap:8px; }
+  .ca-live .receipt-check footer .reject-file { margin:0; }
+  .ca-live .receipt-check footer .ca-primary { grid-column:1/-1; }
+}
 .ca-live .client-review .match-file {
   display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px;
   background:var(--sp-recessed); border:1px solid var(--sp-line); border-radius:12px;
