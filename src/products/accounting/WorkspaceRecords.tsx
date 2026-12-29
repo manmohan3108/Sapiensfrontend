@@ -3,7 +3,7 @@ import { sapiensService } from '../../app/core/services/sapiensService';
 import { deleteDocument, listDocuments, downloadDocument, type StoredDocument } from '../../app/core/services/documentService';
 import { useNavigationMemory } from '../../app/components/navigation/NavigationState';
 import type { ChatHistoryItem, StoredChatMessage } from '../../app/types/sapiensTypes';
-import { dateLabel, type FileDraft, type Item } from './register';
+import { currentReceipt, dateLabel, type FileDraft, type Item } from './register';
 
 const archivePageSize = 20;
 
@@ -139,14 +139,14 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
     {loading && <small role="status">Loading uploads…</small>}
     {(!!items.length || !!next) && <details open><summary>Uploads · All periods</summary>
       {items.map(item => {
-        const linked = entries.find(entry => entry.receipts?.some(r => r.reference_id === item.reference.id));
+        const linked = entries.find(entry => currentReceipt(entry)?.reference_id === item.reference.id);
         return <div className="file-link" key={item.reference.id}>
         <div><Original firm={firm} reference={item.reference.id} scope={scope} name={item.source.name}/>
-          <small>{dateLabel(item.observed_at)} · {linked ? 'Linked to ' + linked.title : 'Unconfirmed'}
+          <small>{dateLabel(item.observed_at)} · {linked ? 'Linked to ' + linked.title : 'Uploaded'}
             {!item.extraction_complete && ' · Partial read'}</small></div>
-        <button aria-label={'Review document · ' + item.source.name} disabled={busy || !!deleting}
+        <button disabled={busy || !!deleting}
           onClick={() => review({ reference_id: item.reference.id, source_scope: scope })}>
-          Review document</button>
+          {linked ? 'View filing' : 'File document'}</button>
         <button aria-label={'Delete ' + item.source.name} disabled={busy || !!deleting || loading} onClick={() => void remove(item.reference.id, item.source.name)}>
           {deleting === item.reference.id ? 'Deleting…' : 'Delete'}
         </button>

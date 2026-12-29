@@ -6,7 +6,7 @@ export function isLinkedReceipt(item: Item) {
 
 export function isOpenWork(item: Item, stages: Register['stages']) {
   const steps = stages[item.kind];
-  return !isLinkedReceipt(item) && item.status !== steps[steps.length - 1];
+  return item.status !== 'Cancelled' && !isLinkedReceipt(item) && item.status !== steps[steps.length - 1];
 }
 
 export function groupWork(items: Item[]) {

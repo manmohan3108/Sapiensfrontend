@@ -54,18 +54,23 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const stages = item ? register.stages[item.kind] : [];
   const index = item ? stages.indexOf(item.status) : -1;
   const linked = item && isLinkedReceipt(item);
+  const checking = item?.kind === 'Document' && item.status === 'In review';
+  const cancelled = item?.status === 'Cancelled';
+  const missing = item?.kind === 'Document' && item.status === 'Missing';
+  const canReopen = (linked || checking) && !item?.receipts?.[0]?.standalone;
   const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
   return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
     {item && !editing ? <>
       <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
-      {index < stages.length - 1 ? <>
+      {index >= 0 && index < stages.length - 1 ? <>
         <MemberPicker team={team} value={assignee?.id ?? null} change={setAssignee} add={add}/>
         {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
           save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
       </> : original && <p>Assigned to · {memberLabel(original)}</p>}
       {item.details && <p className="ca-details">{item.details}</p>}
       {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
-        <strong>{index ? 'Previous' : 'Current'} · {file.category}</strong>
+        <strong>{file.rejected ? 'Rejected' : index || missing || cancelled ? 'Previous' : 'Current'} · {file.category}</strong>
+        {file.review_issue && <p className="ca-details">{!index && checking ? 'Please check' : 'Previous concern'} · {file.review_issue}</p>}
         <small>{['Filed under',
           register.clients.find(row => row.id === file.filed_client_id)?.name, file.filed_month].filter(Boolean).join(' · ')}</small>
         <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
@@ -79,13 +84,23 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
           })}>Review document</button>}
       </section>)}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
-      {item.status === 'In review' && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
+      {item.status === 'In review' && !checking && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
+      {checking && <p>Does this file meet the requirement? Reopening puts it back in Waiting and keeps the file in history.</p>}
       {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
-      {!linked && !assignmentChanged && <footer>
+      {canReopen && !assignmentChanged && <footer>
+        <button disabled={busy} onClick={() => {
+          if (window.confirm('Reject this file and return the document to Waiting? The upload will be kept.')) changeStatus('Missing');
+        }}>Reopen request</button>
+        {checking && <button className="ca-primary" disabled={busy} onClick={() => changeStatus('Received')}>Keep as received</button>}
+      </footer>}
+      {!linked && !checking && !cancelled && !assignmentChanged && <footer>
+        {missing && <button disabled={busy} onClick={() => {
+          if (window.confirm('Stop waiting for this document? Uploads and history will be kept.')) changeStatus('Cancelled');
+        }}>No longer needed</button>}
         {index === 0 && <button disabled={busy} onClick={() => setEditing(true)}>Edit entry</button>}
         {index > 0 && <button disabled={busy} onClick={() => changeStatus(stages[index - 1])}>
           {item.status === 'In review' ? 'Return for changes' : 'Back to ' + stages[index - 1]}</button>}
-        {stages[index + 1] && <button className="ca-primary" disabled={busy} onClick={() => changeStatus(stages[index + 1])}>
+        {stages[index + 1] && !(missing && item.receipts?.length) && <button className="ca-primary" disabled={busy} onClick={() => changeStatus(stages[index + 1])}>
           {actions[stages[index + 1]]}</button>}
       </footer>}
     </> : <form onSubmit={event => {

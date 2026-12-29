@@ -29,12 +29,14 @@ export type FileDraft = Upload & Partial<FileFields> & {
   section_id?: string; client_id?: number | null; work_month?: string; warning?: string; review_version?: string;
 };
 export type FilePreview = {
+  rejected_requests?: number[];
   draft?: FileDraft | null;
   reference_id: string; name: string; complete: boolean; observed_at: string;
   warnings: string[]; matches: number[]; examples: { location: string; text: string }[];
 };
 type PreviewRequest = Upload & { action: 'preview_document'; section_id?: string };
 export type Receipt = Upload & FileFields & {
+  review_issue?: string; rejected?: boolean;
   copy_key?: string | null;
   standalone?: boolean; filed_client_id?: number | null; filed_month?: string;
   name?: string; observed_at?: string; confirmed_at: string; status: 'ready' | 'partial' | 'unavailable';
@@ -46,10 +48,15 @@ export type Item = {
   id: number; work_month: string; client_id: number; title: string; kind: Kind; details: string;
   due: string | null; status: string; created_at: string; updated_at: string;
 };
+export function currentReceipt(item: Item) {
+  const latest = item.receipts?.[0];
+  return latest?.rejected || item.status === 'Missing' || item.status === 'Cancelled' ? undefined : latest;
+}
+
 export type Register = {
   pending_work: PendingPlan[];
   weekly_review?: WeeklyReview | null;
-  pending_uploads: (FileDraft & { name: string; action: string; review_version: string })[];
+  pending_uploads: (FileDraft & { name: string; action: string; review_version: string; copy_key?: string | null })[];
   team: Member[]; member_id?: number;
   sapien_id: number; clients: Client[]; items: Item[]; stages: Record<Kind, string[]>; revision: string;
   client_id?: number; item_id?: number; item_ids?: number[]; work_month?: string;
@@ -66,7 +73,7 @@ export type Change =
       item_id: number; updated_at: string })
   | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
   | (Upload & FileFields & { action: 'confirm_document'; client_id: number; work_month: string;
-      verified_original: boolean; item_id?: number; updated_at?: string; review_version?: string })
+      verified_original: boolean; item_id?: number; updated_at?: string; review_version?: string; reuse_version?: string })
   | ({ action: 'client' } & ClientInput)
   | ({ action: 'update_client' } & Client)
   | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)

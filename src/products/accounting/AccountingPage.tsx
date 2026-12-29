@@ -326,7 +326,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   }
   const workspace: ChatWorkspace = {
     scope, month,
-    attachmentAction: id => ({ label: 'Review document',
+    attachmentAction: id => ({ label: reviews.some(row => row.reference_id === id) ? 'Review document' : 'Filing details',
       open: () => reviewFile({ reference_id: id, source_scope: scope }) }),
     revision: register.revision,
     empty: clients.length ? 'No messages yet.' : 'Add a client to keep their files, tasks and conversations together.',
@@ -493,7 +493,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           }) : visible.map(item => <button key={item.id} className="ca-row" onClick={() => create(item)}>
             <span>{item.title}<small>{!client && names.get(item.client_id) + ' · '}{item.receipts?.[0]?.category || item.kind} · {item.work_month || 'Unassigned'}</small>
               {item.member_id && <small>Assigned to {staff.get(item.member_id)}</small>}
-              {item.receipts?.[0] && <small>{item.receipts[0].status === 'unavailable' ? 'Original unavailable' :
+              {item.receipts?.[0] && !item.receipts[0].rejected && <small>{item.receipts[0].status === 'unavailable' ? 'Original unavailable' :
                 [item.receipts[0].name, item.receipts[0].status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>}
             </span>
             <span className="ca-status" data-state={item.status}>{item.status}</span>

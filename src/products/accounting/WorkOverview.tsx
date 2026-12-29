@@ -101,7 +101,7 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             }
             return <button className="overview-item" key={item.id} onClick={() => { close(); openItem(item); }}>
               <span>{item.title}
-                <small>{[!client && clients.get(item.client_id), item.status,
+                <small>{[!client && clients.get(item.client_id), item.kind === 'Document' ? 'Check file' : item.status,
                   !period && (item.work_month ? dateLabel(item.work_month) : 'Unassigned period')].filter(Boolean).join(' · ')}</small>
               </span>
               {item.due && <small data-warn={!!late}>{late ? 'Overdue' : 'Due'} · {dateLabel(item.due)}</small>}
