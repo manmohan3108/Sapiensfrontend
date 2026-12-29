@@ -337,6 +337,8 @@ Awareness selects an offered key. The current ToolWork supplies up to 4 KiB of J
 
 Use `accounting.py` and `views.py` for register reads and confirmed writes. Recheck the owner, client, source scope, available version and target entry at save time. The accounting tool saves a single pending classification per upload. General and the proposed client's Files can open the same review. The owner can dismiss the suggestion without deleting the original. The original chat attachment also opens manual review without an AI suggestion.
 
+An optional `request_id` on the saved draft preselects a compatible missing document. The owner can change it or file separately. Confirming receipt leaves questions about completeness and individual entries open.
+
 Every filing requires owner confirmation. New evidence can revise the same pending suggestion. Opening the form loads the current suggestion with the document preview. Confirmation and dismissal check its version. Standalone General filings support client and work-month correction with receipt history. Changing the client never moves the original upload.
 
 **Register contract.** On the accounting PUT route, `preview_document` accepts the exact reference ID and source scope and returns selected excerpts, warnings and matching entry IDs without writing. `confirm_document` takes those identifiers, the chosen client, category, optional masked account, coverage and work period. Linking or replacing a request requires its ID and exact update timestamp. General files keep their original scope. A client upload can only be confirmed for that client.

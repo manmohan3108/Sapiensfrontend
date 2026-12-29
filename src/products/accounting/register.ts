@@ -26,7 +26,7 @@ export const categories = ['Bank statement', 'Purchase register', 'Sales registe
 type Upload = { reference_id: string; source_scope: string };
 type FileFields = { category: string; bank: string; last4: string; covered_from: string; covered_to: string };
 export type FileDraft = Upload & Partial<FileFields> & {
-  section_id?: string; client_id?: number | null; work_month?: string; warning?: string; review_version?: string;
+  section_id?: string; client_id?: number | null; request_id?: number; work_month?: string; warning?: string; review_version?: string;
 };
 export type FilePreview = {
   rejected_requests?: number[];

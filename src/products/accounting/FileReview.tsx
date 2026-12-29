@@ -181,10 +181,14 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
     (i.status === 'Missing' || (i.status === 'Received' && !i.receipts?.[0]?.standalone)));
   const [request, setRequest] = useState(() => {
     if (requested) return requested;
-    if (linked || !draft.work_month || !draft.category || draft.warning || !preview.complete) return linked;
+    if (linked || !draft.category || draft.warning) return linked;
     const matches = requests.filter(i => i.status === 'Missing' && i.work_month === draft.work_month
-      && i.request_category === draft.category && (!i.request_last4 || i.request_last4 === draft.last4));
-    return matches.length === 1 ? matches[0] : undefined;
+      && (!i.request_last4 || i.request_last4 === draft.last4));
+    if (draft.request_id) return matches.find(i => i.id === draft.request_id
+      && (!i.request_category || i.request_category === draft.category));
+    if (!draft.work_month || !preview.complete) return undefined;
+    const sameType = matches.filter(i => i.request_category === draft.category);
+    return sameType.length === 1 ? sameType[0] : undefined;
   });
   const target = request?.id || 0;
   const stale = request && register.items.find(i => i.id === target)?.updated_at !== request.updated_at;
@@ -336,7 +340,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
             {requested ? (workPeriod ? 'I checked the file and it matches the request and period.' : 'I checked the file and it matches the request.') : 'I checked the original file.'}</label>}
           {mismatch ? <p role="alert">Check the document type and account against the selected request.</p>
             : request && !replacing && !unavailable && (!linked || reuse) &&
-              <small>This will mark the document as received and remove it from Still needed.</small>}
+              <small>This marks the document as received. Its contents still need to be checked.</small>}
         </fieldset>
         {draft.review_version && !changed && <button type="button" className="dismiss-filing" disabled={busy}
           onClick={() => save({ action: 'dismiss_document_review', reference_id, review_version: draft.review_version! })}>
