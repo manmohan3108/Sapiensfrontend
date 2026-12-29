@@ -127,11 +127,22 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   if (area === 'accounting') {
     const params = new URLSearchParams(location.search);
     const inLibrary = params.get('view') === 'Documents';
-    links.splice(1, 0, <Link key="files" to="?view=Documents"
-      state={inLibrary ? location.state : { returnClient: params.get('client'), returnMonth: params.get('month') || '' }}
-      aria-current={inLibrary || params.get('tab') === 'Files' ? 'page' : undefined}>
-      <FolderOpen size={16} aria-hidden="true"/>Files
-    </Link>);
+    const filesOpen = inLibrary || ['Files', 'Documents'].includes(params.get('tab') || '');
+    const client = inLibrary ? location.state?.returnClient : params.get('client');
+    const month = (inLibrary ? location.state?.returnMonth : undefined) ?? params.get('month');
+    const chat = new URLSearchParams();
+    if (client) chat.set('client', client);
+    if (month) chat.set('month', month);
+    links.splice(1, 0,
+      <Link key="chat" to={{ pathname: location.pathname, search: chat.toString() }}
+        aria-current={!params.has('view') && !params.has('list') && (params.get('tab') || 'Chat') === 'Chat' ? 'page' : undefined}>
+        Chat
+      </Link>,
+      <Link key="files" to="?view=Documents"
+        state={{ returnClient: client, returnMonth: month || '' }}
+        aria-current={filesOpen ? 'page' : undefined}>
+        <FolderOpen size={16} aria-hidden="true"/>Files
+      </Link>);
   }
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
 
