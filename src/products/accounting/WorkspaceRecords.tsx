@@ -57,8 +57,8 @@ export function Archive({ firm }: { firm: string }) {
   </div>;
 }
 
-export function Original({ firm, scope, reference, name }: {
-  firm: string; scope: string; reference: string; name: string;
+export function Original({ firm, scope, reference, name, compact }: {
+  firm: string; scope: string; reference: string; name: string; compact?: boolean;
 }) {
   const transfer = useRef<AbortController | null>(null);
   const [error, setError] = useState('');
@@ -78,7 +78,8 @@ export function Original({ firm, scope, reference, name }: {
       if (!controller.signal.aborted) setError('Original unavailable. Refresh Files.');
     }
   }
-  return <><button type="button" className="file-original" onClick={() => void download()}>Download {name}</button>
+  return <><button type="button" className="file-original" aria-label={'Download ' + name}
+    onClick={() => void download()}>Download{!compact && ' ' + name}</button>
     {error && <small role="alert">{error}</small>}</>;
 }
 

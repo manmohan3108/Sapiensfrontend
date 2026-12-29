@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronRight, FolderOpen, ListChecks } from 'lucide-react';
+import { ChevronRight, FileText, FolderOpen, ListChecks } from 'lucide-react';
 import { DOCUMENT_ACCEPT, uploadDocument } from '../../app/core/services/documentService';
 import { AccountingDialog } from './EntryDialog';
 import { categories, currentReceipt, dateLabel, loadRegister, type Change, type FileDraft, type FilePreview, type Item, type Register } from './register';
@@ -149,7 +149,7 @@ function ReviewUpload(props: ReviewProps) {
   const sharedRequest = filings.length > 1 && filings.find(i => !i.receipts?.[0]?.standalone);
   const optional = !linked && !props.requested && !preview?.draft && !draft.category;
   const requested = typeof choice === 'object' ? choice : props.requested;
-  const title = requested ? (requested.status === 'Received' ? 'Confirm replacement' : 'Confirm document match') : choice === 'organise' ? 'Organise file'
+  const title = requested ? (requested.status === 'Received' ? 'Replace the current file?' : 'Use this file for the request?') : choice === 'organise' ? 'Organise file'
     : optional ? 'File options' : 'Review document';
   return <AccountingDialog className="client-review file-review" title={title} busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
@@ -205,6 +205,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
   const mismatch = !!request && ((!!request.request_category && request.request_category !== category)
     || (!!request.request_last4 && request.request_last4 !== bank?.last4));
   const [editing, setEditing] = useState(!client || !category || !!linked || !!conflict || (!!suffix && !bank));
+  const [verified, setVerified] = useState(false);
   const workPeriod = month && new Date(month + '-01T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const replacing = request?.status === 'Received' && request.receipts?.[0] && request.receipts[0].reference_id !== reference_id;
   const locked = busy || !!refresh;
@@ -226,21 +227,38 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       ...(request ? { item_id: request.id, updated_at: request.updated_at } : {}) });
   }
 
-  return <form onSubmit={submit} onKeyDown={event => {
+  return <form onSubmit={submit} onChange={event => {
+      if (event.target instanceof HTMLSelectElement || (event.target instanceof HTMLInputElement && event.target.type !== 'checkbox')) {
+        setVerified(false);
+      }
+    }} onKeyDown={event => {
       if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
     }}>
-      <div className="review-scroll">
+      <div className="review-scroll" data-match={!!requested}>
+        {requested && <div className="match-file">
+          <FileText size={22} aria-hidden="true"/>
+          <div><strong>{preview.name}</strong>
+            <small>Uploaded {dateLabel(preview.observed_at)}{general && ' in General'}</small>
+          </div>
+          <Original compact firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
+        </div>}
         <div className="filing-summary">
-          {client && <strong>{client.name}</strong>}
-          {requested && <span>{requested.title}</span>}
-          {category && <span>{category}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>}
-          {workPeriod && <span>{requested ? 'Requested month' : 'Work month'} · {workPeriod}</span>}
+          {requested ? <dl className="match-target">
+            <dt>Client</dt><dd>{client?.name || 'Unavailable'}</dd>
+            <dt>Requested</dt><dd>{requested.title}</dd>
+            {workPeriod && <><dt>Period</dt><dd>{workPeriod}</dd></>}
+            {category && <><dt>File as</dt><dd>{category}{bank && ` · ${bank.bank} ••${bank.last4}`}</dd></>}
+          </dl> : <>
+            {client && <strong>{client.name}</strong>}
+            {category && <span>{category}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>}
+            {workPeriod && <span>Work month · {workPeriod}</span>}
+          </>}
           {back && !requested && <small>This saves the file under the client without marking any document received.</small>}
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
         </div>
         {draft.warning && <p role="alert">{draft.warning}</p>}
         {!preview.complete && <p role="alert">Only part of the file could be read. Check the original.</p>}
-        <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
+        {!requested && <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>}
         {general && <small>The original stays in General.</small>}
         {!reuse && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
           <summary>{back && !requested ? 'Document details' : 'Edit details'}</summary>
@@ -269,7 +287,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           </fieldset>
         </details>}
         <details className="source-samples">
-          <summary>View source excerpts</summary>
+          <summary>Preview file contents</summary>
           <small>Uploaded {dateLabel(preview.observed_at)} · Selected rows and columns</small>
           {preview.examples.map((row, index) => <p key={index}><strong>{row.location}</strong> {row.text}</p>)}
           {!preview.examples.length && <p>No readable examples. Check the original.</p>}
@@ -281,7 +299,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
             : request?.status === 'Processed' ? <p role="alert">Reopen the processed entry before correcting it.</p> :
             rejected ? <p role="alert">This file was rejected for this request. Choose a different file.</p> :
-            reuse ? <p>Use this file for “{requested?.title}”? The original filing stays unchanged.</p> :
+            reuse ? <p>The original filing stays unchanged.</p> :
             linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
             !requested && !back && !!requests.length && <label>Which document does this cover?<select value={target}
               onChange={e => {
@@ -301,10 +319,11 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           {replacing && <label className="file-check"><input type="checkbox" required key={target}/>
             Replace the current file and keep the earlier version in history.</label>}
           {(requested || !preview.complete || !preview.examples.length) && <label className="file-check">
-            <input type="checkbox" name="verified" required/>
-            {requested ? 'I checked the original file against this request and its period.' : 'I checked the original file.'}</label>}
+            <input type="checkbox" name="verified" required checked={verified} onChange={e => setVerified(e.target.checked)}/>
+            {requested ? (workPeriod ? 'I checked the file and it matches the request and period.' : 'I checked the file and it matches the request.') : 'I checked the original file.'}</label>}
           {mismatch ? <p role="alert">Check the document type and account against the selected request.</p>
-            : request && !linked && <small>This marks the request received.</small>}
+            : request && !replacing && !unavailable && (!linked || reuse) &&
+              <small>This will mark the document as received and remove it from Still needed.</small>}
         </fieldset>
         {draft.review_version && !changed && <button type="button" className="dismiss-filing" disabled={busy}
           onClick={() => save({ action: 'dismiss_document_review', reference_id, review_version: draft.review_version! })}>
@@ -313,8 +332,8 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       {error && <p role="alert">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
-          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch}>
-            {busy ? 'Saving…' : reuse ? 'Use this filing' : linked ? 'Save correction' : replacing ? 'Replace file' : request ? 'Mark received' : general ? 'Link to client' : 'Save details'}</button>}
+          <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch || (!!requested && !verified)}>
+            {busy ? 'Saving…' : replacing ? 'Replace file' : linked && !reuse ? 'Save correction' : request ? 'Mark as received' : general ? 'Link to client' : 'Save details'}</button>}
       </footer>
     </form>;
 }
