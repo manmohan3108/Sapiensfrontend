@@ -92,26 +92,42 @@
 .ca-live .work-review .review-scroll { padding-top:4px; overflow-wrap:anywhere; }
 .ca-live .work-review .review-scroll>strong { font-size:17px; }
 .ca-live .work-review p { font-size:14px; margin:6px 0 0; }
-.ca-live .work-review fieldset { margin-top:18px; border:0; padding:0; }
-.ca-live .work-review legend { font-size:14px; font-weight:600; padding-bottom:5px; }
-.ca-live .plan-item { position:relative; border-top:1px solid var(--sp-line); }
-.ca-live .work-review .work-choice {
-  display:flex; align-items:center; gap:10px; min-height:48px; margin:0;
-  padding:8px 0; width:calc(100% - 5.5rem); font-weight:600; cursor:pointer;
+.ca-live .work-review fieldset { margin:14px 0 0; border:0; padding:0; }
+.ca-live .plan-table { width:100%; border-collapse:collapse; table-layout:fixed; text-align:left; }
+.ca-live .plan-table th { padding:7px 0; color:var(--sp-muted); font-size:14px; font-weight:600; }
+.ca-live .plan-table th:first-child { width:54px; }
+.ca-live .plan-table th:nth-child(2) { width:96px; }
+.ca-live .plan-table th:last-child { width:84px; }
+.ca-live .plan-table tbody { border-block:1px solid var(--sp-line); }
+.ca-live .plan-item td { padding-block:7px; vertical-align:middle; }
+.ca-live .plan-item label { display:block; margin:0; font-weight:600; cursor:pointer; }
+.ca-live .plan-select label { display:grid; place-items:center; width:44px; height:44px; }
+.ca-live .plan-select input { width:18px; height:18px; padding:0; }
+.ca-live .plan-kind span {
+  display:inline-block; padding:3px 8px; border-radius:6px; background:var(--sp-recessed);
+  font-size:13px; font-weight:600;
 }
-.ca-live .work-review .work-choice input { width:18px; height:18px; padding:0; flex:none; }
-.ca-live .work-review .plan-item summary {
-  position:absolute; top:2px; right:0; width:5.25rem; display:flex; align-items:center;
-  justify-content:flex-end; gap:4px; font-size:14px; border:0; background:none; padding:0;
-}
-.ca-live .plan-item summary::-webkit-details-marker { display:none; }
-.ca-live .plan-item summary:focus-visible { outline:2px solid var(--sp-accent); }
-.ca-live .plan-item details[open] svg { transform:rotate(180deg); }
+.ca-live .plan-toggle button { min-height:44px; gap:3px; padding:6px; font-size:14px; color:var(--sp-accent); }
+.ca-live .plan-toggle [aria-expanded=true] svg { transform:rotate(180deg); }
 .ca-live .plan-fields { padding:0 0 12px; }
 .ca-live .plan-fields label { margin-top:6px; font-size:14px; }
 .ca-live .plan-fields textarea { field-sizing:content; min-height:5em; }
 .ca-live .work-review footer { flex-wrap:wrap; margin:0; flex:none; }
 .ca-live .work-review footer p { flex-basis:100%; margin:0; }
+.ca-live .work-review footer strong { color:var(--sp-ink); }
+@media (min-width:601px) {
+  .ca-live .work-review[open] { width:min(680px,96vw); }
+}
+@media (max-width:600px) {
+  .ca-live .plan-table thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .ca-live .plan-table,.ca-live .plan-table tbody,.ca-live .plan-table tr,.ca-live .plan-fields { display:block; }
+  .ca-live .plan-table tbody { border-bottom:0; padding-block:6px; }
+  .ca-live .plan-table .plan-item { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; }
+  .ca-live .plan-item td { padding:0; }
+  .ca-live .plan-toggle { grid-column:3; grid-row:1; }
+  .ca-live .plan-title { grid-column:2/-1; padding-bottom:6px; }
+  .ca-live .work-review footer button.ca-primary { flex:1.6; }
+}
 .ca-live .weekly-review { margin-top:20px; padding-top:16px; border-top:1px solid var(--sp-line); }
 .ca-live .weekly-review p { margin-block:8px; }
 .ca-live .weekly-review fieldset { min-width:0; }

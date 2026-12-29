@@ -28,6 +28,44 @@
 .ca-live [data-split=true] .ca-row svg { grid-column:3; grid-row:1/3; }
 .ca-live [data-split=true] .ca-row span:nth-child(3) { text-align:right; }
 
+.ca-live .case-pane[data-files=true] { container-type:inline-size; }
+.ca-live .file-actions {
+  display:grid; grid-template-columns:1fr auto; align-items:center;
+  gap:6px; margin-bottom:12px;
+}
+.ca-live .file-actions > div { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px; }
+.ca-live .file-actions > div button { color:var(--sp-accent); padding-inline:6px; font-size:14px; }
+.ca-live [data-files=true] .ca-register { margin-top:12px; }
+.ca-live [data-files=true] .ca-register .ca-toolbar { padding:12px; gap:8px; margin:0; }
+.ca-live [data-files=true] .ca-toolbar label { flex:1; min-width:100px; }
+.ca-live [data-files=true] .ca-toolbar input { width:100%; max-width:none; min-width:0; }
+.ca-live [data-files=true] .ca-toolbar select { font-size:14px; max-width:48%; min-height:42px; }
+.ca-live .file-entry {
+  display:flex; align-items:center; gap:10px; padding:12px;
+  border-top:1px solid var(--sp-line);
+}
+.ca-live .file-entry button.file-details {
+  flex:1; min-width:0; display:grid; grid-template-columns:auto 1fr auto;
+  gap:5px 8px; text-align:left; padding:4px 0; line-height:1.35;
+}
+.ca-live .file-details > span:first-child { grid-column:1/3; font-size:16px; font-weight:600; }
+.ca-live .file-details .ca-status { grid-column:1; gap:5px; white-space:nowrap; }
+.ca-live .file-details small { grid-column:2; font-size:14px; }
+.ca-live .file-details small + small { grid-column:1/3; }
+.ca-live .file-details svg { grid-column:3; grid-row:1/3; color:var(--sp-muted); }
+@container (max-width:440px) {
+  .ca-live .file-entry button.file-details { grid-template-columns:minmax(0,1fr) auto; gap:3px; }
+  .ca-live .file-details > span:first-child, .ca-live .file-details small,
+  .ca-live .file-details small + small { grid-column:1; }
+  .ca-live .file-details svg { grid-column:2; }
+  .ca-live .file-entry .request-upload { padding-inline:8px; }
+}
+@container (max-width:300px) {
+  .ca-live .file-entry { flex-wrap:wrap; gap:4px; }
+  .ca-live .file-entry button.file-details { flex-basis:100%; }
+  .ca-live .file-entry .request-upload { margin-left:auto; }
+}
+
 .ca-live .ca-overview {
   container-type:inline-size;
   display:flex;
@@ -40,7 +78,7 @@
   margin-inline:auto;
   padding:4px 16px;
 }
-.ca-live .overview-bar { display:flex; align-items:center; gap:6px; flex:none; }
+.ca-live .overview-bar { display:flex; align-items:center; gap:6px; flex:none; border-bottom:1px solid var(--sp-line); }
 .ca-live .overview-bar button {
   font-size:15px;
   min-height:44px;
@@ -48,10 +86,15 @@
   gap:6px;
   padding:6px 10px;
 }
-.ca-live .ca-metric strong { font-size:18px; color:var(--sp-ink); }
+.ca-live .ca-metric strong {
+  display:inline-grid; place-items:center; min-width:22px; padding-inline:5px;
+  border-radius:12px; font-size:14px; line-height:22px; background:var(--sp-recessed);
+}
+.ca-live .ca-metric[data-active=true] { color:var(--sp-ink); }
+.ca-live .ca-metric[data-active=true] strong { background:var(--sp-action); color:var(--sp-on-action); }
 .ca-live .ca-metric[data-group=needs] svg:first-child { color:var(--sp-warning); }
 .ca-live .ca-metric[data-group=done] svg:first-child { color:var(--sp-success); }
-.ca-live .overview-bar .overview-add { color:var(--sp-accent); margin-left:auto; }
+.ca-live .overview-bar .overview-add { color:var(--sp-ink); background:var(--chat-tint); margin-left:auto; flex:none; }
 .ca-live .ca-overview button:focus-visible { outline-offset:-3px; }
 .ca-live .work-overview[open] { display:flex; flex-direction:column; gap:10px; overflow-wrap:anywhere; }
 .ca-live .overview-pills { display:flex; flex-wrap:wrap; gap:6px; }
@@ -84,21 +127,44 @@
 }
 .ca-live .overview-item svg { grid-column:3; }
 .ca-live .overview-item small[data-warn=true] { color:var(--sp-danger); font-weight:600; }
+.ca-live .waiting-request {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:12px; border-top:1px solid var(--sp-line); padding:12px 4px;
+}
+.ca-live .waiting-request .request-details {
+  display:flex; justify-content:flex-start; align-items:center; text-align:left;
+  gap:10px; min-height:44px; min-width:0; padding:4px 0; font-size:16px; line-height:1.35;
+}
+.ca-live .request-details svg { flex:none; color:var(--sp-muted); }
+.ca-live .request-details span { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.ca-live .request-details small { display:block; margin-top:3px; font-weight:400; color:var(--sp-muted); }
+.ca-live .request-details small[data-warn=true] { color:var(--sp-danger); }
+.ca-live :is(.waiting-request,.file-entry) .request-upload {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:44px; padding:8px 12px; font-size:15px; border-radius:10px;
+  background:var(--chat-tint); color:var(--sp-ink); border:1px solid var(--sp-line);
+}
+.ca-live .request-details:hover span { text-decoration:underline; }
+.ca-live .request-upload:enabled:hover { border-color:var(--sp-accent); }
+.ca-live .waiting-request + .overview-actions { border-top:1px solid var(--sp-line); padding-top:8px; justify-content:space-between; }
 
-@container (max-width:750px) {
+@container (max-width:620px) {
   .ca-live .overview-bar .overview-add { width:44px; padding-inline:0; }
   .ca-live .overview-add span { display:none; }
 }
 @container (max-width:680px) {
   .ca-live .overview-bar { gap:4px; padding-inline:4px; }
-  .ca-live .overview-bar .ca-metric { flex:1; }
+  .ca-live .overview-bar .ca-metric { flex:none; }
   .ca-live .overview-bar button { font-size:14px; padding-inline:5px; gap:4px; }
   .ca-live .ca-metric svg:first-child { display:none; }
 }
 @container (max-width:490px) {
-  .ca-live .overview-bar .ca-metric { flex-direction:column; gap:2px; padding:4px 0; line-height:1.15; }
+  .ca-live .overview-bar .ca-metric { flex:1; flex-direction:column-reverse; gap:2px; padding:4px 0; line-height:1.15; }
 }
 @container (max-width:390px) {
+  .ca-live .waiting-request { gap:8px; padding-inline:0; }
+  .ca-live .waiting-request .request-upload { padding-inline:8px; }
+  .ca-live .request-details svg:first-child { display:none; }
   .ca-live button.overview-item { grid-template-columns:1fr 16px; gap:2px; }
   .ca-live .overview-item svg { grid-column:2; grid-row:1; }
   .ca-live .overview-item>small { grid-column:1; }

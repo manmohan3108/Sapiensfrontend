@@ -1,14 +1,79 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { DOCUMENT_ACCEPT, uploadDocument } from '../../app/core/services/documentService';
 import { AccountingDialog } from './EntryDialog';
-import { categories, dateLabel, loadRegister, type Change, type FileDraft, type FilePreview, type Register } from './register';
+import { categories, dateLabel, loadRegister, type Change, type FileDraft, type FilePreview, type Item, type Register } from './register';
 import { Original } from './WorkspaceRecords';
 
 type ReviewProps = {
-  draft: FileDraft; register: Register; busy: boolean; error: string;
+  draft: FileDraft; requested?: Item; register: Register; busy: boolean; error: string;
   save: (change: Change) => void; close: () => void; refresh?: () => void;
 };
 
-export function FileReview(props: ReviewProps) {
+export function FileReview({ draft, ...props }: Omit<ReviewProps, 'draft'> & { draft: FileDraft | Item }) {
+  const [uploaded, setUploaded] = useState<FileDraft>();
+  if ('kind' in draft) {
+    if (!uploaded) return <RequestUpload request={draft} register={props.register} close={props.close}
+      busy={props.busy} ready={setUploaded}/>;
+    return <ReviewUpload {...props} draft={uploaded} requested={draft}/>;
+  }
+  return <ReviewUpload {...props} draft={draft}/>;
+}
+
+function RequestUpload({ request, register, busy, close, ready }: {
+  request: Item; register: Register; busy: boolean; close: () => void; ready: (draft: FileDraft) => void;
+}) {
+  const [selection, setSelection] = useState<{ file: File; id: string }>();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const client = register.clients.find(c => c.id === request.client_id);
+  const stale = !client || !register.items.some(i => i.id === request.id && i.status === 'Missing'
+    && i.updated_at === request.updated_at);
+  const locked = uploading || busy;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selection || stale || locked) return;
+    setUploading(true);
+    setError('');
+    const scope = 'accounting:' + request.client_id;
+    try {
+      const result = await uploadDocument(String(register.sapien_id), selection.file, selection.id, scope);
+      ready({ reference_id: result.reference.id, source_scope: scope, client_id: request.client_id,
+        work_month: request.work_month, category: request.request_category, last4: request.request_last4 });
+    } catch (reason) {
+      setError((reason as Error)?.message || 'Upload failed. Please retry.');
+      setUploading(false);
+    }
+  }
+
+  return <AccountingDialog title="Upload file" className="client-review file-review" busy={locked} close={close}>
+    <form onSubmit={submit}>
+      <div className="review-scroll">
+        <div className="filing-summary">
+          <strong>{client?.name}{request.work_month && ' · ' + dateLabel(request.work_month)}</strong>
+          <span>{request.title}</span>
+        </div>
+        <label>Choose one file<input type="file" required accept={DOCUMENT_ACCEPT} disabled={locked || stale}
+          onChange={event => {
+            const file = event.target.files?.[0];
+            setError('');
+            setSelection(file ? { file, id: crypto.randomUUID() } : undefined);
+          }}/></label>
+        <label className="file-check" key={selection?.id}><input type="checkbox" required disabled={locked || stale}/>
+          Store this file with this Sapien. Read content may remain in chat history and memory after deletion.</label>
+        <small>Review the file before marking it received. If you cancel that review, the upload stays in the client’s Files.</small>
+        {stale ? <p role="alert">This request changed. Reopen Waiting.</p> : error && <p role="alert">{error}</p>}
+      </div>
+      <footer>
+        <button type="button" disabled={locked} onClick={close}>Cancel</button>
+        <button className="ca-primary" disabled={!selection || stale || locked}>
+          {uploading ? 'Uploading…' : 'Upload and review'}</button>
+      </footer>
+    </form>
+  </AccountingDialog>;
+}
+
+function ReviewUpload(props: ReviewProps) {
   const { draft, register, busy, close } = props;
   const { reference_id, source_scope, section_id } = draft;
   const firm = String(register.sapien_id);
@@ -30,7 +95,7 @@ export function FileReview(props: ReviewProps) {
   </AccountingDialog>;
 }
 
-function ReviewForm({ draft, register, busy, error, save, close, refresh, preview, linked }: ReviewProps & {
+function ReviewForm({ draft, requested, register, busy, error, save, close, refresh, preview, linked }: ReviewProps & {
   preview: FilePreview; linked?: Register['items'][number];
 }) {
   const { reference_id, source_scope } = draft;
@@ -46,6 +111,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
   const client = register.clients.find(c => c.id === selected);
   const requests = register.items.filter(i => i.kind === 'Document' && i.client_id === selected && i.status !== 'Processed');
   const [request, setRequest] = useState(() => {
+    if (requested) return requested;
     if (linked || !draft.work_month || !draft.category || draft.warning || !preview.complete) return linked;
     const matches = requests.filter(i => i.status === 'Missing' && i.work_month === draft.work_month
       && i.request_category === draft.category && (!i.request_last4 || i.request_last4 === draft.last4));
@@ -73,7 +139,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
   const replacing = request?.receipts?.[0] && request.receipts[0].reference_id !== reference_id;
   const locked = busy || !!refresh;
   const changed = stale || (linked && linked.id !== target);
-  const unavailable = !!changed || request?.status === 'Processed';
+  const unavailable = !!changed || request?.status === 'Processed' || !!(requested && duplicate);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +159,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
         <div className="filing-summary">
           <strong>{client ? <>{general && !linked ? 'Link to' : 'Client'} · {client.name}</> : 'Choose a client'}</strong>
           <span>{category || 'Choose a document type'}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>
-          <span>Work period · {workPeriod || 'Unassigned'}</span>
+          <span>{requested ? 'Requested period' : 'Work period'} · {workPeriod || 'Unassigned'}</span>
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
         </div>
         {draft.warning && <p role="alert">{draft.warning}</p>}
@@ -135,6 +201,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
           {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
             : unavailable ? <p role="alert">Reopen the processed entry before correcting it.</p> :
             linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
+            requested ? <p>Requested file · {requested.title}</p> :
             !!requests.length && <label>Document request<select value={target}
               onChange={e => setRequest(requests.find(i => i.id === Number(e.target.value)))}>
               <option value={0}>Save without linking a request</option>
@@ -145,8 +212,9 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
           {conflict && <p role="alert">Coverage falls outside {dateLabel(month)}. Check the dates or choose another entry.</p>}
           {replacing && <label className="file-check"><input type="checkbox" required key={target}/>
             Replace the current file and keep the earlier version in history.</label>}
-          {(!preview.complete || !preview.examples.length) && <label className="file-check">
-            <input type="checkbox" name="verified" required/>I checked the original file.</label>}
+          {(requested || !preview.complete || !preview.examples.length) && <label className="file-check">
+            <input type="checkbox" name="verified" required/>
+            {requested ? 'I checked the original file against this request and its period.' : 'I checked the original file.'}</label>}
           {mismatch ? <p role="alert">Check the document type and account against the selected request.</p>
             : request && !linked && <small>This marks the request received.</small>}
         </fieldset>
@@ -158,7 +226,7 @@ function ReviewForm({ draft, register, busy, error, save, close, refresh, previe
       <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
           <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch}>
-            {busy ? 'Saving…' : linked ? 'Save correction' : general ? 'Link to client' : 'Confirm details'}</button>}
+            {busy ? 'Saving…' : linked ? 'Save correction' : requested ? 'Mark received' : general ? 'Link to client' : 'Confirm details'}</button>}
       </footer>
     </form>;
 }

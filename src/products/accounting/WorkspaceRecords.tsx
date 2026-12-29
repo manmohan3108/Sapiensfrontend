@@ -124,10 +124,10 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
       setDeleting('');
     }
   }
-  return <section aria-label="Chat uploads">
+  return <section aria-label="Uploads">
     {error && <p role="alert">{error}</p>}
     {loading && <small role="status">Loading uploads…</small>}
-    {(!!items.length || !!next) && <details open><summary>Chat uploads · All periods</summary>
+    {(!!items.length || !!next) && <details open><summary>Uploads · All periods</summary>
       {items.map(item => {
         const linked = entries.find(entry => entry.receipts?.some(r => r.reference_id === item.reference.id));
         return <div className="file-link" key={item.reference.id}>
