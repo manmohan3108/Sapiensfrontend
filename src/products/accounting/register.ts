@@ -61,6 +61,8 @@ export type Change =
   | { action: 'dismiss_work_review'; review_id: number }
   | { action: 'weekly_review'; mode: 'schedule' | 'pause' | 'cancel'; version: string | null; weekday?: number; time?: string }
   | { action: 'dismiss_document_review'; reference_id: string; review_version: string }
+  | (Upload & { action: 'confirm_document'; automatic: true; client_id: number; work_month: string;
+      item_id: number; updated_at: string })
   | ({ action: 'assign'; id: number; updated_at: string } & Assignment)
   | (Upload & FileFields & { action: 'confirm_document'; client_id: number; work_month: string;
       verified_original: boolean; item_id?: number; updated_at?: string; review_version?: string })

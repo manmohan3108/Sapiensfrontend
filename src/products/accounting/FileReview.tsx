@@ -6,21 +6,27 @@ import { Original } from './WorkspaceRecords';
 
 type ReviewProps = {
   draft: FileDraft; requested?: Item; register: Register; busy: boolean; error: string;
-  save: (change: Change) => void; close: () => void; refresh?: () => void;
+  save: (change: Change) => Promise<void>; close: () => void; refresh?: () => void;
 };
 
 export function FileReview({ draft, ...props }: Omit<ReviewProps, 'draft'> & { draft: FileDraft | Item }) {
   const [uploaded, setUploaded] = useState<FileDraft>();
   if ('kind' in draft) {
     if (!uploaded) return <RequestUpload request={draft} register={props.register} close={props.close}
-      busy={props.busy} ready={setUploaded}/>;
+      busy={props.busy} ready={async (file, automatic) => {
+        if (automatic) await props.save({ action: 'confirm_document', automatic: true,
+          reference_id: file.reference_id, source_scope: file.source_scope, client_id: draft.client_id,
+          work_month: draft.work_month, item_id: draft.id, updated_at: draft.updated_at });
+        // A successful save closes this dialog. Otherwise keep the uploaded file for review.
+        setUploaded(file);
+      }}/>;
     return <ReviewUpload {...props} draft={uploaded} requested={draft}/>;
   }
   return <ReviewUpload {...props} draft={draft}/>;
 }
 
 function RequestUpload({ request, register, busy, close, ready }: {
-  request: Item; register: Register; busy: boolean; close: () => void; ready: (draft: FileDraft) => void;
+  request: Item; register: Register; busy: boolean; close: () => void; ready: (draft: FileDraft, automatic: boolean) => Promise<void>;
 }) {
   const [selection, setSelection] = useState<{ file: File; id: string }>();
   const [uploading, setUploading] = useState(false);
@@ -38,8 +44,10 @@ function RequestUpload({ request, register, busy, close, ready }: {
     const scope = 'accounting:' + request.client_id;
     try {
       const result = await uploadDocument(String(register.sapien_id), selection.file, selection.id, scope);
-      ready({ reference_id: result.reference.id, source_scope: scope, client_id: request.client_id,
-        work_month: request.work_month, category: request.request_category, last4: request.request_last4 });
+      await ready({ reference_id: result.reference.id, source_scope: scope, client_id: request.client_id,
+        work_month: request.work_month, category: request.request_category, last4: request.request_last4 },
+        result.status === 'ready' && result.extraction_complete &&
+        !!request.request_category && !!request.work_month && !request.receipts?.length);
     } catch (reason) {
       setError((reason as Error)?.message || 'Upload failed. Please retry.');
       setUploading(false);
@@ -61,13 +69,13 @@ function RequestUpload({ request, register, busy, close, ready }: {
           }}/></label>
         <label className="file-check" key={selection?.id}><input type="checkbox" required disabled={locked || stale}/>
           Store this file with this Sapien. Read content may remain in chat history and memory after deletion.</label>
-        <small>Review the file before marking it received. If you cancel that review, the upload stays in the client’s Files.</small>
+        <small>With automatic checking enabled, your Sapien will check the file after it’s marked received. Otherwise, you’ll review it here.</small>
         {stale ? <p role="alert">This request changed. Reopen Waiting.</p> : error && <p role="alert">{error}</p>}
       </div>
       <footer>
         <button type="button" disabled={locked} onClick={close}>Cancel</button>
         <button className="ca-primary" disabled={!selection || stale || locked}>
-          {uploading ? 'Uploading…' : 'Upload and review'}</button>
+          {uploading && busy ? 'Saving receipt…' : uploading ? 'Uploading…' : 'Upload file'}</button>
       </footer>
     </form>
   </AccountingDialog>;
@@ -199,11 +207,18 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           {suffix && !bank && client && <small role="alert">Check the account ending {suffix} in Edit details.</small>}
           {duplicate && <p role="alert">Identical content previously received for {duplicate.title}. Check Files before saving.</p>}
           {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
-            : unavailable ? <p role="alert">Reopen the processed entry before correcting it.</p> :
+            : request?.status === 'Processed' ? <p role="alert">Reopen the processed entry before correcting it.</p> :
             linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
             requested ? <p>Requested file · {requested.title}</p> :
             !!requests.length && <label>Document request<select value={target}
-              onChange={e => setRequest(requests.find(i => i.id === Number(e.target.value)))}>
+              onChange={e => {
+                const next = requests.find(i => i.id === Number(e.target.value));
+                setRequest(next);
+                if (!next || draft.category || original) return;
+                const matches = accounts.filter(a => a.last4 === next.request_last4);
+                if (next.request_category) setCategory(next.request_category);
+                setChosenBank(matches.length === 1 ? matches[0] : undefined);
+              }}>
               <option value={0}>Save without linking a request</option>
               {requests.map(i => <option key={i.id} value={i.id}>{i.title} · {i.work_month || 'No period'} · {i.status}</option>)}
             </select></label>}
@@ -226,7 +241,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
           <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch}>
-            {busy ? 'Saving…' : linked ? 'Save correction' : requested ? 'Mark received' : general ? 'Link to client' : 'Confirm details'}</button>}
+            {busy ? 'Saving…' : linked ? 'Save correction' : request ? 'Mark received' : general ? 'Link to client' : 'Confirm details'}</button>}
       </footer>
     </form>;
 }

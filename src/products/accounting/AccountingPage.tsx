@@ -541,7 +541,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     {proposal && <WorkReview proposal={proposal} proposer={firm.name} register={register} busy={busy} error={error}
       close={() => { setProposal(undefined); setError(''); }} save={change => void update(change)}/>}
     {upload && <FileReview draft={upload} register={register} error={error} busy={busy}
-      close={() => { setUpload(undefined); setError(''); }} save={change => void update(change)}
+      close={() => { setUpload(undefined); setError(''); }} save={update}
       refresh={refreshRequired ? () => void update() : undefined}/>}
     {currentEditor && <EntryDialog add={addMember} editor={currentEditor} client={selected} month={month} register={register}
       reviewFile={file => { closeRecord(); reviewFile(file); }}

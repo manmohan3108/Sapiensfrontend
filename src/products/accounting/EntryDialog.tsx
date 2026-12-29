@@ -66,10 +66,10 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       {item.details && <p className="ca-details">{item.details}</p>}
       {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{index ? 'Previous' : 'Current'} · {file.category}</strong>
-        <small>{['Owner confirmed',
+        <small>{['Filed under',
           register.clients.find(row => row.id === file.filed_client_id)?.name, file.filed_month].filter(Boolean).join(' · ')}</small>
         <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
-          file.covered_to && 'To ' + file.covered_to, 'Confirmed ' + dateLabel(file.confirmed_at)].filter(Boolean).join(' · ')}</small>
+          file.covered_to && 'To ' + file.covered_to, 'Received ' + dateLabel(file.confirmed_at)].filter(Boolean).join(' · ')}</small>
         {file.status === 'unavailable' ? <p role="alert">Original unavailable. This is a historical receipt.</p> :
           <Original firm={String(register.sapien_id)} reference={file.reference_id} scope={file.source_scope} name={file.name!}/>}
         {file.status === 'partial' && <small>Partial extraction. Check the original.</small>}
