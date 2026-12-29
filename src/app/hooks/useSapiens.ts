@@ -3,7 +3,7 @@ import { useNavigationMemory } from '../components/navigation/NavigationState';
 import { useApplyChatDetail } from './useApplyChatDetail';
 import { useNavigate } from 'react-router';
 import { useSapiensStore } from '../core/state/sapiensStore';
-import type { PendingChatSubmission } from '../core/state/chatDraftStore';
+import type { PendingChatSubmission, QueueReference } from '../core/state/chatDraftStore';
 import { sapiensService } from '../core/services/sapiensService';
 import {
   CreateSapiensRequest,
@@ -132,17 +132,17 @@ export function useSapiens() {
 
   // Acceptance and completion are separate: the chat window follows saved status.
   const sendTextInput = useCallback(async (text: string, attachments: ChatAttachment[] = [],
-    confirmation?: ChatConfirmation, replyPreview?: ChatQuote, workspaceScope?: string, workMonth?: string) => {
+    confirmation?: ChatConfirmation, replyPreview?: ChatQuote, workspaceScope?: string, workMonth?: string, queued?: QueueReference) => {
     if (!currentSapiens || useSapiensStore.getState().status === 'processing') return false;
     const version = resourceSession.version;
     const sessionId = useSapiensStore.getState().chatSessionId;
     const replyId = replyPreview?.id;
-    const submissionKey = JSON.stringify([currentSapiens.id, sessionId, text, attachments.map(item => item.id), replyId, workspaceScope, workMonth]);
+    const submissionKey = JSON.stringify([currentSapiens.id, sessionId, text, attachments.map(item => item.id), replyId, workspaceScope, workMonth, queued?.id]);
     const previousRequest = pendingSubmissions.get(submissionKey);
     if (previousRequest?.inFlight) return false;
     if (confirmation && confirmation.submissionKey !== submissionKey) return false;
     const requestId = previousRequest?.id ?? confirmation?.requestId ?? crypto.randomUUID();
-    const submission: PendingChatSubmission = { id: requestId, uncertain: true,
+    const submission: PendingChatSubmission = { queued, id: requestId, uncertain: true,
       sapienId: currentSapiens.id, sessionId, text, attachmentIds: attachments.map(item => item.id), replyId, workspaceScope, workMonth };
     pendingSubmissions.set(submissionKey, submission);
     const epoch = useSapiensStore.getState().chatEpoch;

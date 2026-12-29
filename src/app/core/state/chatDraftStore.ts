@@ -17,7 +17,32 @@ interface MessageEdit {
   requestId?: string;
 }
 
+export interface QueuedMessage {
+  id: string;
+  text: string;
+  attachments: ChatAttachment[];
+  quote?: ChatQuote;
+  edit?: string;
+  state: 'queued' | 'sending' | 'held';
+}
+
+export function queueScopeFor(sapienId: string | undefined, sessionId: string | null,
+  workspaceScope?: string, month?: string) {
+  return JSON.stringify([sapienId, sessionId, workspaceScope, month]);
+}
+
+export function nextQueuedMessage(queue: QueuedMessage[] | undefined, waitingForReply: boolean) {
+  const head = queue?.[0];
+  return !waitingForReply && head?.state === 'queued' && head.edit === undefined ? head : undefined;
+}
+
+export interface QueueReference {
+  scope: string;
+  id: string;
+}
+
 export interface PendingChatSubmission {
+  queued?: QueueReference;
   id: string;
   inFlight?: Promise<unknown>;
   uncertain: boolean;
@@ -43,6 +68,25 @@ export function draftScope(sapienId: string | undefined, sessionId: string | nul
 
 /** Owned by the signed-in navigation session, never by a mounted chat window. */
 export class ChatDraftStore {
+  private queues: Record<string, QueuedMessage[]> = {};
+  getQueues = () => this.queues;
+
+  enqueue(scope: string, message: QueuedMessage) {
+    this.queues = { ...this.queues, [scope]: [...(this.queues[scope] ?? []), message] };
+    this.listeners.forEach(listener => listener());
+  }
+
+  updateQueued({ scope, id }: QueueReference, change: Partial<QueuedMessage> | null) {
+    const queue = this.queues[scope];
+    if (!queue?.some(item => item.id === id)) return;
+    this.queues = { ...this.queues };
+    const next = change ? queue.map(item => item.id === id ? { ...item, ...change } : item)
+      : queue.filter(item => item.id !== id);
+    if (next.length) this.queues[scope] = next;
+    else delete this.queues[scope];
+    this.listeners.forEach(listener => listener());
+  }
+
   private edits = new Map<string, MessageEdit>();
   private documents: Record<string, DraftDocument[]> = {};
   private listeners = new Set<() => void>();
@@ -73,6 +117,10 @@ export class ChatDraftStore {
   confirmSubmission(key: string, submission: PendingChatSubmission, views: Map<string, unknown>): void {
     if (this.pendingSubmissions.get(key) !== submission) return;
     this.pendingSubmissions.delete(key);
+    if (submission.queued) {
+      this.updateQueued(submission.queued, null);
+      return;
+    }
     const { key: prefix, documents: scope } = draftScope(submission.sapienId, submission.sessionId,
       submission.workspaceScope, submission.workMonth);
     const textKey = prefix + ':draft';
@@ -92,6 +140,6 @@ export class ChatDraftStore {
   }
 
   hasUnsentWork(): boolean {
-    return this.pendingSubmissions.size > 0 || Object.values(this.documents).some(rows => rows.length > 0);
+    return Object.keys(this.queues).length > 0 || this.pendingSubmissions.size > 0 || Object.values(this.documents).some(rows => rows.length > 0);
   }
 }

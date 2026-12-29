@@ -13,9 +13,9 @@ import { FormattedText } from '../shared/FormattedText';
 import { useRateLimitCountdown } from '../../core/api/rateLimits';
 import { quotaSummary, quotaReset, quotaRecovery } from '../../utils/quotaPresentation';
 import { ConversationHistory } from './ConversationHistory';
-import { useRememberedState } from '../navigation/NavigationState';
+import { useNavigationMemory, useRememberedState } from '../navigation/NavigationState';
 import { ScienceDetail } from '../customer/ScienceDetail';
-import { Fragment, memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useId } from 'react';
+import { Fragment, memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useId, useSyncExternalStore } from 'react';
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
@@ -44,7 +44,9 @@ import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
 import { pastedFiles } from './chatClipboard';
 import { DocumentAttachments } from './DocumentAttachments';
 import { ChatSuggestions, type ChatWorkspace } from './ChatSuggestions';
-import { draftScope } from '../../core/state/chatDraftStore';
+import { pendingTurn } from '../../core/services/chatMessages';
+import { QueuedMessages } from './QueuedMessages';
+import { draftScope, nextQueuedMessage, queueScopeFor, type QueuedMessage } from '../../core/state/chatDraftStore';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
 import { SapiensPresence } from '../customer/SapiensPresence';
 
@@ -626,7 +628,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const [pastedName, setPastedName] = useState('');
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [chatWarning, setChatWarning] = useState<{
-    key: string; sessionId: string | null; version: number; confirmation?: ChatConfirmation;
+    key: string; sessionId: string | null; version: number; confirmation?: ChatConfirmation; queuedId?: string;
   } | null>(null);
   const pausedNoticeId = useId();
 
@@ -699,6 +701,13 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const warningOpen = chatWarning?.key === pausedWarningKey && (paused || !!chatWarning.confirmation)
     && chatWarning.sessionId === chatSessionId && chatWarning.version === resourceSession.version;
   const replying = !chatUpdates.error && msgs.some(message => message.turnStatus === 'replying');
+  const { chatDrafts } = useNavigationMemory();
+  const queues = useSyncExternalStore(chatDrafts.subscribe, chatDrafts.getQueues);
+  const queueScope = queueScopeFor(draftSapienId, chatSessionId, workspace?.scope, workspace?.month);
+  const queue = !companion && chatSessionId ? queues[queueScope] : undefined;
+  const waitingForReply = !companion && !!chatSessionId && msgs.some(message => pendingTurn(message.turnStatus));
+  const sendingQueued = queue?.some(item => item.state === 'sending');
+  const shouldQueue = waitingForReply || !!queue?.length;
   const historyRequest = useRef(0);
 
   useEffect(() => {
@@ -899,35 +908,72 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     }
   }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId]);
 
-  const send = async (confirmed = false) => {
-    const t = input.trim();
-    if ((workspace && !chatReady) || voice.busy || !hasContent || attachmentsPending || openingError || detailLoading || isProcessing || inactive || sending.current || retrySeconds > 0) return;
-    if (warningOpen && !confirmed) return;
+  const sendBlocked = !currentSapiens || !!openingError || detailLoading || isProcessing || inactive ||
+    retrySeconds > 0 || (workspace && !chatReady) || voice.busy;
+  const clearDraft = () => {
+    setInput('');
+    setQuote(null);
+    documents.clear();
+    setAttachmentsOpen(false);
+  };
+
+  const send = async (confirmed = false, queued?: QueuedMessage) => {
+    if (sendBlocked || sending.current || (warningOpen && !confirmed)) return;
+    if (!queued && (!hasContent || attachmentsPending)) return;
+    if (queued && (companion || queued.edit !== undefined || queued.state === 'sending' ||
+      !chatDrafts.getQueues()[queueScope]?.includes(queued))) return;
+    if (!queued && shouldQueue) {
+      chatDrafts.enqueue(queueScope, { id: crypto.randomUUID(), text: input.trim(), state: 'queued',
+        attachments: documents.attachments, quote: quote ?? undefined });
+      clearDraft();
+      textareaRef.current?.focus();
+      return;
+    }
+
+    const ref = queued && { scope: queueScope, id: queued.id };
     if (paused && !companion && !confirmed && !hasSeenPausedChatWarning(pausedWarningKey)) {
       rememberPausedChatWarning(pausedWarningKey);
-      setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version: resourceSession.version });
+      if (ref) chatDrafts.updateQueued(ref, { state: 'held' });
+      setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version: resourceSession.version, queuedId: queued?.id });
       return;
     }
     sending.current = true;
+    if (ref) chatDrafts.updateQueued(ref, { state: 'sending' });
     const version = resourceSession.version;
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    if (!queued && textareaRef.current) textareaRef.current.style.height = 'auto';
     atBottomRef.current = true;
     setShowScroll(false);
     try {
-      const accepted = await sendTextInput(t, documents.attachments, confirmed ? chatWarning?.confirmation : undefined,
-        quote ?? undefined, workspace?.scope, workspace?.month);
+      const accepted = await sendTextInput(queued ? queued.text : input.trim(), queued ? queued.attachments : documents.attachments,
+        confirmed ? chatWarning?.confirmation : undefined, queued ? queued.quote : quote ?? undefined,
+        workspace?.scope, workspace?.month, ref);
+      if (ref) chatDrafts.updateQueued(ref, accepted === true ? null : { state: 'held' });
       if (resourceSession.version === version && useSapiensStore.getState().currentSapiens?.id === currentSapiens?.id) {
         if (typeof accepted === 'object') {
-          setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version, confirmation: accepted });
+          setChatWarning({ key: pausedWarningKey, sessionId: chatSessionId, version, confirmation: accepted, queuedId: queued?.id });
           return;
         }
-        if (accepted) { setInput(''); setQuote(null); documents.clear(); setAttachmentsOpen(false); }
-        if (!workspace) await refreshHistory();
+        if (accepted && !queued) clearDraft();
+        if (!workspace) {
+          if (companion) await refreshHistory();
+          else void refreshHistory();
+        }
       }
     } finally {
       sending.current = false;
     }
   };
+
+  // Only the open conversation advances. A failed or unconfirmed send needs an explicit retry.
+  useEffect(() => {
+    const next = nextQueuedMessage(queue, waitingForReply);
+    if (!next || !chatReady || sendBlocked || warningOpen || chatUpdates.error || chatUpdates.loadingHistory) return;
+    const state = useSapiensStore.getState();
+    if (state.chatSessionId !== chatSessionId || state.currentSapiens?.id !== draftSapienId ||
+      state.chatMessages !== msgs || state.status === 'processing') return;
+    void send(false, next);
+  }, [queue, chatReady, sendBlocked, warningOpen, waitingForReply, chatUpdates.error, chatUpdates.loadingHistory,
+    chatSessionId, draftSapienId, msgs]);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -992,7 +1038,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
               onClick={() => {
                 if (!warningOpen) return;
                 setChatWarning(null);
-                void send(true);
+                const target = queue?.find(item => item.id === chatWarning?.queuedId);
+                if (!chatWarning?.queuedId || target) void send(true, target);
               }}>{chatWarning?.confirmation ? 'Send anyway' : 'Continue with limited chat'}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1108,7 +1155,10 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
           : `This Sapien is inactive. Choose “Chat only” ${personalChat ? 'in the assistant menu' : 'above'} to talk without autonomous work, or “Activate” to resume all work.`}
       </p>}
       <div className="workspace-composer flex-shrink-0 relative p-2" style={{ background: 'var(--sp-recessed, rgba(0,0,0,0.25))', borderTop: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)' }}>
-        {workspace && chatReady && !detailLoading && !openingError && !inactive && !isProcessing &&
+        {queue?.length && <QueuedMessages items={queue} disabled={sendBlocked || warningOpen}
+          sendNow={item => void send(false, item)}
+          update={(id, change) => chatDrafts.updateQueued({ scope: queueScope, id }, change)} />}
+        {!queue?.length && workspace && chatReady && !detailLoading && !openingError && !inactive && !isProcessing &&
           !hasContent && !attachmentsPending && !quote && !voice.busy && !draftSuggestion &&
           <ChatSuggestions workspace={workspace} latest={msgs[msgs.length - 1]}
             ask={question => { setInput(question); textareaRef.current?.focus(); }} />}
@@ -1173,10 +1223,10 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
 
           <textarea ref={textareaRef} value={input} onChange={onInputChange} onPaste={onPaste} onKeyDown={onKey}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
+            placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : shouldQueue ? 'Queue a message…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
-            disabled={!!openingError || detailLoading || isProcessing || inactive} rows={1}
+            disabled={!!openingError || detailLoading || (isProcessing && !sendingQueued) || inactive} rows={1}
             className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent border-none outline-none
               min-h-[36px] max-h-[140px] px-2 py-2 text-sm text-sp-ink placeholder:text-sp-muted
               leading-relaxed disabled:opacity-40"
@@ -1190,8 +1240,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             onClick={() => send()}
             disabled={voice.busy || !hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
-            title={attachmentsPending ? attachmentStatus : 'Send message (Enter)'}
-            aria-label={attachmentsPending ? `Send message unavailable. ${attachmentStatus}` : 'Send message'}
+            title={attachmentsPending ? attachmentStatus : shouldQueue ? 'Queue message (Enter)' : 'Send message (Enter)'}
+            aria-label={attachmentsPending ? `Send message unavailable. ${attachmentStatus}` : shouldQueue ? 'Queue message' : 'Send message'}
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             style={{
               background: hasContent && !voice.busy && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
