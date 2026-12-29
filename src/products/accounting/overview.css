@@ -28,44 +28,56 @@
 .ca-live [data-split=true] .ca-row svg { grid-column:3; grid-row:1/3; }
 .ca-live [data-split=true] .ca-row span:nth-child(3) { text-align:right; }
 
-.ca-live .case-pane[data-files=true] { container-type:inline-size; }
-.ca-live .file-actions {
-  display:grid; grid-template-columns:1fr auto; align-items:center;
-  gap:6px; margin-bottom:12px;
+.ca-live .client-files { container-type:inline-size; }
+.ca-live .files-heading,.ca-live .needed-actions,.ca-live .available-file,.ca-live .file-filters {
+  display:flex; align-items:center; gap:8px;
 }
-.ca-live .file-actions > div { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:4px; }
-.ca-live .file-actions > div button { color:var(--sp-accent); padding-inline:6px; font-size:14px; }
-.ca-live [data-files=true] .ca-register { margin-top:12px; }
-.ca-live [data-files=true] .ca-register .ca-toolbar { padding:12px; gap:8px; margin:0; }
-.ca-live [data-files=true] .ca-toolbar label { flex:1; min-width:100px; }
-.ca-live [data-files=true] .ca-toolbar input { width:100%; max-width:none; min-width:0; }
-.ca-live [data-files=true] .ca-toolbar select { font-size:14px; max-width:48%; min-height:42px; }
-.ca-live .file-entry {
-  display:flex; align-items:center; gap:10px; padding:12px;
-  border-top:1px solid var(--sp-line);
+.ca-live .files-heading { justify-content:space-between; flex-wrap:wrap; }
+.ca-live .files-heading h2 { font-size:21px; }
+.ca-live .files-section { margin-top:20px; }
+.ca-live .files-section h3 { font-size:17px; font-weight:650; }
+.ca-live .files-section h3 span { padding-inline:6px; color:var(--sp-muted); font-size:15px; }
+.ca-live .files-section .files-heading { min-height:44px; }
+.ca-live .files-section .files-heading button,.ca-live .needed-actions button,.ca-live .files-section .add-required {
+  color:var(--sp-accent); min-height:44px; padding-inline:4px; font-size:15px;
 }
-.ca-live .file-entry button.file-details {
-  flex:1; min-width:0; display:grid; grid-template-columns:auto 1fr auto;
-  gap:5px 8px; text-align:left; padding:4px 0; line-height:1.35;
+.ca-live .files-section p { padding-block:12px; }
+.ca-live .needed-file,.ca-live .available-file { padding:10px 2px; border-top:1px solid var(--sp-line); }
+.ca-live .client-files button.file-title {
+  display:flex; width:100%; min-width:0; justify-content:space-between; text-align:left;
+  min-height:44px; font-size:16px; line-height:1.35; padding:4px 0; gap:12px;
 }
-.ca-live .file-details > span:first-child { grid-column:1/3; font-size:16px; font-weight:600; }
-.ca-live .file-details .ca-status { grid-column:1; gap:5px; white-space:nowrap; }
-.ca-live .file-details small { grid-column:2; font-size:14px; }
-.ca-live .file-details small + small { grid-column:1/3; }
-.ca-live .file-details svg { grid-column:3; grid-row:1/3; color:var(--sp-muted); }
-@container (max-width:440px) {
-  .ca-live .file-entry button.file-details { grid-template-columns:minmax(0,1fr) auto; gap:3px; }
-  .ca-live .file-details > span:first-child, .ca-live .file-details small,
-  .ca-live .file-details small + small { grid-column:1; }
-  .ca-live .file-details svg { grid-column:2; }
-  .ca-live .file-entry .request-upload { padding-inline:8px; }
+.ca-live .file-title span { min-width:0; flex:1; white-space:normal; overflow-wrap:anywhere; }
+.ca-live .file-title svg { color:var(--sp-muted); }
+.ca-live .client-files small { font-size:14px; line-height:1.45; }
+.ca-live .needed-actions { margin-top:8px; gap:8px 16px; flex-wrap:wrap; }
+.ca-live .files-section .add-required { border-top:1px solid var(--sp-line); width:100%; justify-content:flex-start; border-radius:0; }
+.ca-live .file-filters { margin:6px 0 12px; }
+.ca-live .file-filters label {
+  display:flex; align-items:center; flex:1; min-width:0; border:1px solid var(--sp-line);
+  border-radius:8px; padding-left:10px; background:var(--sp-panel); color:var(--sp-muted);
 }
-@container (max-width:300px) {
-  .ca-live .file-entry { flex-wrap:wrap; gap:4px; }
-  .ca-live .file-entry button.file-details { flex-basis:100%; }
-  .ca-live .file-entry .request-upload { margin-left:auto; }
+.ca-live .file-filters input { background:transparent; min-width:0; width:100%; padding:6px; min-height:42px; color:var(--sp-ink); font-size:16px; }
+.ca-live .file-filters select { min-height:44px; max-width:48%; padding-inline:6px; font-size:15px; }
+.ca-live .available-file .file-title { align-items:flex-start; }
+.ca-live .available-file .file-title svg { margin-top:2px; }
+.ca-live .available-file small[data-attention] { display:block; margin-top:4px; color:var(--sp-success); font-weight:600; }
+.ca-live .available-file small[data-attention=true] { color:var(--sp-warning); }
+.ca-live .available-file .file-menu { min-height:44px; width:44px; flex:none; color:var(--sp-muted); }
+.ca-live .client-files .file-copy { padding-top:12px; margin-top:12px; border-top:1px solid var(--sp-line); }
+.ca-live .client-files .file-original { width:100%; justify-content:flex-start; text-align:left; overflow-wrap:anywhere; }
+.ca-live .client-files .delete-copy { color:var(--sp-danger); }
+@container (min-width:560px) {
+  .ca-live .needed-file { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:18px; align-items:center; }
+  .ca-live .needed-file small { grid-column:1; }
+  .ca-live .needed-actions { grid-column:2; grid-row:1/3; margin:0; }
 }
-
+@container (max-width:340px) {
+  .ca-live .files-section .files-heading { gap:0; }
+  .ca-live .files-section .files-heading button { font-size:14px; }
+  .ca-live .file-filters { flex-direction:column; align-items:stretch; }
+  .ca-live .file-filters select { max-width:100%; }
+}
 .ca-live .ca-overview {
   container-type:inline-size;
   display:flex;
@@ -139,7 +151,7 @@
 .ca-live .request-details span { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .ca-live .request-details small { display:block; margin-top:3px; font-weight:400; color:var(--sp-muted); }
 .ca-live .request-details small[data-warn=true] { color:var(--sp-danger); }
-.ca-live :is(.waiting-request,.file-entry) .request-upload {
+.ca-live :is(.waiting-request,.needed-actions) .request-upload {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   min-height:44px; padding:8px 12px; font-size:15px; border-radius:10px;
   background:var(--chat-tint); color:var(--sp-ink); border:1px solid var(--sp-line);

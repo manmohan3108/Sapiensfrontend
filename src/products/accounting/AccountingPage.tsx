@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, ArrowUpRight, ChevronRight, Ellipsis, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Ellipsis, Pencil, Plus, Search } from 'lucide-react';
 import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestions';
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
@@ -15,8 +15,9 @@ import { MemberDialog, Team, type MemberEditor } from './Team';
 import { memberLabel } from './MemberPicker';
 import { ThemeToggle } from '../../app/components/ThemeToggle';
 import { ClientReview, serviceNames } from './ClientReview';
-import { FileReview } from './FileReview';
-import { fileDraft, profileFields, reviewSeed, workProposal, type AddMember, type Service, type FileDraft, type ReviewSeed, type WorkProposal } from './register';
+import { FileReview, type FileSelection } from './FileReview';
+import { ClientFiles } from './ClientFiles';
+import { fileDraft, profileFields, reviewSeed, workProposal, type AddMember, type Service, type ReviewSeed, type WorkProposal } from './register';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
@@ -76,7 +77,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [dueBy, setDueBy] = useState('');
   const [review, setReview] = useState<ReviewSeed>();
   const [proposal, setProposal] = useState<WorkProposal>();
-  const [upload, setUpload] = useState<FileDraft | Item>();
+  const [upload, setUpload] = useState<FileSelection>();
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -279,7 +280,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     work: { label: 'View all work', open: () => showTool('All work') },
   };
   if (!client && clients.length) actions.add_client = { label: 'Add client', open: () => create('client') };
-  const reviewFile = (file: FileDraft | Item) => {
+  const reviewFile = (file: FileSelection) => {
     if (pending.current) return;
     setError(''); setUpload(file);
     if (refreshRequired) void update();
@@ -429,16 +430,12 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <SapienActivityActions sapien={firm} controller={activity} compact/>
         {live && <WeeklyReviewSettings review={register.weekly_review} busy={busy} save={change => void update(change)}/>}
       </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
-        <div className="case-pane" data-files={clientFiles} role="region" aria-label={client ? tab : page} key={workspace.scope + tab + page + month}>
-          {clientFiles && <div className="file-actions">
-            <h2>Client files</h2>
-            <button className="ca-primary" disabled={busy} onClick={() => create('Document')}>
-              <Plus size={16} aria-hidden="true"/>New request</button>
-            {live && rows.length > 0 && <div>
-              <button disabled={!!draft || !visible.length} onClick={() => ask(false)}>Ask for summary</button>
-              {missing.length > 0 && <button disabled={!!draft} onClick={() => ask(true)}>Draft follow-up <ArrowUpRight size={16} aria-hidden="true"/></button>}
-            </div>}
-          </div>}
+        clientFiles && client ? <ClientFiles key={scope + '/' + month} firm={firm.id} clientId={client.id}
+          entries={items.filter(i => i.client_id === client.id && i.kind === 'Document')} reviews={reviews}
+          month={month} staff={staff} busy={busy} live={live} canUpload={canUpload} reviewing={!!upload}
+          review={reviewFile} open={create} add={() => create('Document')} refresh={() => void update()}
+          ask={live && !draft ? ask : undefined}/> :
+        <div className="case-pane" role="region" aria-label={client ? tab : page} key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
             <div className="ca-toolbar"><h2>Client details</h2>
               <button disabled={busy} onClick={() => openReview({ client })}><Pencil size={16} aria-hidden="true"/>Edit details</button></div>
@@ -450,7 +447,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               ['Accounts', client.bank_accounts.map(a => a.bank + ' ••' + a.last4).join(', ')],
             ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
           </section>}
-          {live && (client ? tab === 'Files' : page === 'Documents') && !!reviews.length &&
+          {live && !client && page === 'Documents' && !!reviews.length &&
             <section aria-label="Pending confirmation">
               <h2>Pending confirmation · All periods</h2>
               {reviews.map(row => <button type="button" key={row.reference_id} className="ca-row" disabled={busy}
@@ -459,14 +456,14 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
                   row.warning].filter(Boolean).join(' · ')}</small></span>Review document
               </button>)}
             </section>}
-          {live && (client ? tab === 'Files' : page === 'Documents') &&
+          {live && !client && page === 'Documents' &&
             <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope} entries={items}
               review={reviewFile} busy={busy} refresh={() => void update()}/>}
-          {!clientFiles && <div className="ca-toolbar">
+          <div className="ca-toolbar">
             {page !== 'Approvals' && <button className="ca-primary" onClick={() => create(directory || !clients.length ? 'client' : kind)}>
               <Plus size={16}/>{directory || !clients.length ? 'Add client' : captions[kind]}</button>}
             {live && !!visible.length && !directory && <button disabled={!!draft} onClick={() => ask(false)}>Ask Sapien for a summary</button>}
-          </div>}
+          </div>
         {allWork && <div className="ca-filters">
           <label>Client<select value={filterClient} onChange={e => setFilterClient(e.target.value)}>
             <option value="">All clients</option>
@@ -479,9 +476,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           <label>Due by<input type="date" value={dueBy} onChange={e => setDueBy(e.target.value)}/></label>
           <button onClick={clearFilters}>Clear filters</button>
         </div>}
-        <section className="ca-register" aria-label={clientFiles ? 'Documents and requests' : 'Register'}>
+        <section className="ca-register" aria-label="Register">
           <div className="ca-toolbar">
-            {!clientFiles && <h2>{directory ? 'Client register' : page === 'Today' ? 'Work by deadline' : client ? 'Recent activity' : 'Entries'}</h2>}
+            <h2>{directory ? 'Client register' : page === 'Today' ? 'Work by deadline' : client ? 'Recent activity' : 'Entries'}</h2>
             {(!!search || (directory ? clients : rows).length > 0) && <label><Search size={16} aria-hidden="true" /><input type="search" aria-label="Search register" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} /></label>}
             {!directory && (!!status || rows.length > 0) && <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}>
               <option value="">All statuses</option>
@@ -493,24 +490,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             return <button key={c.id} className="ca-row" onClick={() => select(c.id)}>
               <span>{c.name}<small>{[c.email, c.member_id ? staff.get(c.member_id) : c.assigned_to].filter(Boolean).join(' · ')}</small></span><span>{pendingItems.length} open</span>
               <span>{pendingItems[0]?.due && 'Due ' + dateLabel(pendingItems[0].due)}</span><ChevronRight size={16} /></button>;
-          }) : clientFiles ? visible.map(item => {
-            const receipt = item.receipts?.[0];
-            const uploadable = canUpload && item.status === 'Missing';
-            const details = [!month && item.work_month && dateLabel(item.work_month),
-              item.member_id && staff.get(item.member_id), item.due && 'Due ' + dateLabel(item.due)].filter(Boolean).join(' · ');
-            const original = receipt?.status === 'unavailable' ? 'Original unavailable' :
-              [receipt?.name !== item.title && receipt?.name, receipt?.status === 'partial' && 'Partial read'].filter(Boolean).join(' · ');
-            return <div className="file-entry" key={item.id}>
-              <button className="file-details" onClick={() => create(item)}>
-                <span>{item.title}</span>
-                <span className="ca-status" data-state={item.status}>{item.status}</span>
-                {details && <small data-warn={!!item.due && item.due < today && active(item)}>{details}</small>}
-                {original && <small>{original}</small>}
-                {!uploadable && <ChevronRight size={16} aria-hidden="true"/>}
-              </button>
-              {uploadable && <button className="request-upload" disabled={busy} aria-label={'Upload file for ' + item.title}
-                onClick={() => reviewFile(item)}><Upload size={16} aria-hidden="true"/>Upload</button>}
-            </div>;
           }) : visible.map(item => <button key={item.id} className="ca-row" onClick={() => create(item)}>
             <span>{item.title}<small>{!client && names.get(item.client_id) + ' · '}{item.receipts?.[0]?.category || item.kind} · {item.work_month || 'Unassigned'}</small>
               {item.member_id && <small>Assigned to {staff.get(item.member_id)}</small>}

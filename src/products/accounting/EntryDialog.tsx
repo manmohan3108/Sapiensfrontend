@@ -7,7 +7,7 @@ import { dateLabel, type AddMember, type Change, type Client, type FileDraft, ty
 
 export type Editor = Kind | Item;
 const labels: Record<Kind, string> = {
-  Task: 'New task', Compliance: 'Add deadline', Document: 'Track a document',
+  Task: 'New task', Compliance: 'Add deadline', Document: 'Add required document',
   Record: 'Add accounting record', Communication: 'Log communication', Observation: 'Save observation',
 };
 const actions: Record<string, string> = {

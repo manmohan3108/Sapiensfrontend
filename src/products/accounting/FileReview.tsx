@@ -9,10 +9,16 @@ type ReviewProps = {
   save: (change: Change) => Promise<void>; close: () => void; refresh?: () => void;
 };
 
-export function FileReview({ draft, ...props }: Omit<ReviewProps, 'draft'> & { draft: FileDraft | Item }) {
+export type FileSelection = FileDraft | Item | { file: FileDraft; request: Item } | { clientId: number };
+
+export function FileReview({ draft, ...props }: Omit<ReviewProps, 'draft'> & { draft: FileSelection }) {
   const [uploaded, setUploaded] = useState<FileDraft>();
+  if ('file' in draft) return <ReviewUpload {...props} draft={draft.file} requested={draft.request}/>;
+  if ('clientId' in draft) return uploaded ? <ReviewUpload {...props} draft={uploaded}/> :
+    <RequestUpload clientId={draft.clientId} register={props.register} close={props.close}
+      busy={props.busy} ready={async file => setUploaded(file)}/>;
   if ('kind' in draft) {
-    if (!uploaded) return <RequestUpload request={draft} register={props.register} close={props.close}
+    if (!uploaded) return <RequestUpload request={draft} clientId={draft.client_id} register={props.register} close={props.close}
       busy={props.busy} ready={async (file, automatic) => {
         if (automatic) await props.save({ action: 'confirm_document', automatic: true,
           reference_id: file.reference_id, source_scope: file.source_scope, client_id: draft.client_id,
@@ -25,15 +31,15 @@ export function FileReview({ draft, ...props }: Omit<ReviewProps, 'draft'> & { d
   return <ReviewUpload {...props} draft={draft}/>;
 }
 
-function RequestUpload({ request, register, busy, close, ready }: {
-  request: Item; register: Register; busy: boolean; close: () => void; ready: (draft: FileDraft, automatic: boolean) => Promise<void>;
+function RequestUpload({ request, clientId, register, busy, close, ready }: {
+  request?: Item; clientId: number; register: Register; busy: boolean; close: () => void; ready: (draft: FileDraft, automatic: boolean) => Promise<void>;
 }) {
   const [selection, setSelection] = useState<{ file: File; id: string }>();
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const client = register.clients.find(c => c.id === request.client_id);
-  const stale = !client || !register.items.some(i => i.id === request.id && i.status === 'Missing'
-    && i.updated_at === request.updated_at);
+  const client = register.clients.find(c => c.id === clientId);
+  const stale = !client || (!!request && !register.items.some(i => i.id === request.id && i.status === 'Missing'
+    && i.updated_at === request.updated_at));
   const locked = uploading || busy;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -41,12 +47,12 @@ function RequestUpload({ request, register, busy, close, ready }: {
     if (!selection || stale || locked) return;
     setUploading(true);
     setError('');
-    const scope = 'accounting:' + request.client_id;
+    const scope = 'accounting:' + clientId;
     try {
       const result = await uploadDocument(String(register.sapien_id), selection.file, selection.id, scope);
-      await ready({ reference_id: result.reference.id, source_scope: scope, client_id: request.client_id,
-        work_month: request.work_month, category: request.request_category, last4: request.request_last4 },
-        result.status === 'ready' && result.extraction_complete &&
+      await ready({ reference_id: result.reference.id, source_scope: scope, client_id: clientId,
+        work_month: request?.work_month, category: request?.request_category, last4: request?.request_last4 },
+        !!request && result.status === 'ready' && result.extraction_complete &&
         !!request.request_category && !!request.work_month && !request.receipts?.length);
     } catch (reason) {
       setError((reason as Error)?.message || 'Upload failed. Please retry.');
@@ -58,8 +64,8 @@ function RequestUpload({ request, register, busy, close, ready }: {
     <form onSubmit={submit}>
       <div className="review-scroll">
         <div className="filing-summary">
-          <strong>{client?.name}{request.work_month && ' · ' + dateLabel(request.work_month)}</strong>
-          <span>{request.title}</span>
+          <strong>{client?.name}{request?.work_month && ' · ' + dateLabel(request.work_month)}</strong>
+          {request && <span>{request.title}</span>}
         </div>
         <label>Choose one file<input type="file" required accept={DOCUMENT_ACCEPT} disabled={locked || stale}
           onChange={event => {
@@ -69,7 +75,8 @@ function RequestUpload({ request, register, busy, close, ready }: {
           }}/></label>
         <label className="file-check" key={selection?.id}><input type="checkbox" required disabled={locked || stale}/>
           Store this file with this Sapien. Read content may remain in chat history and memory after deletion.</label>
-        <small>With automatic checking enabled, your Sapien will check the file after it’s marked received. Otherwise, you’ll review it here.</small>
+        <small>{request ? 'With automatic checking enabled, your Sapien will check the file after it’s marked received. Otherwise, you’ll review it here.'
+          : 'Next, choose how to file it. You can also match it to a document you need.'}</small>
         {stale ? <p role="alert">This request changed. Reopen Waiting.</p> : error && <p role="alert">{error}</p>}
       </div>
       <footer>
@@ -113,6 +120,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
   const general = source_scope === 'accounting';
   const [selected, setSelected] = useState(() => {
     if (linked) return linked.client_id;
+    if (requested) return requested.client_id;
     if (!general) return Number(source_scope.split(':')[1]);
     return register.clients.find(c => c.id === draft.client_id)?.id ?? 0;
   });
@@ -177,11 +185,12 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
         <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
           <summary>Edit details</summary>
           <fieldset disabled={locked}>
-            {general && <label>Client<select required disabled={!!linked && !standalone} value={selected || ''}
-              onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); if (!linked) setRequest(undefined); }}>
+            {general && <label>Client<select required disabled={!!request && !standalone} value={selected || ''}
+              onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); }}>
               <option value="">Choose a client</option>
               {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>{!register.clients.length && <small>Add a client first, then return to Documents.</small>}</label>}
+            {general && request && !linked && !requested && <small>Choose “File separately” below to change the client.</small>}
             <label>Document type<select required value={category} onChange={e => setCategory(e.target.value)}>
               <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
             </select></label>
@@ -210,7 +219,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
             : request?.status === 'Processed' ? <p role="alert">Reopen the processed entry before correcting it.</p> :
             linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
             requested ? <p>Requested file · {requested.title}</p> :
-            !!requests.length && <label>Document request<select value={target}
+            !!requests.length && <label>Which document does this cover?<select value={target}
               onChange={e => {
                 const next = requests.find(i => i.id === Number(e.target.value));
                 setRequest(next);
@@ -219,7 +228,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
                 if (next.request_category) setCategory(next.request_category);
                 setChosenBank(matches.length === 1 ? matches[0] : undefined);
               }}>
-              <option value={0}>Save without linking a request</option>
+              <option value={0}>File separately</option>
               {requests.map(i => <option key={i.id} value={i.id}>{i.title} · {i.work_month || 'No period'} · {i.status}</option>)}
             </select></label>}
           {linked && linked.client_id !== selected && <label className="file-check"><input type="checkbox" required key={selected}/>

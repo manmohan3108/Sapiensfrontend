@@ -13,6 +13,7 @@ export interface DocumentUpload {
 }
 
 export interface StoredDocument extends DocumentUpload {
+  copy_key?: string | null;
   source: { name: string; media_type: string; creation?: { operation: string } };
   observed_at: string;
   version: string;

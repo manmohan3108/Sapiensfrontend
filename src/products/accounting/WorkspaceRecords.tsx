@@ -83,9 +83,7 @@ export function Original({ firm, scope, reference, name }: {
     {error && <small role="alert">{error}</small>}</>;
 }
 
-export function Attachments({ firm, scope, entries, review, refresh, busy }: {
-  firm: string; scope: string; entries: Item[]; review: (draft: FileDraft) => void; refresh: () => void; busy: boolean;
-}) {
+export function useUploads(firm: string, scope: string, refresh: () => void, enabled = true) {
   const { chatDrafts } = useNavigationMemory();
   const [deleting, setDeleting] = useState('');
   const [loading, setLoading] = useState(true);
@@ -94,8 +92,14 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!enabled) {
+      setCursor(null);
+      setNext(null);
+      return;
+    }
     const request = new AbortController();
     setLoading(true);
+    setError('');
     void listDocuments(firm, cursor, request.signal, scope).then(page => {
       if (request.signal.aborted) return;
       setItems(old => cursor ? [...old, ...page.items] : page.items);
@@ -103,14 +107,13 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
     }).catch(() => { if (!request.signal.aborted) setError('Could not load attachments.'); })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [firm, scope, cursor]);
-  async function remove(item: StoredDocument) {
-    if (!window.confirm(`Delete “${item.source.name}” and its extracted contents permanently? Messages, prior results and learned information will remain.`)) return;
-    const id = item.reference.id;
+  }, [firm, scope, cursor, enabled]);
+  async function remove(id: string, name: string, sourceScope = scope) {
+    if (!window.confirm(`Delete “${name}” and its extracted contents permanently? Filing history, messages, prior results and learned information will remain.`)) return;
     setDeleting(id);
     setError('');
     try {
-      await deleteDocument(firm, id, scope);
+      await deleteDocument(firm, id, sourceScope);
       setItems(old => old.filter(file => file.reference.id !== id));
       refresh();
       for (const [key, rows] of Object.entries(chatDrafts.getSnapshot())) {
@@ -124,6 +127,13 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
       setDeleting('');
     }
   }
+  return { items, next, loading, error, deleting, remove, more: () => setCursor(next) };
+}
+
+export function Attachments({ firm, scope, entries, review, refresh, busy }: {
+  firm: string; scope: string; entries: Item[]; review: (draft: FileDraft) => void; refresh: () => void; busy: boolean;
+}) {
+  const { items, next, loading, error, deleting, remove, more } = useUploads(firm, scope, refresh);
   return <section aria-label="Uploads">
     {error && <p role="alert">{error}</p>}
     {loading && <small role="status">Loading uploads…</small>}
@@ -137,12 +147,12 @@ export function Attachments({ firm, scope, entries, review, refresh, busy }: {
         <button aria-label={'Review document · ' + item.source.name} disabled={busy || !!deleting}
           onClick={() => review({ reference_id: item.reference.id, source_scope: scope })}>
           Review document</button>
-        <button aria-label={'Delete ' + item.source.name} disabled={busy || !!deleting || loading} onClick={() => void remove(item)}>
+        <button aria-label={'Delete ' + item.source.name} disabled={busy || !!deleting || loading} onClick={() => void remove(item.reference.id, item.source.name)}>
           {deleting === item.reference.id ? 'Deleting…' : 'Delete'}
         </button>
       </div>;
       })}
-      {next && <button disabled={loading || !!deleting} onClick={() => setCursor(next)}>More files</button>}
+      {next && <button disabled={loading || !!deleting} onClick={more}>More files</button>}
     </details>}
   </section>;
 }

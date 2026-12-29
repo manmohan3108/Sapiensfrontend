@@ -35,6 +35,7 @@ export type FilePreview = {
 };
 type PreviewRequest = Upload & { action: 'preview_document'; section_id?: string };
 export type Receipt = Upload & FileFields & {
+  copy_key?: string | null;
   standalone?: boolean; filed_client_id?: number | null; filed_month?: string;
   name?: string; observed_at?: string; confirmed_at: string; status: 'ready' | 'partial' | 'unavailable';
 };
