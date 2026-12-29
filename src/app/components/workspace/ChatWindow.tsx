@@ -40,6 +40,8 @@ import { useWorkspaceClock } from './WorkspaceClock';
 import { usePresentation } from '../../contexts/PresentationContext';
 import { ChatHistoryItem, ChatMessage, ChatQuote, UserSignalType } from '../../types/sapiensTypes';
 import { ApiError } from '../../types/apiTypes';
+import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
+import { pastedFiles } from './chatClipboard';
 import { DocumentAttachments } from './DocumentAttachments';
 import { ChatSuggestions, type ChatWorkspace } from './ChatSuggestions';
 import { draftScope } from '../../core/state/chatDraftStore';
@@ -621,6 +623,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [openingError, setOpeningError] = useState<string | null>(null);
   const [openingAttempt, setOpeningAttempt] = useState(0);
+  const [pastedName, setPastedName] = useState('');
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [chatWarning, setChatWarning] = useState<{
     key: string; sessionId: string | null; version: number; confirmation?: ChatConfirmation;
@@ -689,6 +692,9 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   }, [voice.busy, detailLoading, openingError, playback.stop]);
   const paused = currentSapiens?.activityState === 'paused' && !inactive
     && currentSapiens.activityUnavailableReason !== 'simulation_owned';
+  const uploadBlocked = inactive || documentsUnavailable ? 'File uploads are unavailable for this Sapien right now.'
+    : paused ? 'Uploads require an active Sapien. Choose Resume to enable uploads and autonomous work, or keep chatting without files.'
+    : undefined;
   const pausedWarningKey = `sapiens.paused-chat-warning.v1:${user?.user_id}:${currentSapiens?.id}`;
   const warningOpen = chatWarning?.key === pausedWarningKey && (paused || !!chatWarning.confirmation)
     && chatWarning.sessionId === chatSessionId && chatWarning.version === resourceSession.version;
@@ -930,7 +936,23 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     }
   };
 
+  const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = pastedFiles(event.clipboardData);
+    if (!files.length) {
+      const text = event.clipboardData.getData('text/plain').trim();
+      const looksLikeFile = !/[\r\n\t]/.test(text) && DOCUMENT_ACCEPT.split(',').some(ext => text.toLowerCase().endsWith(ext));
+      setPastedName(looksLikeFile ? text : '');
+      return;
+    }
+
+    setPastedName('');
+    event.preventDefault();
+    if (!uploadBlocked && !detailLoading && !isProcessing) documents.add(files);
+    setAttachmentsOpen(true);
+  };
+
   const onInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent instanceof InputEvent && e.nativeEvent.inputType !== 'insertFromPaste') setPastedName('');
     setInput(e.target.value);
   };
 
@@ -1098,6 +1120,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             <X aria-hidden="true" size={18} />
           </button>
         </div>}
+        {!attachmentsOpen && pastedName && input.includes(pastedName) && !uploadBlocked && !documents.rows.length && (
+          <p role="status" className="px-3 py-1 text-sm text-sp-muted">
+            Only text was pasted. Use the paperclip to attach the file.
+          </p>
+        )}
         {!attachmentsOpen && documents.rows.length > 0 && <button type="button" onClick={() => setAttachmentsOpen(true)}
           className="min-h-10 px-3 text-sm text-sp-accent hover:underline focus-visible:outline-2">
           {uploading && <Loader2 aria-hidden="true" className="mr-1 inline size-4 animate-spin motion-reduce:animate-none" />}
@@ -1119,9 +1146,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             </button>
             <DocumentAttachments key={currentSapiens?.id} draft={documents}
               disabled={detailLoading || isProcessing}
-              uploadBlocked={inactive || documentsUnavailable ? 'File uploads are unavailable for this Sapien right now.'
-                : paused ? 'Uploads require an active Sapien. Choose Resume to enable uploads and autonomous work, or keep chatting without files.'
-                : undefined} />
+              uploadBlocked={uploadBlocked} />
           </div>
         )}
         <div data-companion-composer={companion || undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
@@ -1146,7 +1171,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             <Paperclip aria-hidden="true" className="w-4 h-4" />
           </button>
 
-          <textarea ref={textareaRef} value={input} onChange={onInputChange} onKeyDown={onKey}
+          <textarea ref={textareaRef} value={input} onChange={onInputChange} onPaste={onPaste} onKeyDown={onKey}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
