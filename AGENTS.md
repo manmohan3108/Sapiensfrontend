@@ -17,6 +17,16 @@
 
 These are the agreed design guidelines for extending the current Sapiens theme to other pages, one page at a time. They are a flexible reference, not a rigid template. Use judgment to adjust the layout, illustrations, density and interactions to each page's purpose. Prefer a clear, usable result over mechanically following these notes. Explicit user instructions take precedence.
 
+## Start with the user's perspective
+
+For every feature across all products, define the user's goal before designing or coding. Walk through the screen as someone seeing it for the first time. They should be able to answer three questions without knowing how the system works.
+
+1. **What am I looking at?** Show the relevant person, item and current state in plain language.
+2. **What am I expected to do?** Make the next action clear, including when no action is needed.
+3. **What happens when I do it?** Explain meaningful consequences before confirmation and show the outcome afterwards.
+
+Keep essential context and warnings visible. Put secondary details behind clearly named controls. Check the same journey on mobile and desktop, including how the user can cancel, go back or recover from an error.
+
 ## Required design skills across this repository
 
 Apply these skills to UI/UX work on every page and shared component, including admin, customer, authentication, landing and design-direction screens. This applies to other tasks and chats working in this repository as well.

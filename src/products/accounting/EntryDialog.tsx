@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { FileText, MessageCircle, X } from 'lucide-react';
 import { Original } from './WorkspaceRecords';
 import { isLinkedReceipt } from './workGroups';
 import { assignment, memberLabel, MemberPicker } from './MemberPicker';
@@ -57,18 +57,14 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const checking = item?.kind === 'Document' && item.status === 'In review';
   const cancelled = item?.status === 'Cancelled';
   const missing = item?.kind === 'Document' && item.status === 'Missing';
-  const canReopen = (linked || checking) && !item?.receipts?.[0]?.standalone;
+  const current = item?.receipts?.[0];
+  const canReopen = (linked || checking) && !current?.standalone;
   const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
-  return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
-    {item && !editing ? <>
-      <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
-      {index >= 0 && index < stages.length - 1 ? <>
-        <MemberPicker team={team} value={assignee?.id ?? null} change={setAssignee} add={add}/>
-        {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
-          save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
-      </> : original && <p>Assigned to · {memberLabel(original)}</p>}
-      {item.details && <p className="ca-details">{item.details}</p>}
-      {item.receipts?.map((file, index) => <section className="file-evidence" key={file.confirmed_at + index}>
+  const reopen = () => {
+    if (window.confirm('Reject this file and return the document to Waiting? The upload will be kept.')) changeStatus('Missing');
+  };
+  const receipts = item?.receipts?.map((file, index) => checking && canReopen && !index ? null :
+      <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{file.rejected ? 'Rejected' : index || missing || cancelled ? 'Previous' : 'Current'} · {file.category}</strong>
         {file.review_issue && <p className="ca-details">{!index && checking ? 'Please check' : 'Previous concern'} · {file.review_issue}</p>}
         <small>{['Filed under',
@@ -82,15 +78,60 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
           <button type="button" disabled={busy} onClick={() => reviewFile({
             reference_id: file.reference_id, source_scope: file.source_scope,
           })}>Review document</button>}
-      </section>)}
+      </section>);
+  if (item && checking && current && canReopen) {
+    return <AccountingDialog title="Does this file meet the request?" className="client-review receipt-check" busy={busy} close={close}>
+      <div className="review-scroll">
+        <small>{[client?.name, item.work_month && dateLabel(item.work_month)].filter(Boolean).join(' · ')}</small>
+        <strong>{item.title}</strong>
+        {current.review_issue && <section className="receipt-concern">
+          <h3><MessageCircle size={17} aria-hidden="true"/>Why this needs review</h3>
+          <p className="ca-details">{current.review_issue}</p>
+        </section>}
+        <div className="match-file">
+          <FileText size={22} aria-hidden="true"/>
+          <div><strong>{current.name || current.category}</strong>
+            <small>Received {dateLabel(current.confirmed_at)}</small>
+          </div>
+          {current.status === 'unavailable' ? <small role="alert">Original file unavailable.</small> :
+            <Original compact firm={String(register.sapien_id)} reference={current.reference_id}
+              scope={current.source_scope} name={current.name || current.category}/>}
+          {current.status === 'partial' && <small role="alert">Only part of the file was readable. Check the original.</small>}
+        </div>
+        <details>
+          <summary>Original request and filing history</summary>
+          {item.details && <p className="ca-details">{item.details}</p>}
+          {original && <small>Assigned to {original.name}</small>}
+          <small>Requested {dateLabel(item.created_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
+          <small>{[current.category, current.bank && current.bank + ' ••' + current.last4,
+            current.covered_from && 'From ' + dateLabel(current.covered_from),
+            current.covered_to && 'To ' + dateLabel(current.covered_to)].filter(Boolean).join(' · ')}</small>
+          {receipts}
+        </details>
+        <p className="receipt-choice">Keeping this file closes the review without changing its details. Reopen the request to move it back to Waiting for a replacement.</p>
+        {error && <p role="alert">{error}</p>}
+      </div>
+      <footer>
+        <button disabled={busy} onClick={reopen}>Reopen request</button>
+        <button className="ca-primary" disabled={busy} onClick={() => changeStatus('Received')}>Keep as received</button>
+      </footer>
+    </AccountingDialog>;
+  }
+  return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
+    {item && !editing ? <>
+      <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
+      {index >= 0 && index < stages.length - 1 ? <>
+        <MemberPicker team={team} value={assignee?.id ?? null} change={setAssignee} add={add}/>
+        {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
+          save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
+      </> : original && <p>Assigned to · {memberLabel(original)}</p>}
+      {item.details && <p className="ca-details">{item.details}</p>}
+      {receipts}
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {item.status === 'In review' && !checking && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
-      {checking && <p>Does this file meet the requirement? Reopening puts it back in Waiting and keeps the file in history.</p>}
       {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
       {canReopen && !assignmentChanged && <footer>
-        <button disabled={busy} onClick={() => {
-          if (window.confirm('Reject this file and return the document to Waiting? The upload will be kept.')) changeStatus('Missing');
-        }}>Reopen request</button>
+        <button disabled={busy} onClick={reopen}>Reopen request</button>
         {checking && <button className="ca-primary" disabled={busy} onClick={() => changeStatus('Received')}>Keep as received</button>}
       </footer>}
       {!linked && !checking && !cancelled && !assignmentChanged && <footer>

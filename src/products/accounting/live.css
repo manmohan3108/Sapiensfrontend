@@ -184,7 +184,19 @@
 .ca-live .file-review :is(.file-original,.dismiss-filing) { min-height:44px; padding-block:8px; }
 .ca-live .file-review .dismiss-filing { color:var(--sp-muted); text-decoration:underline; text-underline-offset:3px; }
 .ca-live .file-review footer { flex-shrink:0; }
-.ca-live .file-review .match-file {
+.ca-live .receipt-check .review-scroll { padding-top:4px; overflow-wrap:anywhere; }
+.ca-live .receipt-check .review-scroll>strong { display:block; margin-top:4px; font-size:17px; line-height:1.4; }
+.ca-live .receipt-check small { font-size:14px; line-height:1.45; }
+.ca-live .receipt-concern { border-left:3px solid var(--sp-action); padding-left:14px; margin:18px 0; }
+.ca-live .receipt-concern h3 { display:flex; align-items:center; gap:8px; color:var(--sp-action); font-weight:600; }
+.ca-live .receipt-concern p { margin:6px 0 0; color:var(--sp-ink); line-height:1.5; }
+.ca-live .receipt-check .match-file { margin-top:16px; }
+.ca-live .receipt-check .review-scroll summary { background:none; border:none; padding-inline:0; font-size:15px; }
+.ca-live .receipt-check details[open] { padding-bottom:12px; }
+.ca-live .receipt-check .receipt-choice { margin:0; padding-top:12px; border-top:1px solid var(--sp-line); font-size:15px; }
+.ca-live .receipt-check footer { flex:none; }
+.ca-live .receipt-check footer button { white-space:normal; }
+.ca-live .client-review .match-file {
   display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px;
   background:var(--sp-recessed); border:1px solid var(--sp-line); border-radius:12px;
 }
@@ -214,7 +226,7 @@
 .ca-live .file-review [data-match=true] .file-check { font-size:15px; line-height:1.45; cursor:pointer; }
 .ca-live .file-review [data-match=true] .file-check+small { padding-left:28px; margin-top:2px; }
 @media (max-width:480px) {
-  .ca-live .file-review .match-file { gap:4px 10px; padding:10px 12px; }
+  .ca-live .client-review .match-file { gap:4px 10px; padding:10px 12px; }
   .ca-live .match-file .file-original { margin-left:50px; padding-inline:0; }
   .ca-live .file-review .match-target { gap:8px 12px; font-size:15px; }
 }
