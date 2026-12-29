@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ChevronRight, FolderOpen, ListChecks } from 'lucide-react';
 import { DOCUMENT_ACCEPT, uploadDocument } from '../../app/core/services/documentService';
 import { AccountingDialog } from './EntryDialog';
 import { categories, currentReceipt, dateLabel, loadRegister, type Change, type FileDraft, type FilePreview, type Item, type Register } from './register';
@@ -37,7 +38,7 @@ function RequestUpload({ request, clientId, register, busy, close, ready }: {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const client = register.clients.find(c => c.id === clientId);
-  const stale = !client || (!!request && !register.items.some(i => i.id === request.id && i.status === 'Missing'
+  const stale = (clientId !== 0 && !client) || (!!request && !register.items.some(i => i.id === request.id && i.status === 'Missing'
     && i.updated_at === request.updated_at));
   const locked = uploading || busy;
 
@@ -46,10 +47,10 @@ function RequestUpload({ request, clientId, register, busy, close, ready }: {
     if (!selection || stale || locked) return;
     setUploading(true);
     setError('');
-    const scope = 'accounting:' + clientId;
+    const scope = clientId ? 'accounting:' + clientId : 'accounting';
     try {
       const result = await uploadDocument(String(register.sapien_id), selection.file, selection.id, scope);
-      await ready({ reference_id: result.reference.id, source_scope: scope, client_id: clientId,
+      await ready({ reference_id: result.reference.id, source_scope: scope, client_id: clientId || undefined,
         work_month: request?.work_month, category: request?.request_category, last4: request?.request_last4 },
         !!request && result.status === 'ready' && result.extraction_complete &&
         !!request.request_category && !!request.work_month && !request.receipts?.length);
@@ -63,7 +64,7 @@ function RequestUpload({ request, clientId, register, busy, close, ready }: {
     <form onSubmit={submit}>
       <div className="review-scroll">
         <div className="filing-summary">
-          <strong>{client?.name}{request?.work_month && ' · ' + dateLabel(request.work_month)}</strong>
+          <strong>{client?.name || 'General · No client selected'}{request?.work_month && ' · ' + dateLabel(request.work_month)}</strong>
           {request && <span>{request.title}</span>}
         </div>
         <label>Choose one file<input type="file" required accept={DOCUMENT_ACCEPT} disabled={locked || stale}
@@ -87,11 +88,53 @@ function RequestUpload({ request, clientId, register, busy, close, ready }: {
   </AccountingDialog>;
 }
 
+type FileChoice = 'organise' | Item;
+
+function FileOptions({ register, scope, preview, choose, close }: {
+  register: Register; scope: string; preview: FilePreview; choose: (choice: FileChoice) => void; close: () => void;
+}) {
+  const [matching, setMatching] = useState(false);
+  const general = scope === 'accounting';
+  const clients = new Map(register.clients.map(c => [c.id, c.name]));
+  const options = register.items.filter(i => i.kind === 'Document' && (general || scope === 'accounting:' + i.client_id)
+    && !preview.rejected_requests?.includes(i.id) && !preview.matches.includes(i.id));
+  const missing = options.filter(i => i.status === 'Missing');
+  const received = options.filter(i => i.status === 'Received' && !currentReceipt(i)?.standalone);
+  const row = (item: Item) => <button key={item.id} onClick={() => choose(item)}>
+    <span>{item.title}<small>{[general && clients.get(item.client_id), item.work_month && dateLabel(item.work_month)]
+      .filter(Boolean).join(' · ')}</small></span><ChevronRight size={18} aria-hidden="true"/>
+  </button>;
+  return <div className="review-scroll file-options">
+    <small>{general ? 'General' : clients.get(Number(scope.split(':')[1]))}</small>
+    <strong>{preview.name}</strong>
+    {matching ? <>
+      <p>{missing.length ? 'Which required document is this?' : 'Which document should this replace?'}</p>
+      {missing.map(row)}
+      {!!received.length && (missing.length
+        ? <details><summary>Replace a received document</summary>{received.map(row)}</details>
+        : received.map(row))}
+      <button onClick={() => setMatching(false)}>Back</button>
+    </> : <>
+      <p>What would you like to do with this file?</p>
+      {(missing.length > 0 || received.length > 0) && <button onClick={() => setMatching(true)}>
+        <ListChecks size={20} aria-hidden="true"/><span>{missing.length ? 'Match to a required document' : 'Replace a received document'}
+          <small>{missing.length ? 'Choose what to mark as received.' : 'The earlier file stays in history.'}</small></span><ChevronRight size={18} aria-hidden="true"/>
+      </button>}
+      {!!clients.size && <button onClick={() => choose('organise')}>
+        <FolderOpen size={20} aria-hidden="true"/><span>{general ? 'Organise under a client' : 'Organise this file'}
+          <small>Choose a type and optional month. Nothing is marked received.</small></span><ChevronRight size={18} aria-hidden="true"/>
+      </button>}
+      <button onClick={close}><span>Keep as uploaded<small>No changes needed. You can organise it later.</small></span></button>
+    </>}
+  </div>;
+}
+
 function ReviewUpload(props: ReviewProps) {
   const { draft, register, busy, close } = props;
   const { reference_id, source_scope, section_id } = draft;
   const firm = String(register.sapien_id);
   const [preview, setPreview] = useState<FilePreview>();
+  const [choice, setChoice] = useState<FileChoice>();
   const [failure, setFailure] = useState('');
   useEffect(() => {
     const controller = new AbortController();
@@ -104,16 +147,22 @@ function ReviewUpload(props: ReviewProps) {
   const filings = register.items.filter(i => currentReceipt(i)?.reference_id === reference_id);
   const linked = filings[0];
   const sharedRequest = filings.length > 1 && filings.find(i => !i.receipts?.[0]?.standalone);
-  return <AccountingDialog className="client-review file-review" title="Review document" busy={busy} close={close}>
+  const optional = !linked && !props.requested && !preview?.draft && !draft.category;
+  const requested = typeof choice === 'object' ? choice : props.requested;
+  const title = requested ? (requested.status === 'Received' ? 'Confirm replacement' : 'Confirm document match') : choice === 'organise' ? 'Organise file'
+    : optional ? 'File options' : 'Review document';
+  return <AccountingDialog className="client-review file-review" title={title} busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
       sharedRequest ? <p>This filing is also recorded under “{sharedRequest.title}”. Reopen that request before changing the filing.</p> :
       draft.review_version && !preview.draft ? <p role="alert">This review has closed. Refresh Files.</p> :
-      <ReviewForm {...props} linked={linked} preview={preview} draft={preview.draft ?? draft} />}
+      optional && !choice ? <FileOptions register={register} scope={source_scope} preview={preview} choose={setChoice} close={close}/> :
+      <ReviewForm {...props} requested={requested} linked={linked} preview={preview} draft={preview.draft ?? draft}
+        back={optional ? () => setChoice(undefined) : undefined} />}
   </AccountingDialog>;
 }
 
-function ReviewForm({ draft, requested, register, busy, error, save, close, refresh, preview, linked }: ReviewProps & {
-  preview: FilePreview; linked?: Register['items'][number];
+function ReviewForm({ draft, requested, register, busy, error, save, close, refresh, preview, linked, back }: ReviewProps & {
+  preview: FilePreview; linked?: Register['items'][number]; back?: () => void;
 }) {
   const { reference_id, source_scope } = draft;
   const firm = String(register.sapien_id);
@@ -147,9 +196,9 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
   const conflict = month && ((start && start.slice(0, 7) > month) || (end && end.slice(0, 7) < month));
   const duplicate = !linked && register.items.find(i => i.client_id === selected && preview.matches.includes(i.id));
   const accounts = client?.bank_accounts || [];
-  const suffix = original?.last4 || draft.last4;
+  const suffix = original?.last4 || draft.last4 || requested?.request_last4;
   const matching = accounts.filter(a => a.last4 === suffix && (!original || a.bank === original.bank));
-  const [category, setCategory] = useState(original?.category || draft.category || '');
+  const [category, setCategory] = useState(original?.category || draft.category || requested?.request_category || '');
   const [chosenBank, setChosenBank] = useState(matching.length === 1 ? matching[0] : undefined);
   const account = accounts.findIndex(a => a.bank === chosenBank?.bank && a.last4 === chosenBank?.last4);
   const bank = accounts[account];
@@ -182,9 +231,11 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
     }}>
       <div className="review-scroll">
         <div className="filing-summary">
-          <strong>{client ? <>{general && !linked ? 'Link to' : 'Client'} · {client.name}</> : 'Choose a client'}</strong>
-          <span>{category || 'Choose a document type'}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>
-          <span>{requested ? 'Requested period' : 'Work period'} · {workPeriod || 'Unassigned'}</span>
+          {client && <strong>{client.name}</strong>}
+          {requested && <span>{requested.title}</span>}
+          {category && <span>{category}{bank && ` · ${bank.bank} ••${bank.last4}`}</span>}
+          {workPeriod && <span>{requested ? 'Requested month' : 'Work month'} · {workPeriod}</span>}
+          {back && !requested && <small>This saves the file under the client without marking any document received.</small>}
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
         </div>
         {draft.warning && <p role="alert">{draft.warning}</p>}
@@ -192,9 +243,9 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
         <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
         {general && <small>The original stays in General.</small>}
         {!reuse && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
-          <summary>Edit details</summary>
+          <summary>{back && !requested ? 'Document details' : 'Edit details'}</summary>
           <fieldset disabled={locked}>
-            {general && <label>Client<select required disabled={!!request && !standalone} value={selected || ''}
+            {general && !requested && <label>Client<select required disabled={!!request && !standalone} value={selected || ''}
               onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); }}>
               <option value="">Choose a client</option>
               {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -203,15 +254,18 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
             <label>Document type<select required value={category} onChange={e => setCategory(e.target.value)}>
               <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
             </select></label>
-            {!!accounts.length && <label>Account (optional)<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
-              <option value="-1">No account linked</option>
-              {accounts.map((a, i) => <option value={i} key={i}>{a.bank} ••{a.last4}</option>)}
-            </select></label>}
-            <div className="review-grid">
-              <label>Covered from<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
-              <label>Covered to<input type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)}/></label>
-            </div>
-            {((!request && !linked) || standalone) && <label>Work period (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
+            {((!request && !linked) || standalone) && <label>Work month (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
+            <details open={!!suffix || !!conflict || !!start || !!end}>
+              <summary>{accounts.length ? 'Account and dates' : 'Dates covered'}{!request?.request_last4 && ' (optional)'}</summary>
+              {!!accounts.length && <label>Account<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
+                <option value="-1">No account linked</option>
+                {accounts.map((a, i) => <option value={i} key={i}>{a.bank} ••{a.last4}</option>)}
+              </select></label>}
+              <div className="review-grid">
+                <label>Covered from<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
+                <label>Covered to<input type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)}/></label>
+              </div>
+            </details>
           </fieldset>
         </details>}
         <details className="source-samples">
@@ -229,8 +283,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
             rejected ? <p role="alert">This file was rejected for this request. Choose a different file.</p> :
             reuse ? <p>Use this file for “{requested?.title}”? The original filing stays unchanged.</p> :
             linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
-            requested ? <p>Requested file · {requested.title}</p> :
-            !!requests.length && <label>Which document does this cover?<select value={target}
+            !requested && !back && !!requests.length && <label>Which document does this cover?<select value={target}
               onChange={e => {
                 const next = requests.find(i => i.id === Number(e.target.value));
                 setRequest(next);
@@ -258,10 +311,10 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           Dismiss suggestion</button>}
       </div>
       {error && <p role="alert">{error}</p>}
-      <footer><button type="button" disabled={busy} onClick={close}>Cancel</button>
+      <footer><button type="button" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
           <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch}>
-            {busy ? 'Saving…' : reuse ? 'Use this filing' : linked ? 'Save correction' : request ? 'Mark received' : general ? 'Link to client' : 'Confirm details'}</button>}
+            {busy ? 'Saving…' : reuse ? 'Use this filing' : linked ? 'Save correction' : replacing ? 'Replace file' : request ? 'Mark received' : general ? 'Link to client' : 'Save details'}</button>}
       </footer>
     </form>;
 }

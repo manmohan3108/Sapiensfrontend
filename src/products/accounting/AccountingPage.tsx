@@ -4,6 +4,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, ChevronRight, Ellipsis, Pencil, Plus, Search } from 'lucide-react';
 import type { ChatWorkspace } from '../../app/components/workspace/ChatSuggestions';
 import { ChatWindow } from '../../app/components/workspace/ChatWindow';
+import { useNavigationMemory } from '../../app/components/navigation/NavigationState';
+import { draftScope } from '../../app/core/state/chatDraftStore';
+import { MAX_CHAT_ATTACHMENTS } from '../../app/core/services/documentService';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 import { EntryDialog, type Editor } from './EntryDialog';
 import { AccountingUpdates } from './AccountingUpdates';
@@ -26,7 +29,7 @@ import { useSapienActivity } from '../../app/hooks/useSapienActivity';
 import { SapienActivityActions } from '../../app/components/customer/SapienActivityControl';
 import { SapiensPresence } from '../../app/components/customer/SapiensPresence';
 import { ConversationDirectory, initials } from './ConversationDirectory';
-import { Archive, Attachments } from './WorkspaceRecords';
+import { Archive } from './WorkspaceRecords';
 import './accounting.css';
 import './workspace.css';
 import './live.css';
@@ -48,6 +51,7 @@ export default function AccountingPage() {
 }
 
 function FirmWorkspace({ firm }: { firm: Sapiens }) {
+  const { chatDrafts } = useNavigationMemory();
   const activity = useSapienActivity(firm);
   const refreshActivity = activity.refresh;
   useEffect(() => {
@@ -78,6 +82,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const [review, setReview] = useState<ReviewSeed>();
   const [proposal, setProposal] = useState<WorkProposal>();
   const [upload, setUpload] = useState<FileSelection>();
+  const [requirementClient, setRequirementClient] = useState(0);
   const [refreshRequired, setRefreshRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -106,11 +111,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     media.addEventListener('change', resize);
     return () => media.removeEventListener('change', resize);
   }, []);
-  const general = !params.has('client') && !page && !isList;
-  const tool = !client && page;
+  const tool = !client && page !== 'Documents' && page;
+  const general = !params.has('client') && !tool && !isList;
   const itemId = route.get('item');
   function select(id: number, section: Tab = 'Chat', period = month) {
-    setParams({ ...(id ? { client: String(id), tab: section } : {}),
+    setParams({ ...(id ? { client: String(id), tab: section } : section === 'Files' ? { view: 'Documents' } : {}),
       ...(period ? { month: period } : {}) });
   }
   function closeRecord(period = month) {
@@ -248,8 +253,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setError(''); setReview(seed);
     if (refreshRequired) void update();
   };
-  const create = (value: Editor | 'client') => {
+  const create = (value: Editor | 'client', initialClient = 0) => {
     if (pending.current) return;
+    setRequirementClient(initialClient);
     if (value === 'client') { openReview({}); return; }
     setError(''); setEditor(value);
   };
@@ -258,6 +264,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setDraft(briefing(client, followUp ? missing : visible, followUp, names));
     select(client?.id || 0);
   };
+  function askFile(id: string, name: string, origin: string) {
+    const key = draftScope(firm.id, null, origin, month).documents;
+    const rows = chatDrafts.getSnapshot()[key] || [];
+    if (!rows.some(row => row.attachment?.id === id)) {
+      if (rows.length >= MAX_CHAT_ATTACHMENTS) {
+        setError('Remove an attachment from the chat draft before adding another file.');
+        return;
+      }
+      chatDrafts.update(key, old => [...old, { id: crypto.randomUUID(), status: 'ready', attachment: { id, name } }]);
+    }
+    select(Number(origin.split(':')[1]) || 0);
+  }
   function openItem(item: Item) {
     const section = item.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(item.kind) ? 'Work' : 'Details';
     setParams({ client: String(item.client_id), tab: section, item: String(item.id),
@@ -268,15 +286,14 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const currentEditor = editor || target;
   const live = firm.activityUnavailableReason !== 'simulation_owned';
   const showUpdates = live && import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES === 'true';
-  const besideChat = wide && live && !!client && !chat;
-  const clientFiles = !!client && tab === 'Files';
+  const besideChat = wide && live && (!!client || filesOpen) && !chat;
   const canUpload = live && firm.chatAvailable !== false && firm.activityState !== 'paused';
   const actions: ChatWorkspace['actions'] = client ? {
     ['add_task:' + client.id]: { label: 'Add task for ' + client.name, open: () => create('Task') },
     ['track_document:' + client.id]: { label: 'Track document for ' + client.name, open: () => create('Document') },
   } : {
     clients: { label: 'View clients', open: () => showTool('Clients') },
-    documents: { label: 'View documents', open: () => showTool('Documents') },
+    documents: { label: 'View files', open: () => select(0, 'Files') },
     work: { label: 'View all work', open: () => showTool('All work') },
   };
   if (!client && clients.length) actions.add_client = { label: 'Add client', open: () => create('client') };
@@ -326,7 +343,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   }
   const workspace: ChatWorkspace = {
     scope, month,
-    attachmentAction: id => ({ label: reviews.some(row => row.reference_id === id) ? 'Review document' : 'Filing details',
+    attachmentAction: id => ({ label: reviews.some(row => row.reference_id === id) ? 'Review document' : 'File options',
       open: () => reviewFile({ reference_id: id, source_scope: scope }) }),
     revision: register.revision,
     empty: clients.length ? 'No messages yet.' : 'Add a client to keep their files, tasks and conversations together.',
@@ -337,7 +354,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
     actions,
   };
-  const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id) : client;
+  const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id)
+    : client || (currentEditor === 'Document' ? clients.find(c => c.id === requirementClient) : undefined);
   const invalid = (params.has('client') && !client) || (month && !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month)) || (itemId && !target);
   if (invalid) return <div className="ca-loading" role="alert">This client, period or item is unavailable.
     <button onClick={() => select(0, 'Chat', '')}>Return to General</button></div>;
@@ -362,13 +380,13 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       <header className="conversation-head">
         {!!clients.length && <button className="threads-back" aria-label="Conversations" onClick={() => setParams({ list: '1', ...(month ? { month } : {}) })}><ArrowLeft size={18}/></button>}
         {client ? <span className="initials">{initials(client)}</span> : <SapiensPresence size={40} tone="orange"/>}
-        <div><h2>{client?.name || page || firm.name}</h2>
+        <div><h2>{client?.name || tool || firm.name}</h2>
           {!!clients.length && <small>{client ? firm.name : tool ? firm.name : 'General · All clients'}</small>}</div>
         {!clients.length && !tool && <button className="ca-primary" disabled={busy} onClick={() => create('client')}>Add client</button>}
         {tool && <button onClick={() => select(0)}>General</button>}
         {!!periods.length && !['Team', 'Services', 'Settings', 'Previous firm chats'].includes(page || '') &&
           <select aria-label="Work period" value={month} onChange={e => tool
-            ? showTool(tool, e.target.value) : select(client?.id || 0, tab, e.target.value)}>
+            ? showTool(tool, e.target.value) : select(client?.id || 0, filesOpen ? 'Files' : tab, e.target.value)}>
             <option value="">All periods</option>
             {periods.map(m => <option key={m} value={m}>{dateLabel(m)}</option>)}
           </select>}
@@ -378,15 +396,17 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           </Popover.Trigger>
           <Popover.Content className="firm-menu" align="end" sideOffset={4} collisionPadding={10} aria-label="Firm tools">
             <SapienActivityActions sapien={firm} controller={activity} compact primaryOnly hidePausedHelp />
-            {pages.map(view => <Popover.Close key={view} onClick={() => showTool(view)}>{view}</Popover.Close>)}
+            {pages.filter(view => view !== 'Documents').map(view => <Popover.Close key={view} onClick={() => showTool(view)}>{view}</Popover.Close>)}
             <Popover.Close disabled={busy} onClick={() => { refreshActivity(); void update(); }}>Refresh</Popover.Close>
             <Link to="/integrations">Integrations</Link>
             <Link to="/products">Products</Link>
           </Popover.Content>
         </Popover.Root>
       </header>
-      {client && <nav className="case-nav" aria-label="Client views">{(Object.keys(tabs) as Tab[]).map(t =>
-        <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
+      {!tool && <nav className="case-nav" aria-label={client ? 'Client views' : 'General views'}>
+        {((client ? Object.keys(tabs) : ['Chat', 'Files']) as Tab[]).map(t =>
+          <button key={t} aria-current={(filesOpen ? 'Files' : tab) === t ? 'page' : undefined}
+            onClick={() => select(client?.id || 0, t)}>{t}</button>)}</nav>}
       {error && !currentEditor && !review && !proposal && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
@@ -406,7 +426,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             plans={plans} reviewPlan={reviewPlan}
             items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
             openItem={openItem} followUp={client && live && !draft ? () => ask(true) : undefined}
-            showFiles={() => client ? select(client.id, 'Files') : showTool('Documents')}
+            showFiles={() => select(client?.id || 0, 'Files')}
             showPeople={() => client ? select(client.id, 'Details') : showTool('Team')}
             createTask={() => create('Task')}/>}
           {live ? <div className="workspace-shell personal-chat live-chat">
@@ -430,11 +450,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <SapienActivityActions sapien={firm} controller={activity} compact/>
         {live && <WeeklyReviewSettings review={register.weekly_review} busy={busy} save={change => void update(change)}/>}
       </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
-        clientFiles && client ? <ClientFiles key={scope + '/' + month} firm={firm.id} clientId={client.id}
-          entries={items.filter(i => i.client_id === client.id && i.kind === 'Document')} reviews={reviews}
+        filesOpen ? <ClientFiles key={scope + '/' + month} firm={firm.id} clientId={client?.id} clients={names}
+          entries={clientItems.filter(i => i.kind === 'Document')} reviews={client ? reviews : register.pending_uploads}
           month={month} staff={staff} busy={busy} live={live} canUpload={canUpload} reviewing={!!upload}
-          review={reviewFile} open={create} add={() => create('Document')} refresh={() => void update()}
-          ask={live && !draft ? ask : undefined}/> :
+          review={reviewFile} open={create} add={id => create('Document', id)} refresh={() => void update()}
+          askFile={canUpload ? askFile : undefined} sapienName={firm.name} ask={live && !draft ? ask : undefined}/> :
         <div className="case-pane" role="region" aria-label={client ? tab : page} key={workspace.scope + tab + page + month}>
           {client && tab === 'Details' && <section className="client-defaults">
             <div className="ca-toolbar"><h2>Client details</h2>
@@ -447,18 +467,6 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               ['Accounts', client.bank_accounts.map(a => a.bank + ' ••' + a.last4).join(', ')],
             ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
           </section>}
-          {live && !client && page === 'Documents' && !!reviews.length &&
-            <section aria-label="Pending confirmation">
-              <h2>Pending confirmation · All periods</h2>
-              {reviews.map(row => <button type="button" key={row.reference_id} className="ca-row" disabled={busy}
-                onClick={() => reviewFile(row)}>
-                <span>{row.name}<small>{[row.client_id && names.get(row.client_id), row.category, row.work_month,
-                  row.warning].filter(Boolean).join(' · ')}</small></span>Review document
-              </button>)}
-            </section>}
-          {live && !client && page === 'Documents' &&
-            <Attachments key={workspace.scope} firm={firm.id} scope={workspace.scope} entries={items}
-              review={reviewFile} busy={busy} refresh={() => void update()}/>}
           <div className="ca-toolbar">
             {page !== 'Approvals' && <button className="ca-primary" onClick={() => create(directory || !clients.length ? 'client' : kind)}>
               <Plus size={16}/>{directory || !clients.length ? 'Add client' : captions[kind]}</button>}

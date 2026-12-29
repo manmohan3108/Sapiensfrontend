@@ -14,7 +14,7 @@ export interface DocumentUpload {
 
 export interface StoredDocument extends DocumentUpload {
   copy_key?: string | null;
-  source: { name: string; media_type: string; creation?: { operation: string } };
+  source: { name: string; media_type: string; workspace_scope?: string; creation?: { operation: string } };
   observed_at: string;
   version: string;
 }
@@ -24,9 +24,10 @@ export interface DocumentPage {
   next_before: string | null;
 }
 
-export async function listDocuments(sapienId: string, before: string | null, signal: AbortSignal, scope?: string): Promise<DocumentPage> {
+export async function listDocuments(sapienId: string, before: string | null, signal: AbortSignal, scope?: string, includeClients = false): Promise<DocumentPage> {
   const query = new URLSearchParams({ limit: '20' });
   if (scope) query.set('workspace_scope', scope);
+  if (includeClients) query.set('include_clients', '1');
   if (before) query.set('before', before);
   const { data } = await apiClient.get<DocumentPage>(`/sapien/${encodeURIComponent(sapienId)}/documents?${query}`, { signal });
   return data;

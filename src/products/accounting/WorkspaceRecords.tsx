@@ -3,7 +3,6 @@ import { sapiensService } from '../../app/core/services/sapiensService';
 import { deleteDocument, listDocuments, downloadDocument, type StoredDocument } from '../../app/core/services/documentService';
 import { useNavigationMemory } from '../../app/components/navigation/NavigationState';
 import type { ChatHistoryItem, StoredChatMessage } from '../../app/types/sapiensTypes';
-import { currentReceipt, dateLabel, type FileDraft, type Item } from './register';
 
 const archivePageSize = 20;
 
@@ -100,7 +99,7 @@ export function useUploads(firm: string, scope: string, refresh: () => void, ena
     const request = new AbortController();
     setLoading(true);
     setError('');
-    void listDocuments(firm, cursor, request.signal, scope).then(page => {
+    void listDocuments(firm, cursor, request.signal, scope, scope === 'accounting').then(page => {
       if (request.signal.aborted) return;
       setItems(old => cursor ? [...old, ...page.items] : page.items);
       setNext(page.next_before);
@@ -128,31 +127,4 @@ export function useUploads(firm: string, scope: string, refresh: () => void, ena
     }
   }
   return { items, next, loading, error, deleting, remove, more: () => setCursor(next) };
-}
-
-export function Attachments({ firm, scope, entries, review, refresh, busy }: {
-  firm: string; scope: string; entries: Item[]; review: (draft: FileDraft) => void; refresh: () => void; busy: boolean;
-}) {
-  const { items, next, loading, error, deleting, remove, more } = useUploads(firm, scope, refresh);
-  return <section aria-label="Uploads">
-    {error && <p role="alert">{error}</p>}
-    {loading && <small role="status">Loading uploads…</small>}
-    {(!!items.length || !!next) && <details open><summary>Uploads · All periods</summary>
-      {items.map(item => {
-        const linked = entries.find(entry => currentReceipt(entry)?.reference_id === item.reference.id);
-        return <div className="file-link" key={item.reference.id}>
-        <div><Original firm={firm} reference={item.reference.id} scope={scope} name={item.source.name}/>
-          <small>{dateLabel(item.observed_at)} · {linked ? 'Linked to ' + linked.title : 'Uploaded'}
-            {!item.extraction_complete && ' · Partial read'}</small></div>
-        <button disabled={busy || !!deleting}
-          onClick={() => review({ reference_id: item.reference.id, source_scope: scope })}>
-          {linked ? 'View filing' : 'File document'}</button>
-        <button aria-label={'Delete ' + item.source.name} disabled={busy || !!deleting || loading} onClick={() => void remove(item.reference.id, item.source.name)}>
-          {deleting === item.reference.id ? 'Deleting…' : 'Delete'}
-        </button>
-      </div>;
-      })}
-      {next && <button disabled={loading || !!deleting} onClick={more}>More files</button>}
-    </details>}
-  </section>;
 }

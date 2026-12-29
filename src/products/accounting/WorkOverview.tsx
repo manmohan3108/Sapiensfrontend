@@ -111,7 +111,7 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
           <div className="overview-actions">
             {section.key === 'waiting' && followUp && groups.waiting.length > 0 &&
               <button disabled={busy} onClick={() => { close(); followUp(); }}>Draft follow-up</button>}
-            <button onClick={() => { close(); showFiles(); }}>{client ? 'View files' : 'Firm documents'}</button>
+            <button onClick={() => { close(); showFiles(); }}>View files</button>
             {!waiting && <button onClick={() => { close(); showPeople(); }}>{client ? 'Client details' : 'Team'}</button>}
           </div>
         </>}

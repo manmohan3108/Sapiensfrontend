@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ChevronRight, Ellipsis, FileText, Plus, Search, Upload } from 'lucide-react';
+import { ChevronRight, Ellipsis, FileSpreadsheet, FileText, MessageCircle, Plus, Search, SlidersHorizontal, Upload } from 'lucide-react';
 import type { StoredDocument } from '../../app/core/services/documentService';
 import { AccountingDialog } from './EntryDialog';
 import type { FileSelection } from './FileReview';
 import { Original, useUploads } from './WorkspaceRecords';
-import { currentReceipt, dateLabel, type FileDraft, type Item, type Register } from './register';
+import { categories, currentReceipt, dateLabel, type FileDraft, type Item, type Register } from './register';
 
 type Pending = Register['pending_uploads'][number];
 type FileGroup = { key: string; entry?: Item; pending?: Pending; copies: StoredDocument[] };
@@ -43,8 +43,14 @@ function groupFiles(entries: Item[], uploads: StoredDocument[], pending: Pending
   return Array.from(groups.values());
 }
 
+function fileClient(group: FileGroup) {
+  return group.entry?.client_id || group.pending?.client_id || Number(group.copies[0]?.source.workspace_scope?.split(':')[1]) || 0;
+}
+
 function canUse(group: FileGroup, request: Item) {
   const { entry, pending } = group;
+  const owner = fileClient(group);
+  if (owner && owner !== request.client_id) return false;
   if (request.receipts?.some(r => r.rejected && (r.copy_key === group.key || r.reference_id === group.key
     || r.reference_id === pending?.reference_id || group.copies.some(doc => doc.reference.id === r.reference_id)))) return false;
   if (!entry) return (!pending?.work_month || !request.work_month || pending.work_month === request.work_month)
@@ -71,35 +77,43 @@ function fileName(group: FileGroup) {
   return group.entry?.title || group.pending?.name || group.copies[0].source.name;
 }
 
-export function ClientFiles({ firm, clientId, entries, reviews, month, staff, busy, live, canUpload,
+export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entries, reviews, month, staff, busy, live, canUpload,
   reviewing, review, open, add, refresh, ask }: {
-  firm: string; clientId: number; entries: Item[]; reviews: Pending[]; month: string; staff: Map<number, string>;
+  firm: string; clientId?: number; clients: Map<number, string>; entries: Item[]; reviews: Pending[]; month: string; staff: Map<number, string>;
+  sapienName: string; askFile?: (id: string, name: string, origin: string) => void;
   busy: boolean; live: boolean; canUpload: boolean; reviewing: boolean;
-  review: (file: FileSelection) => void; open: (item: Item) => void; add: () => void;
+  review: (file: FileSelection) => void; open: (item: Item) => void; add: (clientId: number) => void;
   refresh: () => void; ask?: (followUp: boolean) => void;
 }) {
-  const scope = 'accounting:' + clientId;
+  const scope = clientId ? 'accounting:' + clientId : 'accounting';
   const { items, next, loading, error, deleting, remove, more } = useUploads(firm, scope, refresh, live && !reviewing);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
+  const [category, setCategory] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
+  const [owner, setOwner] = useState('');
+  const [required, setRequired] = useState(false);
   const [picking, setPicking] = useState<Item>();
   const [menu, setMenu] = useState('');
   const groups = groupFiles(entries, items, reviews);
   const selected = groups.find(group => group.key === menu);
   const current = selected?.entry?.receipts?.[0];
-  const needed = entries.filter(i => i.status === 'Missing' && (!month || i.work_month === month));
+  const needed = entries.filter(i => i.status === 'Missing' && (!month || i.work_month === month)
+    && (!owner || Number(owner) === i.client_id));
   const candidates = picking ? groups.filter(g => canUse(g, picking)) : [];
   const matches = (...values: (string | undefined)[]) =>
     values.join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const available = groups.filter(g => {
     const period = g.entry?.work_month || g.pending?.work_month;
-    return (!month || !period || month === period) && (!filter || filter === fileState(g))
-      && matches(fileName(g), g.entry?.title, g.entry?.receipts?.[0]?.name, g.pending?.name, ...g.copies.map(d => d.source.name));
+    return (!owner || Number(owner) === fileClient(g)) && (!month || !period || month === period)
+      && (!filter || filter === fileState(g)) && (!category || category === (g.entry?.receipts?.[0]?.category || g.pending?.category))
+      && matches(fileName(g), clients.get(fileClient(g)), g.entry?.title, g.entry?.receipts?.[0]?.name, g.pending?.name, ...g.copies.map(d => d.source.name));
   });
   const locked = busy || !!deleting;
   function choose(group: FileGroup, request?: Item) {
     const file: FileDraft = (request && group.entry?.receipts?.[0]) || group.pending || {
-      reference_id: group.copies[0].reference.id, source_scope: scope, client_id: clientId,
+      reference_id: group.copies[0].reference.id, source_scope: group.copies[0].source.workspace_scope || scope,
+      client_id: request?.client_id || fileClient(group) || clientId,
       work_month: request?.work_month, category: request?.request_category, last4: request?.request_last4,
     };
     setPicking(undefined);
@@ -107,22 +121,39 @@ export function ClientFiles({ firm, clientId, entries, reviews, month, staff, bu
     review(request ? { file, request } : file);
   }
 
-  return <section className="case-pane client-files" aria-label="Client files">
+  const target = clientId || Number(owner) || 0;
+  const original = current || selected?.pending;
+  const copy = selected?.copies[0];
+  const reference = original?.reference_id || copy?.reference.id;
+  const name = original?.name || copy?.source.name;
+  const origin = original?.source_scope || copy?.source.workspace_scope || scope;
+  const changedFilters = !!(filter || category);
+
+  return <section className="case-pane client-files" aria-label="Files">
     <div className="files-heading">
-      <h2>Client files</h2>
-      {canUpload && <button className="ca-primary" disabled={locked} onClick={() => review({ clientId })}>
-        <Upload size={17} aria-hidden="true"/>Upload file</button>}
+      <h2>{clientId ? 'Client files' : 'All files'}</h2>
+      {required ? <button className="ca-primary" disabled={locked} onClick={() => add(target)}>
+        <Plus size={17} aria-hidden="true"/>Add requirement</button>
+        : canUpload && <button className="ca-primary" disabled={locked} onClick={() => review({ clientId: target })}>
+          <Upload size={17} aria-hidden="true"/>Upload file</button>}
     </div>
-    <section className="files-section" aria-label="Documents needed">
-      <div className="files-heading"><h3>Documents needed <span>{needed.length}</span></h3>
-        {ask && !!needed.length && <button onClick={() => ask(true)}>Draft follow-up</button>}
-      </div>
+    {!clientId && !!clients.size && <select className="file-owner" aria-label="Filter by client" value={owner}
+      onChange={e => { setOwner(e.target.value); if (e.target.value === '0') setRequired(false); }}>
+      <option value="">All clients &amp; General</option>
+      <option value="0">General only</option>
+      {Array.from(clients, ([id, label]) => <option key={id} value={id}>{label}</option>)}
+    </select>}
+    {!!clients.size && owner !== '0' && <div className="file-views" role="group" aria-label="File view">
+      <button aria-pressed={!required} onClick={() => setRequired(false)}>Available</button>
+      <button aria-pressed={required} onClick={() => setRequired(true)}>Still needed <span>{needed.length}</span></button>
+    </div>}
+    {required ? <section className="files-section" aria-label="Documents needed">
       {needed.map(item => <div key={item.id} className="needed-file">
         <button className="file-title" onClick={() => open(item)}>
           <span>{item.title}</span><ChevronRight size={16} aria-hidden="true"/>
         </button>
-        <small>{[!month && item.work_month && dateLabel(item.work_month), item.member_id && staff.get(item.member_id),
-          item.due && 'Due ' + dateLabel(item.due)].filter(Boolean).join(' · ')}</small>
+        <small>{[!clientId && clients.get(item.client_id), item.work_month && dateLabel(item.work_month),
+          item.member_id && staff.get(item.member_id), item.due && 'Due ' + dateLabel(item.due)].filter(Boolean).join(' · ')}</small>
         {canUpload && <div className="needed-actions">
           <button className="request-upload" disabled={locked} aria-label={'Upload for ' + item.title}
             onClick={() => review(item)}><Upload size={15} aria-hidden="true"/>Upload</button>
@@ -130,46 +161,56 @@ export function ClientFiles({ firm, clientId, entries, reviews, month, staff, bu
         </div>}
       </div>)}
       {!needed.length && <p>No documents outstanding.</p>}
-      <button className="add-required" disabled={locked} onClick={add}><Plus size={17} aria-hidden="true"/>Add required document</button>
-    </section>
-
-    <section className="files-section" aria-label="Available files">
-      <div className="files-heading"><h3>Available files</h3>
-        {ask && entries.some(i => !month || i.work_month === month) && <button onClick={() => ask(false)}>Ask for summary</button>}
-      </div>
+      {ask && !owner && !!needed.length && <button className="file-ask" onClick={() => ask(true)}>Draft follow-up</button>}
+    </section> : <section className="files-section" aria-label="Available files">
       <div className="file-filters">
-        <label><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search files" placeholder="Search files"
+        <label><Search size={17} aria-hidden="true"/><input type="search" aria-label="Search files" placeholder="Search files"
           value={query} onChange={e => setQuery(e.target.value)}/></label>
-        <select aria-label="Filter files" value={filter} onChange={e => setFilter(e.target.value)}>
-          <option value="">All files</option><option>Uploaded</option><option>Needs confirmation</option>
+        <button aria-expanded={showFilters} data-active={changedFilters} onClick={() => setShowFilters(!showFilters)}>
+          <SlidersHorizontal size={16} aria-hidden="true"/>Filters{changedFilters && ' •'}</button>
+      </div>
+      {showFilters && <div className="file-options-row">
+        <select aria-label="File status" value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="">All statuses</option><option>Uploaded</option><option>Needs confirmation</option>
           <option>Check file</option><option>Filed</option>
         </select>
-      </div>
+        <select aria-label="Document type" value={category} onChange={e => setCategory(e.target.value)}>
+          <option value="">All types</option>{categories.map(type => <option key={type}>{type}</option>)}
+        </select>
+      </div>}
       {available.map(group => {
         const { entry, pending, copies } = group;
         const receipt = entry?.receipts?.[0];
         const period = entry?.work_month || pending?.work_month;
+        const uploaded = copies[0]?.observed_at || receipt?.observed_at;
         const count = copies.length + (receipt ? 1 : 0);
         const status = entry && !receipt ? entry.status + ' · No file attached' : fileState(group);
+        const filename = receipt?.name || pending?.name || copies[0]?.source.name;
+        const Icon = /\.(csv|xlsx?)$/i.test(filename || '') ? FileSpreadsheet : FileText;
+        const title = fileName(group);
         return <div key={group.key} className="available-file">
-          <button className="file-title" disabled={locked} onClick={() => pending ? choose(group) : entry ? open(entry) : setMenu(group.key)}>
-            <FileText size={19} aria-hidden="true"/>
-            <span>{fileName(group)}
+          <button className="file-title" disabled={locked} onClick={() => pending ? choose(group) : entry ? open(entry) : choose(group)}>
+            <Icon size={20} aria-hidden="true"/>
+            <span>{title}
+              {filename && filename !== title && <small>{filename}</small>}
+              <small>{[!clientId && (clients.get(fileClient(group)) || 'General'), period ? dateLabel(period) : uploaded && 'Uploaded ' + dateLabel(uploaded),
+                count > 1 && count + ' identical copies', receipt?.status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>
               <small data-attention={!!pending || entry?.status === 'In review' || receipt?.status === 'unavailable'}>
                 {status}{receipt?.status === 'unavailable' && ' · Original unavailable'}</small>
-              <small>{[period && dateLabel(period), count > 1 && count + ' identical copies',
-                receipt?.status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>
             </span>
           </button>
-          <button className="file-menu" aria-label={'Actions for ' + fileName(group)} aria-haspopup="dialog"
+          <button className="file-menu" aria-label={'Actions for ' + title} aria-haspopup="dialog"
             onClick={() => setMenu(group.key)}><Ellipsis aria-hidden="true"/></button>
         </div>;
       })}
       {error && <p role="alert">{error}</p>}
       {live && loading && <p role="status">Loading files…</p>}
-      {!available.length && (!live || !loading) && !error && <p>{query || filter ? 'No matching files.' : 'No files to show.'}</p>}
-      {next && <button disabled={locked || loading} onClick={more}>More files</button>}
-    </section>
+      {!available.length && (!live || !loading) && !error && <p>{next ? 'No matches in loaded files.' :
+        query || changedFilters || owner || month ? 'No matching files.' : 'No files uploaded yet.'}</p>}
+      {next && <button disabled={locked || loading} onClick={more}>Load more files</button>}
+      {ask && !owner && !query && !changedFilters && entries.some(i => !month || i.work_month === month) &&
+        <button className="file-ask" onClick={() => ask(false)}>Ask for summary</button>}
+    </section>}
     {picking && <AccountingDialog title="Use existing file" busy={locked} close={() => setPicking(undefined)}>
       <p>{picking.title}</p>
       {loading && <p role="status">Loading files…</p>}
@@ -184,6 +225,10 @@ export function ClientFiles({ firm, clientId, entries, reviews, month, staff, bu
       {error && <p role="alert">{error}</p>}
     </AccountingDialog>}
     {selected && <AccountingDialog title={fileName(selected)} busy={locked} close={() => setMenu('')}>
+      {askFile && reference && name && current?.status !== 'unavailable' && <button className="file-ask"
+        disabled={locked} onClick={() => { setMenu(''); askFile(reference, name, origin); }}>
+        <MessageCircle size={17} aria-hidden="true"/>Ask {sapienName} in {clients.get(Number(origin.split(':')[1])) || 'General'}
+      </button>}
       {selected.entry && <button onClick={() => { setMenu(''); open(selected.entry!); }}>View filing details</button>}
       {selected.pending && <button disabled={locked} onClick={() => choose(selected)}>Review suggested details</button>}
       {current && current.status !== 'unavailable' && <div>
@@ -196,11 +241,11 @@ export function ClientFiles({ firm, clientId, entries, reviews, month, staff, bu
       </div>}
       {selected.copies.map(doc => <div className="file-copy" key={doc.reference.id}>
         <small>Uploaded {new Date(doc.observed_at).toLocaleString('en-IN')}</small>
-        <Original firm={firm} scope={scope} reference={doc.reference.id} name={doc.source.name}/>
+        <Original firm={firm} scope={doc.source.workspace_scope || scope} reference={doc.reference.id} name={doc.source.name}/>
         {!selected.entry && <button disabled={locked} onClick={() => {
-          setMenu(''); review({ reference_id: doc.reference.id, source_scope: scope });
-        }}>{selected.pending ? 'Review filing' : 'File document'}</button>}
-        <button className="delete-copy" disabled={locked || loading} onClick={() => void remove(doc.reference.id, doc.source.name)}>Delete this copy</button>
+          setMenu(''); review({ reference_id: doc.reference.id, source_scope: doc.source.workspace_scope || scope });
+        }}>{selected.pending ? 'Review filing' : 'Match or organise'}</button>}
+        <button className="delete-copy" disabled={locked || loading} onClick={() => void remove(doc.reference.id, doc.source.name, doc.source.workspace_scope)}>Delete this copy</button>
       </div>)}
       {error && <p role="alert">{error}</p>}
     </AccountingDialog>}

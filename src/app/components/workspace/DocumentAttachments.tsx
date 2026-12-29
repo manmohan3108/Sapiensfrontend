@@ -30,7 +30,7 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
     {draft.rows.length > 0 && <ul className="max-h-52 space-y-2 overflow-y-auto">
       {draft.rows.map(row => <li key={row.id} className="rounded border border-sp-line px-2 py-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-24 flex-1 break-words">{row.file.name}</span>
+          <span className="min-w-24 flex-1 break-words">{row.attachment?.name ?? row.file?.name}</span>
           {!uploadBlocked && (row.status === 'selected' || row.status === 'failed') && <button type="button" className={`${actionClass} !bg-sp-action text-sp-on-action enabled:hover:underline`}
             disabled={disabled} onClick={() => {
               if (consent) return void draft.upload(row);
@@ -39,7 +39,7 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
               checkbox.current?.closest('label')?.scrollIntoView({ block: 'nearest' });
             }}>{row.status === 'failed' ? 'Retry upload' : 'Upload'}</button>}
           <button type="button" className={`${actionClass} text-sp-accent hover:bg-sp-accent/10`} disabled={disabled || row.status === 'uploading'}
-            aria-label={`Remove ${row.file.name} from message`} onClick={() => draft.remove(row.id)}>Remove</button>
+            aria-label={`Remove ${row.attachment?.name ?? row.file?.name} from message`} onClick={() => draft.remove(row.id)}>Remove</button>
         </div>
         <p role="status" className="break-words text-sp-muted">
           {row.status === 'uploading' && <><Loader2 aria-hidden="true" className="mr-1 inline size-4 animate-spin motion-reduce:animate-none" />Uploading…</>}

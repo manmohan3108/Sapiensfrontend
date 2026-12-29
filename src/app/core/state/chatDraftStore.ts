@@ -2,7 +2,7 @@ import type { ChatAttachment, ChatQuote } from '../../types/sapiensTypes';
 
 export interface DraftDocument {
   id: string;
-  file: File;
+  file?: File; // Existing documents already have a ready attachment.
   status: 'selected' | 'uploading' | 'ready' | 'failed';
   attachment?: ChatAttachment;
   notice?: string;

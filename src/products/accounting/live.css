@@ -163,6 +163,17 @@
 .ca-live .file-review .file-check { display:flex; gap:10px; align-items:center; min-height:44px; }
 .ca-live .file-review .file-check input { width:18px; height:18px; flex:none; }
 .ca-live .file-review>p { margin:20px; }
+.ca-live .file-options { overflow-wrap:anywhere; }
+.ca-live .file-options>strong { display:block; font-size:18px; }
+.ca-live .file-options>p { margin:18px 0 10px; }
+.ca.ca-live .file-options button {
+  display:flex; align-items:center; justify-content:space-between; text-align:left; width:100%;
+  min-height:48px; padding:14px 4px; gap:12px; border-top:1px solid var(--sp-line); border-radius:0;
+  white-space:normal; color:var(--sp-ink); font-size:16px; line-height:1.35;
+}
+.ca-live .file-options button span { flex:1; min-width:0; }
+.ca-live .file-options button svg { flex:none; color:var(--sp-accent); }
+.ca-live .file-options small { color:var(--sp-muted); font-size:14px; font-weight:400; margin:3px 0; }
 .ca-live .file-review [role=alert] { color:var(--sp-warning); }
 .ca-live .file-review select { max-width:100%; }
 .ca-live .file-review .filing-summary { display:grid; gap:4px; overflow-wrap:anywhere; }

@@ -27,7 +27,7 @@ export function useDocumentAttachments(sapienId: string | undefined, sessionId: 
   }
 
   async function upload(row: DraftDocument) {
-    if (!sapienId || store.uploading.has(row.id)) return;
+    if (!sapienId || !row.file || store.uploading.has(row.id)) return;
     store.uploading.add(row.id);
     const update = (changes: Partial<DraftDocument>) => {
       // Finish into the original signed-in session and conversation after navigation.
