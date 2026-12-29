@@ -194,14 +194,22 @@
 .ca-live .receipt-check .review-scroll summary { background:none; border:none; padding-inline:0; font-size:15px; }
 .ca-live .receipt-check details[open] { padding-bottom:12px; }
 .ca-live .receipt-check .receipt-choice { margin:0; padding-top:12px; border-top:1px solid var(--sp-line); font-size:15px; }
+.ca-live .client-review.receipt-check[open] { width:min(660px,96vw); }
 .ca-live .receipt-check footer { flex:none; }
-.ca-live .receipt-check footer button { white-space:normal; }
-.ca-live .receipt-check footer .reject-file { color:var(--sp-danger); margin-right:auto; }
-@media (max-width:520px) {
+.ca-live .receipt-check footer button { white-space:normal; font-size:15px; line-height:1.25; }
+.ca.ca-live .receipt-check footer .reject-file { color:var(--sp-danger); margin-right:auto; }
+@media (max-width:680px) {
+  .ca-live .client-review.receipt-check[open] { width:100%; }
   .ca-live .receipt-check footer { display:grid; grid-template-columns:1fr 1.35fr; gap:8px; }
-  .ca-live .receipt-check footer .reject-file { margin:0; }
+  .ca.ca-live .receipt-check footer .reject-file { margin:0; }
   .ca-live .receipt-check footer .ca-primary { grid-column:1/-1; }
 }
+.ca-live .file-review .correction-fields {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));
+  column-gap:12px; padding-bottom:16px; border-bottom:1px solid var(--sp-line);
+}
+.ca-live .correction-fields label { min-width:0; }
+.ca-live .correction-fields .review-grid { grid-column:1/-1; }
 .ca-live .client-review .match-file {
   display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px;
   background:var(--sp-recessed); border:1px solid var(--sp-line); border-radius:12px;

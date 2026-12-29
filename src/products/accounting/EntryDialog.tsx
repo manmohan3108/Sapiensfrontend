@@ -61,12 +61,12 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const canReopen = (linked || checking) && !current?.standalone;
   const changeStatus = (status: string) => item && save({ action: 'status', id: item.id, updated_at: item.updated_at, status });
   const reopen = () => {
-    if (window.confirm('Reject this file and return the document to Waiting? The upload will be kept.')) changeStatus('Missing');
+    if (window.confirm('Mark this document as missing? It will return to Waiting for a replacement. The current file stays in history.')) changeStatus('Missing');
   };
   const receipts = item?.receipts?.map((file, index) => checking && canReopen && !index ? null :
       <section className="file-evidence" key={file.confirmed_at + index}>
         <strong>{file.rejected ? 'Rejected' : index || missing || cancelled ? 'Previous' : 'Current'} · {file.category}</strong>
-        {file.review_issue && <details><summary>Previous concern</summary><p className="ca-details">{file.review_issue}</p></details>}
+        {file.review_issue && <details><summary>Previous review note</summary><p className="ca-details">{file.review_issue}</p></details>}
         <small>{['Filed under',
           register.clients.find(row => row.id === file.filed_client_id)?.name, file.filed_month].filter(Boolean).join(' · ')}</small>
         <small>{[file.bank && file.bank + ' ••' + file.last4, file.covered_from && 'From ' + file.covered_from,
@@ -108,17 +108,17 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
             current.covered_to && 'To ' + dateLabel(current.covered_to)].filter(Boolean).join(' · ')}</small>
           {receipts}
         </details>
-        <p className="receipt-choice">Dismiss the concern to keep this file unchanged. Reject it only if you need a replacement.</p>
+        <p className="receipt-choice">What would you like to do with this file?</p>
         {error && <p role="alert">{error}</p>}
       </div>
       <footer>
-        <button className="reject-file" disabled={busy} onClick={reopen}>Reject file</button>
+        <button className="reject-file" disabled={busy} onClick={reopen}>Mark as missing</button>
         <button disabled={busy} onClick={() => save({
           action: 'dismiss_document_concern', id: item.id, updated_at: item.updated_at,
-        })}>Dismiss concern</button>
+        })}>Approve without changes</button>
         {current.status !== 'unavailable' && <button className="ca-primary" disabled={busy} onClick={() => reviewFile({
           reference_id: current.reference_id, source_scope: current.source_scope,
-        })}>Edit details</button>}
+        })}>Update document details</button>}
       </footer>
     </AccountingDialog>;
   }
@@ -136,7 +136,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       {item.status === 'In review' && !checking && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
       {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
       {canReopen && !assignmentChanged && <footer>
-        <button disabled={busy} onClick={reopen}>Reject file</button>
+        <button disabled={busy} onClick={reopen}>Mark as missing</button>
       </footer>}
       {!linked && !checking && !cancelled && !assignmentChanged && <footer>
         {missing && <button disabled={busy} onClick={() => {

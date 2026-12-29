@@ -150,7 +150,7 @@ function ReviewUpload(props: ReviewProps) {
   const optional = !linked && !props.requested && !preview?.draft && !draft.category;
   const requested = typeof choice === 'object' ? choice : props.requested;
   const title = requested ? (requested.status === 'Received' ? 'Replace the current file?' : 'Use this file for the request?') : choice === 'organise' ? 'Organise file'
-    : linked?.document_review_open ? 'Edit filing details' : optional ? 'File options' : 'Review document';
+    : linked && !linked.receipts?.[0]?.standalone ? 'Update document details' : optional ? 'File options' : 'Review document';
   return <AccountingDialog className="client-review file-review" title={title} busy={busy} close={close}>
     {failure ? <p role="alert">{failure}</p> : !preview ? <p role="status">Opening upload…</p> :
       draft.review_version && !preview.draft ? <p role="alert">This review has closed. Refresh Files.</p> :
@@ -229,6 +229,34 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       ...(request ? { item_id: request.id, updated_at: request.updated_at } : {}) });
   }
 
+  const correcting = !!linked && !requested && !standalone;
+  const accountDates = <>
+    {!!accounts.length && <label>Account<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
+      <option value="-1">No account linked</option>
+      {accounts.map((a, i) => <option value={i} key={i}>{a.bank} ••{a.last4}</option>)}
+    </select></label>}
+    <div className="review-grid">
+      <label>Covered from<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
+      <label>Covered to<input type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)}/></label>
+    </div>
+  </>;
+  const fields = <fieldset disabled={locked} className={correcting ? "correction-fields" : undefined}>
+    {general && !requested && !correcting && <label>Client<select required disabled={!!request && !standalone} value={selected || ''}
+      onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); }}>
+      <option value="">Choose a client</option>
+      {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+    </select>{!register.clients.length && <small>Add a client first, then return to Documents.</small>}</label>}
+    {general && request && !linked && !requested && <small>Choose “File separately” below to change the client.</small>}
+    <label>Document type<select required value={category} onChange={e => setCategory(e.target.value)}>
+      <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
+    </select></label>
+    {((!request && !linked) || standalone) && <label>Work month (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
+    {correcting ? accountDates : <details open={!!suffix || !!conflict || !!start || !!end}>
+      <summary>{accounts.length ? 'Account and dates' : 'Dates covered'}{!request?.request_last4 && ' (optional)'}</summary>
+      {accountDates}
+    </details>}
+  </fieldset>;
+
   return <form onSubmit={submit} onChange={event => {
       if (event.target instanceof HTMLSelectElement || (event.target instanceof HTMLInputElement && event.target.type !== 'checkbox')) {
         setVerified(false);
@@ -236,15 +264,16 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
     }} onKeyDown={event => {
       if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
     }}>
-      <div className="review-scroll" data-match={!!requested}>
-        {requested && <div className="match-file">
+      <div className="review-scroll" data-match={!!requested || correcting}>
+        {(requested || correcting) && <div className="match-file">
           <FileText size={22} aria-hidden="true"/>
           <div><strong>{preview.name}</strong>
-            <small>Uploaded {dateLabel(preview.observed_at)}{general && ' in General'}</small>
+            <small>{correcting ? [client?.name, workPeriod].filter(Boolean).join(' · ')
+              : `Uploaded ${dateLabel(preview.observed_at)}${general ? ' in General' : ''}`}</small>
           </div>
           <Original compact firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>
         </div>}
-        <div className="filing-summary">
+        {!correcting && <div className="filing-summary">
           {requested ? <dl className="match-target">
             <dt>Client</dt><dd>{client?.name || 'Unavailable'}</dd>
             <dt>Requested</dt><dd>{requested.title}</dd>
@@ -257,37 +286,18 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           </>}
           {back && !requested && <small>This saves the file under the client without marking any document received.</small>}
           {(start || end) && <small>Coverage · {start ? dateLabel(start) : 'Unknown'} – {end ? dateLabel(end) : 'Unknown'}</small>}
-        </div>
-        {linked?.document_review_open && <p className="ca-details">{original?.review_issue}</p>}
+        </div>}
+        {correcting && linked.document_review_open && original?.review_issue && <details>
+          <summary>Why this needs review</summary>
+          <p className="ca-details">{original.review_issue}</p>
+        </details>}
         {draft.warning && <p role="alert">{draft.warning}</p>}
         {!preview.complete && <p role="alert">Only part of the file could be read. Check the original.</p>}
-        {!requested && <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>}
-        {general && <small>The original stays in General.</small>}
-        {!reuse && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
+        {!requested && !correcting && <Original firm={firm} scope={source_scope} reference={reference_id} name={preview.name}/>}
+        {general && !correcting && <small>The original stays in General.</small>}
+        {correcting ? fields : !reuse && <details open={editing} onToggle={event => setEditing(event.currentTarget.open)}>
           <summary>{back && !requested ? 'Document details' : 'Edit details'}</summary>
-          <fieldset disabled={locked}>
-            {general && !requested && <label>Client<select required disabled={!!request && !standalone} value={selected || ''}
-              onChange={e => { setSelected(Number(e.target.value)); setChosenBank(undefined); }}>
-              <option value="">Choose a client</option>
-              {register.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>{!register.clients.length && <small>Add a client first, then return to Documents.</small>}</label>}
-            {general && request && !linked && !requested && <small>Choose “File separately” below to change the client.</small>}
-            <label>Document type<select required value={category} onChange={e => setCategory(e.target.value)}>
-              <option value="">Choose type</option>{categories.map(name => <option key={name}>{name}</option>)}
-            </select></label>
-            {((!request && !linked) || standalone) && <label>Work month (optional)<input type="month" value={period} onChange={e => setPeriod(e.target.value)}/></label>}
-            <details open={!!linked?.document_review_open || !!suffix || !!conflict || !!start || !!end}>
-              <summary>{accounts.length ? 'Account and dates' : 'Dates covered'}{!request?.request_last4 && ' (optional)'}</summary>
-              {!!accounts.length && <label>Account<select value={account} onChange={e => setChosenBank(accounts[Number(e.target.value)])}>
-                <option value="-1">No account linked</option>
-                {accounts.map((a, i) => <option value={i} key={i}>{a.bank} ••{a.last4}</option>)}
-              </select></label>}
-              <div className="review-grid">
-                <label>Covered from<input type="date" value={start} onChange={e => setStart(e.target.value)}/></label>
-                <label>Covered to<input type="date" min={start || undefined} value={end} onChange={e => setEnd(e.target.value)}/></label>
-              </div>
-            </details>
-          </fieldset>
+          {fields}
         </details>}
         <details className="source-samples">
           <summary>Preview file contents</summary>
@@ -297,13 +307,13 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
           {preview.warnings.map((warning, index) => <small key={index}>{warning}</small>)}
         </details>
         <fieldset disabled={locked}>
-          {suffix && !bank && client && <small role="alert">Check the account ending {suffix} in Edit details.</small>}
+          {suffix && !bank && client && <small role="alert">Check the account ending {suffix}.</small>}
           {duplicate && <p role="alert">Identical content previously received for {duplicate.title}. Check Files before saving.</p>}
           {changed ? <p role="alert">The register changed. Close this review and check the saved entry in Files.</p>
             : request?.status === 'Processed' ? <p role="alert">Reopen the processed entry before correcting it.</p> :
             rejected ? <p role="alert">This file was rejected for this request. Choose a different file.</p> :
             reuse ? <p>The original filing stays unchanged.</p> :
-            linked ? <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
+            linked ? !correcting && <p>Linked to {linked.title} · {linked.work_month || 'No period'}</p> :
             !requested && !back && !!requests.length && <label>Which document does this cover?<select value={target}
               onChange={e => {
                 const next = requests.find(i => i.id === Number(e.target.value));
@@ -336,7 +346,7 @@ function ReviewForm({ draft, requested, register, busy, error, save, close, refr
       <footer><button type="button" disabled={busy} onClick={back ?? close}>{back ? 'Back' : 'Cancel'}</button>
         {refresh ? <button type="button" disabled={busy} onClick={refresh}>Refresh register</button> :
           <button className="ca-primary" disabled={locked || !client || !category || !!conflict || unavailable || mismatch || !!unchangedConcern || (!!requested && !verified)}>
-            {busy ? 'Saving…' : replacing ? 'Replace file' : linked && !reuse ? 'Save correction' : request ? 'Mark as received' : general ? 'Link to client' : 'Save details'}</button>}
+            {busy ? 'Saving…' : replacing ? 'Replace file' : linked && !reuse ? 'Save changes' : request ? 'Mark as received' : general ? 'Link to client' : 'Save details'}</button>}
       </footer>
     </form>;
 }
