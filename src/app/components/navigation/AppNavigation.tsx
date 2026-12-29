@@ -8,7 +8,7 @@ import { WorkspaceHeaderControls } from '../workspace/WorkspaceHeaderControls';
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation } from 'react-router';
-import { ChevronDown, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
+import { ChevronDown, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
@@ -124,6 +124,15 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       ? <span className="app-connection-label">{item.label}<span className="app-request-badge" aria-hidden="true">{pendingConnections > 99 ? '99+' : pendingConnections}</span><span className="sr-only"> — {pendingConnections} connection {pendingConnections === 1 ? 'item needs' : 'items need'} your attention</span></span>
       : companion && product && item.id === 'directory' ? 'Choose or create a companion' : item.label}
   </Link>);
+  if (area === 'accounting') {
+    const params = new URLSearchParams(location.search);
+    const inLibrary = params.get('view') === 'Documents';
+    links.splice(1, 0, <Link key="files" to="?view=Documents"
+      state={inLibrary ? location.state : { returnClient: params.get('client'), returnMonth: params.get('month') || '' }}
+      aria-current={inLibrary || params.get('tab') === 'Files' ? 'page' : undefined}>
+      <FolderOpen size={16} aria-hidden="true"/>Files
+    </Link>);
+  }
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
 
   const pickerContent = <>

@@ -131,12 +131,16 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
 
   return <section className="case-pane client-files" aria-label="Files">
     <div className="files-heading">
-      <h2>{clientId ? 'Client files' : 'All files'}</h2>
+      <div>
+        <small>{clientId ? clients.get(clientId) : sapienName}</small>
+        <h1>{clientId ? 'Client files' : 'All files'}</h1>
+      </div>
       {required ? <button className="ca-primary" disabled={locked} onClick={() => add(target)}>
         <Plus size={17} aria-hidden="true"/>Add requirement</button>
         : canUpload && <button className="ca-primary" disabled={locked} onClick={() => review({ clientId: target })}>
           <Upload size={17} aria-hidden="true"/>Upload file</button>}
     </div>
+    <div className="library-tools">
     {!clientId && !!clients.size && <select className="file-owner" aria-label="Filter by client" value={owner}
       onChange={e => { setOwner(e.target.value); if (e.target.value === '0') setRequired(false); }}>
       <option value="">All clients &amp; General</option>
@@ -147,6 +151,7 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
       <button aria-pressed={!required} onClick={() => setRequired(false)}>Available</button>
       <button aria-pressed={required} onClick={() => setRequired(true)}>Still needed <span>{needed.length}</span></button>
     </div>}
+    </div>
     {required ? <section className="files-section" aria-label="Documents needed">
       {needed.map(item => <div key={item.id} className="needed-file">
         <button className="file-title" onClick={() => open(item)}>
@@ -178,6 +183,9 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
           <option value="">All types</option>{categories.map(type => <option key={type}>{type}</option>)}
         </select>
       </div>}
+      {!!available.length && <div className="file-columns" aria-hidden="true">
+        <span>Document</span><span>Client</span><span>Period or upload date</span><span>Status</span>
+      </div>}
       {available.map(group => {
         const { entry, pending, copies } = group;
         const receipt = entry?.receipts?.[0];
@@ -191,13 +199,15 @@ export function ClientFiles({ firm, clientId, clients, askFile, sapienName, entr
         return <div key={group.key} className="available-file">
           <button className="file-title" disabled={locked} onClick={() => pending ? choose(group) : entry ? open(entry) : choose(group)}>
             <Icon size={20} aria-hidden="true"/>
-            <span>{title}
+            <span className="file-name">{title}
               {filename && filename !== title && <small>{filename}</small>}
-              <small>{[!clientId && (clients.get(fileClient(group)) || 'General'), period ? dateLabel(period) : uploaded && 'Uploaded ' + dateLabel(uploaded),
-                count > 1 && count + ' identical copies', receipt?.status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>
-              <small data-attention={!!pending || entry?.status === 'In review' || receipt?.status === 'unavailable'}>
-                {status}{receipt?.status === 'unavailable' && ' · Original unavailable'}</small>
+              {(count > 1 || receipt?.status === 'partial') && <small>{[count > 1 && count + ' identical copies',
+                receipt?.status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>}
             </span>
+            <small className="file-client">{clients.get(fileClient(group) || clientId || 0) || 'General'}</small>
+            <small>{period ? dateLabel(period) : uploaded ? 'Uploaded ' + dateLabel(uploaded) : 'No period'}</small>
+            <small data-attention={!!pending || entry?.status === 'In review' || receipt?.status === 'unavailable'}>
+              {status}{receipt?.status === 'unavailable' && ' · Original unavailable'}</small>
           </button>
           <button className="file-menu" aria-label={'Actions for ' + title} aria-haspopup="dialog"
             onClick={() => setMenu(group.key)}><Ellipsis aria-hidden="true"/></button>

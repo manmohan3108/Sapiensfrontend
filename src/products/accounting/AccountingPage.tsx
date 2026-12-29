@@ -286,7 +286,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const currentEditor = editor || target;
   const live = firm.activityUnavailableReason !== 'simulation_owned';
   const showUpdates = live && import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES === 'true';
-  const besideChat = wide && live && (!!client || filesOpen) && !chat;
+  const besideChat = wide && live && !!client && !filesOpen && !chat;
+  const returnClient = client || clients.find(c => String(c.id) === location.state?.returnClient);
+  const periodPicker = !!periods.length && !['Team', 'Services', 'Settings', 'Previous firm chats'].includes(page || '') &&
+    <select aria-label="Work period" value={month} onChange={e => {
+      const next = new URLSearchParams(params);
+      if (e.target.value) next.set('month', e.target.value);
+      else next.delete('month');
+      setParams(next, { state: location.state });
+    }}>
+      <option value="">All periods</option>
+      {periods.map(m => <option key={m} value={m}>{dateLabel(m)}</option>)}
+    </select>;
   const canUpload = live && firm.chatAvailable !== false && firm.activityState !== 'paused';
   const actions: ChatWorkspace['actions'] = client ? {
     ['add_task:' + client.id]: { label: 'Add task for ' + client.name, open: () => create('Task') },
@@ -364,9 +375,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     const group = summaries.get(item.client_id) || [];
     group.push(item); summaries.set(item.client_id, group);
   }
-  return <div className="product-surface science-product-theme ca ca-live" data-list={isList && !!clients.length} data-empty={!clients.length}>
-    <a href="#ca-main" className="ca-skip">Skip to conversation</a>
-    {!!clients.length && <ConversationDirectory list={list} query={query} setQuery={setQuery} id={tool ? undefined : client?.id || 0}
+  return <div className="product-surface science-product-theme ca ca-live" data-list={!filesOpen && isList && !!clients.length} data-empty={!clients.length || filesOpen}>
+    <a href="#ca-main" className="ca-skip">{filesOpen ? 'Skip to files' : 'Skip to conversation'}</a>
+    {!filesOpen && !!clients.length && <ConversationDirectory list={list} query={query} setQuery={setQuery} id={tool ? undefined : client?.id || 0}
       add={() => create('client')} select={id => select(id)}
       people={clients.filter(c => (c.name + ' ' + c.email).toLowerCase().includes(query.toLowerCase().trim())).map(c => {
         const work = summaries.get(c.id) || [];
@@ -377,19 +388,19 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
       })}/>}
     <main ref={main} id="ca-main" tabIndex={-1} aria-label={client?.name || page || 'General'}>
-      <header className="conversation-head">
+      {filesOpen ? <header className="library-nav">
+        <button onClick={() => select(returnClient?.id || 0, 'Chat', location.state?.returnMonth ?? month)}>
+          <ArrowLeft size={18} aria-hidden="true"/>Back to chat
+        </button>
+        {periodPicker}
+      </header> : <header className="conversation-head">
         {!!clients.length && <button className="threads-back" aria-label="Conversations" onClick={() => setParams({ list: '1', ...(month ? { month } : {}) })}><ArrowLeft size={18}/></button>}
         {client ? <span className="initials">{initials(client)}</span> : <SapiensPresence size={40} tone="orange"/>}
         <div><h2>{client?.name || tool || firm.name}</h2>
           {!!clients.length && <small>{client ? firm.name : tool ? firm.name : 'General · All clients'}</small>}</div>
         {!clients.length && !tool && <button className="ca-primary" disabled={busy} onClick={() => create('client')}>Add client</button>}
         {tool && <button onClick={() => select(0)}>General</button>}
-        {!!periods.length && !['Team', 'Services', 'Settings', 'Previous firm chats'].includes(page || '') &&
-          <select aria-label="Work period" value={month} onChange={e => tool
-            ? showTool(tool, e.target.value) : select(client?.id || 0, filesOpen ? 'Files' : tab, e.target.value)}>
-            <option value="">All periods</option>
-            {periods.map(m => <option key={m} value={m}>{dateLabel(m)}</option>)}
-          </select>}
+        {periodPicker}
         <Popover.Root>
           <Popover.Trigger className="firm-trigger" aria-label="Firm tools" title="Firm tools">
             <Ellipsis aria-hidden="true"/>
@@ -402,11 +413,11 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
             <Link to="/products">Products</Link>
           </Popover.Content>
         </Popover.Root>
-      </header>
-      {!tool && <nav className="case-nav" aria-label={client ? 'Client views' : 'General views'}>
-        {((client ? Object.keys(tabs) : ['Chat', 'Files']) as Tab[]).map(t =>
-          <button key={t} aria-current={(filesOpen ? 'Files' : tab) === t ? 'page' : undefined}
-            onClick={() => select(client?.id || 0, t)}>{t}</button>)}</nav>}
+      </header>}
+      {client && !filesOpen && <nav className="case-nav" aria-label="Client views">
+        {(Object.keys(tabs) as Tab[]).map(t =>
+          <button key={t} aria-current={tab === t ? 'page' : undefined}
+            onClick={() => select(client.id, t)}>{t}</button>)}</nav>}
       {error && !currentEditor && !review && !proposal && !upload && !memberEditor && <p role="alert">Register may be out of date. {error}</p>}
       <div className="ca-workspace" data-split={besideChat}>
         {(chat || besideChat) && <div className="ca-chat-layout">
@@ -450,7 +461,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         <SapienActivityActions sapien={firm} controller={activity} compact/>
         {live && <WeeklyReviewSettings review={register.weekly_review} busy={busy} save={change => void update(change)}/>}
       </section> : page === 'Previous firm chats' && !client ? <Archive key={firm.id} firm={firm.id}/> :
-        filesOpen ? <ClientFiles key={scope + '/' + month} firm={firm.id} clientId={client?.id} clients={names}
+        filesOpen ? <ClientFiles key={scope} firm={firm.id} clientId={client?.id} clients={names}
           entries={clientItems.filter(i => i.kind === 'Document')} reviews={client ? reviews : register.pending_uploads}
           month={month} staff={staff} busy={busy} live={live} canUpload={canUpload} reviewing={!!upload}
           review={reviewFile} open={create} add={id => create('Document', id)} refresh={() => void update()}
