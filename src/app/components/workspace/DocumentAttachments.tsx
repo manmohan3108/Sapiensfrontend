@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CameraAttachment } from './CameraAttachment';
 import { Loader2 } from 'lucide-react';
 import { DOCUMENT_ACCEPT, MAX_CHAT_ATTACHMENTS } from '../../core/services/documentService';
 import type { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
@@ -23,17 +24,21 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { panel.current?.focus(); }, []);
   const actionClass = 'min-h-10 shrink-0 rounded px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50';
+  const pickerDisabled = disabled || draft.rows.length >= MAX_CHAT_ATTACHMENTS;
+  const pickerClass = `${actionClass} border border-sp-line text-sp-accent hover:bg-sp-accent/10`;
   return <section ref={panel} tabIndex={-1} aria-label="Message attachments"
     className="space-y-2 px-3 py-2 text-sm text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
     {uploadBlocked && <p role="status">{uploadBlocked}</p>}
     {!uploadBlocked && <>
-      <input ref={picker} hidden type="file" multiple accept={DOCUMENT_ACCEPT} disabled={disabled || draft.rows.length >= MAX_CHAT_ATTACHMENTS}
+      <input ref={picker} hidden type="file" multiple accept={DOCUMENT_ACCEPT} disabled={pickerDisabled}
         onChange={event => { draft.add(Array.from(event.target.files ?? [])); event.target.value = ''; }} />
-      <button type="button" className={`${actionClass} border border-sp-line text-sp-accent hover:bg-sp-accent/10`}
-        disabled={disabled || draft.rows.length >= MAX_CHAT_ATTACHMENTS} aria-describedby={helpId}
-        onClick={() => picker.current?.click()}>
-        {draft.rows.length ? 'Add more files' : 'Choose files'}
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={pickerClass} disabled={pickerDisabled} aria-describedby={helpId}
+          onClick={() => picker.current?.click()}>
+          {draft.rows.length ? 'Add more files' : 'Choose files'}
+        </button>
+        <CameraAttachment className={pickerClass} disabled={pickerDisabled} attach={file => draft.add([file])} />
+      </div>
       <p id={helpId} className="text-sp-muted">
         {draft.rows.length ? `${draft.rows.length} of ${MAX_CHAT_ATTACHMENTS} files` : `Up to ${MAX_CHAT_ATTACHMENTS} files · PDF, DOCX, XLSX, XLS, CSV, TXT, MD`}
       </p>

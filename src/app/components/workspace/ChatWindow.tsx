@@ -1197,7 +1197,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             >
               <X aria-hidden="true" className="w-3.5 h-3.5" />
             </button>
-            <DocumentAttachments key={currentSapiens?.id} draft={documents}
+            <DocumentAttachments key={queueScope} draft={documents}
               disabled={detailLoading || isProcessing}
               uploadBlocked={uploadBlocked} />
           </div>
