@@ -910,6 +910,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
 
   const sendBlocked = !currentSapiens || !!openingError || detailLoading || isProcessing || inactive ||
     retrySeconds > 0 || (workspace && !chatReady) || voice.busy;
+  const showFollowUpHint = waitingForReply && !queue?.length && !sendBlocked && !warningOpen &&
+    !attachmentsPending && !chatUpdates.error;
   const clearDraft = () => {
     setInput('');
     setQuote(null);
@@ -1131,7 +1133,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
                     playback={companion ? playback : undefined}
                     playbackDisabled={voice.busy || detailLoading || !!openingError} />
                   <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
-                    {replying ? <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span> : null}
+                    {replying && <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span>}{' '}
+                    {showFollowUpHint && <span>You can send more messages while you wait.</span>}
                   </div>
                 </>
               )
@@ -1223,7 +1226,9 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
 
           <textarea ref={textareaRef} value={input} onChange={onInputChange} onPaste={onPaste} onKeyDown={onKey}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-            placeholder={inactive ? 'Enable chat or activate this Sapien…' : isProcessing ? 'Sending…' : shouldQueue ? 'Queue a message…' : companion ? 'Message…' : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
+            placeholder={inactive ? 'Enable chat or activate this Sapien…' : companion
+              ? (isProcessing ? 'Sending…' : 'Message…')
+              : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
             disabled={!!openingError || detailLoading || (isProcessing && !sendingQueued) || inactive} rows={1}
