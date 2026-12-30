@@ -85,8 +85,11 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
         <small>{[client?.name, item.work_month && dateLabel(item.work_month)].filter(Boolean).join(' · ')}</small>
         <strong>{item.title}</strong>
         {current.review_issue && <section className="receipt-concern">
-          <h3><MessageCircle size={17} aria-hidden="true"/>Why this needs review</h3>
-          <p className="ca-details">{current.review_issue}</p>
+          <h3><MessageCircle size={17} aria-hidden="true"/>
+            {current.check_incomplete ? 'Automatic check incomplete' : 'Why this needs review'}</h3>
+          <p className="ca-details">{current.check_incomplete
+            ? 'The file is received. Compare it with the original request below. If it matches, approve without changes.'
+            : current.review_issue}</p>
         </section>}
         <div className="match-file">
           <FileText size={22} aria-hidden="true"/>

@@ -5,10 +5,23 @@ import { dateLabel, type FileDraft, type Item, type PendingPlan, type Register }
 import { groupWork } from './workGroups';
 
 const sections = [
-  { key: 'needs', label: 'Needs you', icon: CircleDot, description: 'Plans, documents and work to review' },
+  { key: 'needs', label: 'Needs you', icon: CircleDot, description: 'Your decisions' },
   { key: 'waiting', label: 'Waiting', icon: Clock3, description: 'Documents needed' },
   { key: 'done', label: 'Done', icon: CheckCheck, description: 'Completed work' },
 ] as const;
+
+function ReviewRow({ title, reason, context, action, busy, open }: {
+  title: string; reason?: string; context: (string | undefined | false)[]; action: string; busy: boolean; open: () => void;
+}) {
+  return <button className="needs-row" disabled={busy} onClick={open} aria-haspopup="dialog">
+    <span>
+      <strong>{title}</strong>
+      {reason && <span className="needs-reason">{reason}</span>}
+      <small>{context.filter(Boolean).join(' · ')}</small>
+    </span>
+    <span className="needs-action">{action}</span>
+  </button>;
+}
 
 export function WorkOverview({ client, clients, period, items, reviews, reviewFile, uploadFile, plans, reviewPlan, today, openItem,
   showFiles, showPeople, createTask, busy, followUp, updates }: {
@@ -62,24 +75,32 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             <small>{month ? dateLabel(month) : 'All periods'}</small>
           </div>
           {!counts[section.key] && <p>{waiting ? 'No outstanding document requests.' : 'No items in this group.'}</p>}
-          {section.key === 'needs' && plans.map(plan =>
-            <button className="overview-item" key={plan.action} disabled={busy} onClick={() => { close(); reviewPlan(plan); }}>
-              <span>Review work plan · {plan.rows[0].title}
-                <small>{[!client && clients.get(plan.client_id), plan.work_month && dateLabel(plan.work_month),
-                  plan.rows.length === 1 ? '1 item' : plan.rows.length + ' items'].filter(Boolean).join(' · ')}</small>
-              </span>
-              <ChevronRight size={16} aria-hidden="true"/>
-            </button>)}
+          {section.key === 'needs' && plans.map(plan => {
+            const first = plan.rows[0];
+            const single = plan.rows.length === 1;
+            return <ReviewRow key={plan.action} busy={busy} open={() => { close(); reviewPlan(plan); }}
+              title={first.title} reason={single ? first.details : plan.rows.length + ' suggestions in this plan'}
+              context={[!client && clients.get(plan.client_id), plan.work_month && dateLabel(plan.work_month)]}
+              action={single ? (first.kind === 'Task' ? 'Review task' : 'Review request') : 'Review plan'}/>;
+          })}
           {section.key === 'needs' && reviews.map(row =>
-            <button className="overview-item" key={row.action} disabled={busy} onClick={() => { close(); reviewFile(row); }}>
-              <span>Review document · {row.name}
-                <small>{[!client && (row.client_id ? clients.get(row.client_id) : 'Choose a client'),
-                  row.category, row.work_month && dateLabel(row.work_month)].filter(Boolean).join(' · ')}</small>
-              </span>
-              <ChevronRight size={16} aria-hidden="true"/>
-            </button>)}
+            <ReviewRow key={row.action} busy={busy} open={() => { close(); reviewFile(row); }}
+              title={row.name} reason={row.warning}
+              context={[!client && (row.client_id ? clients.get(row.client_id) : 'Choose a client'),
+                row.category, row.work_month && dateLabel(row.work_month)]}
+              action={row.request_id ? 'Review match' : 'Review filing'}/>)}
           {groups[section.key].map(item => {
             const late = section.key !== 'done' && item.due && item.due < today;
+            if (section.key === 'needs') {
+              const file = item.kind === 'Document' ? item.receipts?.[0] : undefined;
+              const reason = file ? file.review_issue : item.details;
+              return <ReviewRow key={item.id} busy={busy} open={() => { close(); openItem(item); }}
+                title={file?.check_incomplete ? 'Automatic check incomplete' : item.title}
+                reason={file?.check_incomplete ? item.title : reason}
+                context={[!client && clients.get(item.client_id), !period && item.work_month && dateLabel(item.work_month),
+                  file && 'Received', item.due && (late ? 'Overdue · ' : 'Due ') + dateLabel(item.due)]}
+                action={file ? 'Check file' : 'Review work'}/>;
+            }
             if (waiting) {
               const info = [!client && clients.get(item.client_id),
                 !month && (item.work_month ? dateLabel(item.work_month) : 'No period')].filter(Boolean).join(' · ');
@@ -101,7 +122,7 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             }
             return <button className="overview-item" key={item.id} onClick={() => { close(); openItem(item); }}>
               <span>{item.title}
-                <small>{[!client && clients.get(item.client_id), item.kind === 'Document' ? 'Received · Needs review' : item.status,
+                <small>{[!client && clients.get(item.client_id), item.status,
                   !period && (item.work_month ? dateLabel(item.work_month) : 'Unassigned period')].filter(Boolean).join(' · ')}</small>
               </span>
               {item.due && <small data-warn={!!late}>{late ? 'Overdue' : 'Due'} · {dateLabel(item.due)}</small>}

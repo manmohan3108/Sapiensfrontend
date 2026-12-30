@@ -36,7 +36,7 @@ export type FilePreview = {
 };
 type PreviewRequest = Upload & { action: 'preview_document'; section_id?: string };
 export type Receipt = Upload & FileFields & {
-  review_issue?: string; rejected?: boolean;
+  review_issue?: string; check_incomplete?: boolean; rejected?: boolean;
   copy_key?: string | null;
   standalone?: boolean; filed_client_id?: number | null; filed_month?: string;
   name?: string; observed_at?: string; confirmed_at: string; status: 'ready' | 'partial' | 'unavailable';
@@ -98,6 +98,11 @@ export async function loadRegister(id: string, signal: AbortSignal, change?: Cha
   }
   if (data.sapien_id !== Number(id)) throw new Error('Register unavailable');
   return { ...data, team: data.team ?? [], pending_uploads: data.pending_uploads ?? [], pending_work: data.pending_work ?? [] };
+}
+
+export function workReviewLabel(plan: PendingPlan) {
+  if (plan.rows.length !== 1) return 'Review work plan';
+  return plan.rows[0].kind === 'Task' ? 'Review suggested task' : 'Review suggested document request';
 }
 
 export function workProposal(data: unknown, register: Register, selected?: Client): WorkProposal | null {

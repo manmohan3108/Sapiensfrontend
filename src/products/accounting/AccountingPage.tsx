@@ -20,7 +20,7 @@ import { ThemeToggle } from '../../app/components/ThemeToggle';
 import { ClientReview, serviceNames } from './ClientReview';
 import { FileReview, type FileSelection } from './FileReview';
 import { ClientFiles } from './ClientFiles';
-import { fileDraft, profileFields, reviewSeed, workProposal, type AddMember, type Service, type ReviewSeed, type WorkProposal } from './register';
+import { fileDraft, profileFields, reviewSeed, workProposal, workReviewLabel, type AddMember, type Service, type ReviewSeed, type WorkProposal } from './register';
 import { briefing, byDeadline, dateLabel, loadRegister, todayKey, type Change, type Item, type Kind, type Register } from './register';
 import '../../styles/science-product-theme.css';
 import '../../styles/workspace-refresh.css';
@@ -325,7 +325,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     setProposal({ ...plan, revision: register.revision });
   };
   for (const plan of plans) {
-    actions[plan.action] = { label: 'Review work plan', open: () => reviewPlan(plan) };
+    actions[plan.action] = { label: workReviewLabel(plan), open: () => reviewPlan(plan) };
   }
   for (const row of reviews) {
     actions[row.action] = { label: 'Review document', open: () => reviewFile(row) };
@@ -384,7 +384,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         const filing = periodReviews.find(row => row.client_id === c.id);
         const plan = periodPlans.find(row => row.client_id === c.id);
         return { ...c, needs: !!filing || !!plan || work.some(needsReview),
-          preview: filing ? 'Review document · ' + filing.name : plan ? 'Review work plan · ' + plan.rows[0].title
+          preview: filing ? 'Review document · ' + filing.name : plan ? workReviewLabel(plan) + ' · ' + plan.rows[0].title
             : work.length ? work.length + ' open · ' + work[0].title : 'No open work' };
       })}/>}
     <main ref={main} id="ca-main" tabIndex={-1} aria-label={client?.name || page || 'General'}>
