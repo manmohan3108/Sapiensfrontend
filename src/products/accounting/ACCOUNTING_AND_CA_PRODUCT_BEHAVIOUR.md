@@ -1,6 +1,18 @@
 # Accounting & CA product behaviour
 
-**Proposed for review.** This defines business decisions for the firm owner (CA), Sapien (Daa) and assigned staff (Priya). It does not describe what is already deployed. The [roadmap](ACCOUNTING_AND_CA_ROADMAP.md) covers delivery stages and the [manual playbook](ACCOUNTING_AND_CA_MANUAL_TESTING.md) covers the fictional cases.
+The firm owner (CA) delegates work to Sapien. Daa, Priya and ABC Electricals are fictional examples. The [roadmap](ACCOUNTING_AND_CA_ROADMAP.md) distinguishes available tools from proposed capabilities. The [manual playbook](ACCOUNTING_AND_CA_MANUAL_TESTING.md) covers example cases.
+
+## Who acts next?
+
+| Event | What happens now | When the CA intervenes |
+|---|---|---|
+| Profile saved | The CRM stores the client and optional staff assignment. | Choose the scope of work. No work starts solely from a service selection. |
+| Owner asks for a plan | Daa checks existing records and can save a proposal. Chat and **Needs you** open the same proposal. | Select, edit or discard. Only accepted rows become tracked work. Closing the review leaves it pending. |
+| Work or status changes | Accounting saves the change. The Goal engine can use it as evidence. | The CA updates progress and confirms completion. An open item alone does not start an Awareness run. |
+| File linked to a request | The CRM records receipt. With documents and scheduled follow-up enabled, the shared scheduler offers the current file to Awareness independently of Goal. | A successful match ends quietly. A material issue or an incomplete check after retry calls for review. |
+| Weekly check due | The CRM lists up to 20 missing requests in General across clients and periods. Empty weeks are skipped. | The CA controls the schedule and decides whether to follow up externally. |
+
+The sections below describe the intended workflow. Broader recurring responsibilities, grouped confirmations, tracked promises and structured accounting approvals remain targets.
 
 ## What the CA is delegating
 
@@ -13,13 +25,16 @@
 
 ## Receiving a file
 
-Preserve the original upload and its source. Distinguish **what the file covers**, **when it arrived** and **which work it supports**. A proposal is an editable suggestion. Only confirmation links the original to a client's records.
+Preserve the original upload and its source. Distinguish **what the file covers**, **when it arrived** and **which work it supports**. A proposal is an editable suggestion. Uploading against a specific missing document can confirm receipt in one step.
 
 | Situation | Daa handles independently | What is saved and who acts next |
 |---|---|---|
+| Upload from Waiting or Still needed | For a clear first upload, record receipt against that exact request and check the file contents. | No second confirmation for an eligible upload. Ambiguity, duplicates, replacements, partial extraction or unavailable automatic review require a manual decision. |
+| Existing upload, including one received before a request | Offer a compatible match independently of whether the records are complete. | Use the existing file and confirm the match. A separate filing can remain intact. No re-upload is needed while the original is available. |
+| Automatic check flags a problem | Explain what differs or why the check could not finish. An incomplete check does not prove a mismatch. | Correct the filing, close the review without changes or mark the document missing for replacement. Only the last option returns it to Waiting. |
 | “Just check the total” | Answer with supporting rows and any limitations. | The upload and answer remain available. No client link, request or bookkeeping work is created. |
-| General upload for review or organisation | Identify likely client, document type, account and coverage from the contents. Explain conflicts with the filename or message. | Present the proposed details against the exact upload. The CA confirms or corrects them before the client receives the file. |
-| Upload within ABC's conversation | Use ABC as the default. Check for contradictory evidence. | If consistent, the CA confirms classification once without choosing ABC again. If inconsistent, stop and ask. Never silently transfer a client-scoped file. |
+| General upload for review or organisation | Identify likely client, document type, account and coverage from the contents. Explain conflicts with the filename or message. | Present the proposed details against the exact upload. The CA confirms or corrects them before filing under the client. Nothing is sent externally. |
+| Upload within ABC's conversation | Use ABC as the default. Check for contradictory evidence. | The upload may stay unfiled. If filing is requested, the CA confirms the proposed details. If inconsistent, stop and ask. Never silently transfer a client-scoped file. |
 | Unknown client, several plausible uploads or partial extraction | State what is uncertain. Offer the available evidence and ask one focused question. | Leave unresolved. The CA identifies the file or client, checks the original or supplies a better copy. Do not invent a client. |
 | Several files or clients | Assess each file separately. Summarise matches and exceptions together. | Allow confirmation of clear selections together. Ambiguous files stay unresolved. One client's evidence never satisfies another client's request. |
 | Exact repeat, corrected version or overlapping dates | Identify identical content. For changed content, compare versions and explain material differences. | Show the existing receipt for a repeat. The CA confirms a replacement. Preserve the earlier version and flag affected work for recheck. Overlap alone does not establish duplication. |
@@ -34,7 +49,7 @@ Preserve the original upload and its source. Distinguish **what the file covers*
 3. On confirmation, link the original once and mark the matching October request **Received**, or save a standalone receipt if none exists. Keep any November request open. If none exists, do not create one silently.
 4. Daa reports what was saved. For delegated October work, check the remaining evidence. Otherwise stop. The balance check of ₹90,000 + ₹30,000 − ₹20,000 = ₹1,00,000 does not establish ledger reconciliation.
 
-## From receipt to completed work
+## From receipt to completed work · target workflow
 
 | Trigger | Daa handles independently | What is saved and who acts next |
 |---|---|---|
@@ -46,9 +61,9 @@ Preserve the original upload and its source. Distinguish **what the file covers*
 
 ## What a status must tell the CA
 
-- **Needs a decision** means a named person must answer a specific question. A newly received file alone does not qualify.
-- **Waiting** means an explicit dependency exists. Identify what is missing, who owes it and when to revisit it.
+- **Needs you** lists pending plans, filing proposals, open file reviews and work submitted for review. A newly received file alone does not qualify.
+- **Waiting** lists explicit missing document requests. Identify what is missing, who owes it and when to revisit it.
 - **Received** means the document association was confirmed. **Processed** requires evidence that its intended processing was completed.
-- **Complete** applies to a particular task and period with its expected result. A confirmed file or approved entry alone cannot close a month.
+- **Done** lists completed work. Completion applies to a particular task and period with its expected result. A confirmed file or approved entry alone cannot close a month.
 
 These are meanings for the same underlying work, not requirements for separate screens. The CA and Daa should get the same answer about what is saved, what remains open and who acts next.

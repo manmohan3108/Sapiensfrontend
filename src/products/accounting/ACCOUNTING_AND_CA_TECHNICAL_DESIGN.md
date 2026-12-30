@@ -1,6 +1,6 @@
 # Accounting & CA technical design and UI/UX
 
-**Milestones 1–3 are deployed. The CRM and Team extension is implemented locally and awaits VM migration and manual verification. Proactive work and vouchers are planned.**
+See the [current feature and tool inventory](ACCOUNTING_AND_CA_ROADMAP.md#what-works-today). The designs below include future capabilities. Structured vouchers start at milestone 5.
 
 [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md) · [Ownership](#5-code-ownership) · [Client management](#7-milestone-2-design) · [Documents](#8-milestone-3) · [Skills and responsibilities](#9-milestone-4)
 
@@ -8,7 +8,7 @@ Sections 1–6 describe the linked conversations foundation. Section 7 covers th
 
 **Outcome** — A CA can manage 30 clients with one Sapien, find outstanding work in General, investigate it in a client conversation and return without losing a draft. All messages here are between the CA and Sapien. A client never receives a chat message.
 
-**Status** — Milestone 1 is deployed. Manual verification remains pending. General and the client chats share one Sapien's Awareness and Engram. The selected client and period guide reasoning. The firm owner can compare clients without switching threads. A file stays with its original upload destination. Deleting it does not erase historical messages, results or learned memories.
+**Conversation scope** — General and the client chats share one Sapien's Awareness and Engram. The selected client and period guide reasoning. The firm owner can compare clients without switching threads. A file stays with its original upload destination. Deleting it does not erase historical messages, results or learned memories.
 
 ## 1. Product boundaries
 
@@ -75,6 +75,7 @@ Sapien   The November statement for
 | Destination | Example URL |
 |---|---|
 | General | `/accounting` |
+| All files | `/accounting?view=Documents` |
 | Mobile directory | `/accounting?list=1` |
 | ABC chat | `/accounting?client=17&tab=Chat` |
 | Specific work item | `/accounting?client=17&tab=Work&month=2026-11&item=42` |
@@ -339,7 +340,7 @@ Use `accounting.py` and `views.py` for register reads and confirmed writes. Rech
 
 An optional `request_id` on the saved draft preselects a compatible missing document. The owner can change it or file separately. Confirming receipt leaves questions about completeness and individual entries open.
 
-Every filing requires owner confirmation. New evidence can revise the same pending suggestion. Opening the form loads the current suggestion with the document preview. Confirmation and dismissal check its version. Standalone General filings support client and work-month correction with receipt history. Changing the client never moves the original upload.
+Uploading against a specific missing request authorises the first eligible receipt through `confirm_document` with `automatic: true`. Other filings require owner confirmation. New evidence can revise the same pending suggestion. Opening the form loads the current suggestion with the document preview. Confirmation and dismissal check its version. Standalone General filings support client and work-month correction with receipt history. Changing the client never moves the original upload.
 
 **Register contract.** On the accounting PUT route, `preview_document` accepts the exact reference ID and source scope and returns selected excerpts, warnings and matching entry IDs without writing. `confirm_document` takes those identifiers, the chosen client, category, optional masked account, coverage and work period. Linking or replacing a request requires its ID and exact update timestamp. General files keep their original scope. A client upload can only be confirmed for that client.
 
@@ -380,7 +381,7 @@ Replace free text with a searchable **Assigned to** picker including Unassigned 
 
 ## 9. Milestone 4
 
-### CRM operations and permissions · proposed behaviour
+### CRM operations and permissions
 
 The CA and Sapien use one firm register. The CA is the signed-in owner. A staff assignment names the person responsible for work and grants no account access. The first release keeps confirmation with the CA.
 
@@ -388,21 +389,23 @@ The CA and Sapien use one firm register. The CA is the signed-in owner. A staff 
 |---|---|---|
 | Client and team | Save profiles, services, team members and assignments. | Read permitted records and propose client edits. Ask the CA to resolve an ambiguous assignment. |
 | Documents | Confirm, correct or dismiss a filing. Select the request it satisfies, if any. | Inspect evidence and propose a client, type, period and matching request. Explain conflicts. |
-| Work and requests | Create manually or edit and approve selected rows together. Assign responsibility. | Check existing work and receipts. Propose only the gaps with reasons. A service alone creates no work. |
-| Progress and decisions | Record progress, decide on submitted work and confirm outcomes. | Investigate, report evidence and ask a specific question when blocked. No direct status changes or self-approval in this phase. |
-| Recurring reviews | Choose scope and frequency, pause or cancel. | Recheck authorised records and report changes or blockers. No client contact, posting or filing authority follows from a review schedule. |
+| Work and requests | Create manually or edit and approve selected rows together. Assign responsibility. | Check existing work and receipts. Propose only the gaps with reasons. On explicit instruction, discard one duplicate pending proposal while retaining the matching one. A service alone creates no work. |
+| Progress and decisions | Submit results, return with feedback, approve and separately confirm completion. | Submit results against existing open work. No general status edits or self-approval. |
+| Recurring reviews | Set the weekly day and time in India, pause or cancel. | The CRM posts a missing-document summary in General through the shared queue. No client contact, posting or filing authority follows from a review schedule. |
+
+**Reviewing results.** Chat references open a read-only record preview. Work and Needs you open the item itself. Keep instructions separate from the submitted results, decisions needed and supporting files. The owner or Sapien can use `submit_work` on an Open task or compliance item. This saves a version and moves the item to In review. Returning it to Open records feedback. A revision preserves earlier submissions. Older reviews with no results must be reopened before submitting. Approval covers only the reviewed version. No posting, delivery or filing follows.
 
 **What the counts mean**
 
 - **Needs you** counts each pending work plan, pending document filing, open document concern and item submitted for review once. General shows firm decisions and the client view shows its own, filtered by period. Open tasks, deadlines and received files alone do not qualify.
 - **Received · Needs review** means the file was received and `document_review_open` flags a question about it. **Update document details** corrects the filing. **Approve without changes** closes the file review without another receipt. **Mark as missing** keeps the upload in history and returns the request to Waiting for a replacement. Historical review text alone never counts as an open review.
 - **Waiting** shows explicit outstanding requests. A promised file remains outstanding until received. Confirming a file against a request satisfies that request only.
-- **Done** shows completed work. Approval completes a task only when approval itself is the deliverable. Compliance approval alone does not prove filing.
+- **Done** shows completed work. Tasks and compliance items require explicit completion after approval. Compliance approval alone does not prove filing.
 - **Files** keeps received evidence and its history. **Work** keeps the task and outcome. Remove generic “Back to Missing” and “Mark processed” actions for linked receipts. Preserve existing receipts and historical statuses. Use the filing correction flow for wrong links.
 
 **Code ownership.** In `my-memory-keeper`, Accounting owns access, allowed transitions and confirmed writes in `product_experiences/accounting.py`, receipt rules in `accounting_files.py` and tool exposure in `chat_setup.py`. Manual and proposed work must pass the same validation. In `Sapiensfrontend`, `register.ts` carries the product data, `workGroups.ts` groups it, and the accounting views open the relevant record or review. Derive counts from the current records and pending reviews, never from chat text. Keep authorisation on the server.
 
-**Delivery order.** First correct the counts and receipt actions. Then add one draft-only `prepare_work_review` tool and one editable confirmation using the existing register. Validate this flow before adding recurring reviews. Start with existing accounting guidance. Skill installation is optional for this flow.
+**Receipt checks.** In `receipt_attention.py`, Accounting offers the confirmed request and current filing to the shared attention scheduler. The original request reason may describe a previous file. Awareness checks the current version using a content read or inspection, can fill explicit missing coverage dates and can report an issue in the internal client chat. A metadata overview alone is insufficient. A match ends silently. An inconclusive check gets one retry before an internal review notice. See the [workflow](ACCOUNTING_AND_CA_PRODUCT_BEHAVIOUR.md#who-acts-next).
 
 ### Accounting skills, work creation and recurring reviews
 
@@ -420,8 +423,8 @@ The CA and Sapien use one firm register. The CA is the signed-in owner. A staff 
 
 1. **Start in chat.** The CA can ask for a work plan in General or a client chat. Resolve one client and use the requested period if supplied. Ask only for missing information that affects the proposal. Saving a profile triggers no model call or register writes beyond the profile itself.
 2. **Read before proposing.** Accounting supplies the current client, services, accounts, work and confirmed evidence through workspace context and `read_register`. Page through relevant records, including finished work, before claiming something is missing. The product skill explains likely tasks and supporting documents by service. Respect firm instructions, combine overlapping needs across services and ask who will supply uncertain items. Never infer a missing file from a service alone.
-3. **Review once.** Chat and **Needs you** open the same editable plan from the register's `pending_work` list. **Later** keeps the original proposal. **Dismiss** removes it without creating work. **Approve plan** saves only the selected rows and resolves the entire proposal. Earlier chat-only proposals remain available through their original reply while its revision is current.
-4. **Save through Accounting.** Extend `register.ts` and the existing accounting PUT route with a confirmed selection of ordinary register items for one client. In `accounting.py`, recheck ownership, client, revision, current work and receipts under the existing firm lock. Reuse item validation and creation in one transaction. Reject a stale review and offer a refreshed proposal. Repeated confirmation must never duplicate work. Return the saved IDs and updated register. Show tasks as Open in Work and explicit document requests as Missing in Files. A proposal, dismissal or scheduled review alone creates neither.
+3. **Review once.** Chat and **Needs you** open the same editable plan from the register's `pending_work` list. Closing keeps the original proposal. Discarding removes it without creating work. Confirmation saves only the selected rows and resolves the entire proposal. Earlier chat-only proposals remain available through their original reply while its revision is current.
+4. **Save through Accounting.** Use `register.ts` and the existing accounting PUT route with a confirmed selection of ordinary register items for one client. In `accounting.py`, recheck ownership, client, revision, current work and receipts under the existing firm lock. Reuse item validation and creation in one transaction. Reject a stale review and offer a refreshed proposal. Repeated confirmation must never duplicate work. Return the saved IDs and updated register. Show tasks as Open in Work and explicit document requests as Missing in Files. A proposal, dismissal or scheduled review alone creates neither.
 
 Keep service rules and writes in Accounting. Shared engines need no knowledge of GST, bank accounts or register statuses. No separate task store, monthly setup, product scheduler or new engine.
 
@@ -429,8 +432,8 @@ Keep service rules and writes in Accounting. Shared engines need no knowledge of
 
 - **Skills.** `sapiens/engines/skill_engine/` exists but is not registered in `sapiens/orchestrator/setup.py`. Shared setup handles lifecycle and safe repeated installation. Accounting pack content and selection belong in `product_experiences/`. Keep the guidance free of client data and automatic recurring goals. Pausing a responsibility must work independently of skill activation.
 - **Timing.** Goal and Plan retain their own review decisions. The weekly list is a deterministic register summary. A versioned job runs on the shared queue, rechecks current records and schedules the next future occurrence. Missed weeks produce at most one catch-up. There is no per-client polling.
-- **Access.** Current accounting tools require an owner chat. A scheduled review needs a trusted, owner-authorised context derived from the saved responsibility. Shared runtime carries the identity and scope. Accounting rechecks current firm access and exposes only the permitted reads. Never fabricate a chat message or relax the existing chat guard. If permission or data is unavailable, skip the affected work and disclose incomplete coverage.
-- **Delivery.** Verify background delivery to the intended conversation before enabling recurring reviews. Recheck the current register before reporting. Reuse the scheduled occurrence identity to avoid duplicate updates on retry. Prefer one firm review with paged reads over separate model calls for each client. Skip empty reminders and measure cost before expanding frequency.
+- **Access.** General CRM tools require an owner chat. Automatic receipt checks have a separate, restricted tool set. A scheduled review needs a trusted, owner-authorised context derived from the saved responsibility. Shared runtime carries the identity and scope. Accounting rechecks current firm access and exposes only the permitted reads. Never fabricate a chat message or relax the existing chat guard. If permission or data is unavailable, skip the affected work and disclose incomplete coverage.
+- **Delivery.** For additional recurring reviews, verify delivery to the intended conversation. Recheck the current register before reporting. Reuse the scheduled occurrence identity to avoid duplicate updates on retry. Prefer one firm review with paged reads over separate model calls for each client. Skip empty reminders and measure cost before expanding frequency.
 
 ### ABC Electricals acceptance
 

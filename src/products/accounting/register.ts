@@ -36,13 +36,16 @@ export type FilePreview = {
 };
 type PreviewRequest = Upload & { action: 'preview_document'; section_id?: string };
 export type Receipt = Upload & FileFields & {
+  receipt_id?: number;
   review_issue?: string; check_incomplete?: boolean; rejected?: boolean;
   copy_key?: string | null;
   standalone?: boolean; filed_client_id?: number | null; filed_month?: string;
   name?: string; observed_at?: string; confirmed_at: string; status: 'ready' | 'partial' | 'unavailable';
 };
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
+type WorkResult = { summary: string; result: string; decision_needed: string; receipt_ids: number[] };
 export type Item = {
+  submissions?: (WorkResult & { by_sapien: boolean; submitted_at: string; feedback: string })[];
   document_review_open?: boolean;
   request_category?: string; request_last4?: string;
   member_id: number | null; receipts?: Receipt[];
@@ -80,7 +83,8 @@ export type Change =
   | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)
   | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string; work_month: string }
   | { action: 'dismiss_document_concern'; id: number; updated_at: string }
-  | { action: 'status'; id: number; status: string; updated_at: string };
+  | ({ action: 'submit_work'; id: number; updated_at: string } & WorkResult)
+  | { action: 'status'; id: number; status: string; updated_at: string; feedback?: string };
 
 export function loadRegister(id: string, signal: AbortSignal, change: PreviewRequest): Promise<FilePreview>;
 export function loadRegister(id: string, signal: AbortSignal, change?: Change): Promise<Register>;

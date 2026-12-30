@@ -8,7 +8,7 @@ import { useNavigationMemory } from '../../app/components/navigation/NavigationS
 import { draftScope } from '../../app/core/state/chatDraftStore';
 import { MAX_CHAT_ATTACHMENTS } from '../../app/core/services/documentService';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
-import { EntryDialog, type Editor } from './EntryDialog';
+import { AccountingDialog, EntryDialog, type Editor } from './EntryDialog';
 import { AccountingUpdates } from './AccountingUpdates';
 import { WorkOverview } from './WorkOverview';
 import { WorkReview } from './WorkReview';
@@ -75,6 +75,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     return last?.role === 'assistant' && !last.isLoading && last.workspaceScope?.startsWith('accounting') ? last : undefined;
   });
   const [editor, setEditor] = useState<Editor>();
+  const [citationId, setCitationId] = useState<number>();
   const [memberEditor, setMemberEditor] = useState<MemberEditor>();
   const [filterClient, setFilterClient] = useState('');
   const [filterMember, setFilterMember] = useState('');
@@ -177,7 +178,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
         select(change.id, change.kind === 'Document' ? 'Files' : ['Task','Compliance'].includes(change.kind) ? 'Work' : 'Details', change.work_month);
       } else if (itemId) closeRecord(change.action === 'edit' ? change.work_month : month);
     } catch (caught) {
-      if (change && (review || proposal || upload || memberEditor || editor || change.action === 'weekly_review') && !controller.signal.aborted) {
+      if (change && (review || proposal || upload || memberEditor || editor || itemId || change.action === 'weekly_review') && !controller.signal.aborted) {
         try {
           const current = await loadRegister(firm.id, controller.signal);
           if (!controller.signal.aborted) setRegister(current);
@@ -203,7 +204,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   const filesOpen = client ? tab === 'Files' : page === 'Documents';
   useEffect(() => { if (general || filesOpen) void update(); }, [general, filesOpen, client?.id]);
   useEffect(() => {
-    if (!register || !reviewReply || upload || editor || review || proposal || memberEditor) return;
+    if (!register || !reviewReply || upload || editor || itemId || review || proposal || memberEditor) return;
     // A review can be saved even if the reply omitted its action button.
     void update();
   }, [reviewReply?.id]);
@@ -283,7 +284,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   }
   const target = itemId ? items.find(i => String(i.id) === itemId && String(i.client_id) === route.get('client')
     && (!route.has('month') || i.work_month === route.get('month'))) : undefined;
-  const currentEditor = editor || target;
+  const currentEditor = typeof editor === 'object' ? items.find(row => row.id === editor.id) : editor || target;
+  const citation = items.find(row => row.id === citationId);
   const live = firm.activityUnavailableReason !== 'simulation_owned';
   const showUpdates = live && import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES === 'true';
   const besideChat = wide && live && !!client && !filesOpen && !chat;
@@ -362,7 +364,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       const item = items.find(i => i.id === id);
       return item && [names.get(item.client_id), item.work_month, item.title, item.status].filter(Boolean).join(' · ');
     },
-    openItem: id => { const item = items.find(i => i.id === id); if (item) openItem(item); },
+    openItem: id => setCitationId(id),
     actions,
   };
   const selected = typeof currentEditor === 'object' ? clients.find(c => c.id === currentEditor.client_id)
@@ -541,7 +543,17 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     {upload && <FileReview draft={upload} register={register} error={error} busy={busy}
       close={() => { setUpload(undefined); setError(''); }} save={update}
       refresh={refreshRequired ? () => void update() : undefined}/>}
-    {currentEditor && <EntryDialog add={addMember} editor={currentEditor} client={selected} month={month} register={register}
+    {citation && <AccountingDialog title={citation.title} busy={false} close={() => setCitationId(undefined)}>
+      <p>{[names.get(citation.client_id), citation.work_month && dateLabel(citation.work_month),
+        citation.kind, citation.status].filter(Boolean).join(' · ')}</p>
+      {citation.details && <p className="ca-details">{citation.details}</p>}
+      {citation.submissions?.[0] && <p>Latest submission · {citation.submissions[0].summary}</p>}
+      <footer><button onClick={() => setCitationId(undefined)}>Back to chat</button>
+        <button className="ca-primary" onClick={() => { setCitationId(undefined); openItem(citation); }}>
+          {citation.kind === 'Task' ? 'Manage task' : 'Open record'}</button></footer>
+    </AccountingDialog>}
+    {currentEditor && <EntryDialog key={typeof currentEditor === 'object' ? currentEditor.id + currentEditor.updated_at : currentEditor}
+      sapien={firm.name} add={addMember} editor={currentEditor} client={selected} month={month} register={register}
       reviewFile={file => { closeRecord(); reviewFile(file); }}
       close={() => closeRecord()}
       save={change => void update(change)} busy={busy} error={memberEditor ? '' : error}/>}

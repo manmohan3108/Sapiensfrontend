@@ -69,6 +69,23 @@
 .ca-dialog footer { margin-top:20px; justify-content:flex-end; }
 .ca-dialog p { margin:14px 0; }
 .ca-details { white-space:pre-wrap; }
+.ca-dialog.work-submission { width:min(740px,96vw); overflow-wrap:anywhere; }
+.work-submission summary { padding-block:12px; color:var(--sp-accent); cursor:pointer; }
+.work-submission details { border-top:1px solid var(--sp-line); }
+.work-submission .work-decision { padding:12px 16px; border-left:3px solid var(--sp-action); background:var(--sp-recessed); margin-block:16px; }
+.work-decision strong { display:block; margin-bottom:4px; }
+.work-submission .formatted-text { min-width:0; max-width:100%; }
+.work-submission .formatted-text table { overflow-wrap:normal; }
+.work-sources { display:grid; justify-items:start; gap:6px; padding-block:14px; border-top:1px solid var(--sp-line); }
+.work-sources .file-original { max-width:100%; white-space:normal; text-align:left; overflow-wrap:anywhere; }
+.work-submission .work-files { margin-top:16px; }
+.work-submission .work-files label { display:flex; align-items:center; gap:10px; min-height:44px; margin:0; }
+.work-submission .work-files input { flex:none; width:18px; height:18px; }
+.work-submission footer { padding-top:14px; border-top:1px solid var(--sp-line); }
+@media (max-width:540px) {
+  .ca-dialog.work-submission { padding:16px; max-height:94dvh; }
+  .work-submission footer button { width:100%; justify-content:center; }
+}
 .ca-dialog label { display:grid; gap:5px; margin-top:14px; }
 .ca-dialog :is(input,textarea,select) { width:100%; min-width:0; padding:10px; font-size:16px; }
 .ca-dialog fieldset { min-width:0; }

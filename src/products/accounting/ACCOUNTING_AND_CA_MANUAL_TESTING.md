@@ -6,15 +6,11 @@ Can a CA delegate a month of bookkeeping, supply records over several days and t
 
 [Product roadmap](ACCOUNTING_AND_CA_ROADMAP.md#abc-electricals-walkthrough) · [Manual release checks](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#6-manual-release-checks) · [Milestone 4 acceptance](ACCOUNTING_AND_CA_TECHNICAL_DESIGN.md#abc-electricals-acceptance)
 
-## Resume here
+## Using this scenario
 
-**Next action — observe October before sending anything.** On 27 Dec 2026 at 20:32 IST, the Goal Engine retry was still pending. Check step 01 after 21:01 IST or on the next session. No need to resend the edited instruction or reupload the CSV.
+The numbered steps below describe a fictional walkthrough from the beginning. For an existing client, start with the current register and skip completed steps. Do not resend an instruction or upload a file again just to recreate the sequence.
 
-**Next message — step 02, General, no attachment.** Skip it if a later reply has already settled classification.
-
-> The HDFC file I sent is for October. Please keep it with ABC Electricals’ October records.
-
-**Next new file — step 06, ABC chat.** Introduce November first at step 04. Then send the November purchase register alone. Use the equivalent fictional file from the original set if available. Only the first CSV has been verified on the VM.
+For the [November example](ACCOUNTING_AND_CA_ROADMAP.md#abc-electricals-walkthrough), compare the existing tasks with the answers already given in chat. Distinguish a clarified question from completed bookkeeping and a proposed journal from a posted entry. See [CRM priorities](ACCOUNTING_AND_CA_ROADMAP.md#crm-gaps-to-close-next) for the intended follow-through.
 
 November 2026 remains the primary close. October is a separate responsibility and a test of whether Daa can handle a correction. Do not reset either conversation.
 

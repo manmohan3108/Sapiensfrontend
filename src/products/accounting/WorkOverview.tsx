@@ -93,7 +93,9 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             const late = section.key !== 'done' && item.due && item.due < today;
             if (section.key === 'needs') {
               const file = item.kind === 'Document' ? item.receipts?.[0] : undefined;
-              const reason = file ? file.review_issue : item.details;
+              const submission = item.submissions?.[0];
+              const reason = file ? file.review_issue : submission?.decision_needed || submission?.summary ||
+                (item.status === 'In review' ? 'No results attached. Reopen to add the work.' : item.details);
               return <ReviewRow key={item.id} busy={busy} open={() => { close(); openItem(item); }}
                 title={file?.check_incomplete ? 'Automatic check incomplete' : item.title}
                 reason={file?.check_incomplete ? item.title : reason}

@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FileText, MessageCircle, X } from 'lucide-react';
 import { Original } from './WorkspaceRecords';
+import { WorkSubmission, type SubmissionMode } from './WorkSubmission';
 import { isLinkedReceipt } from './workGroups';
-import { assignment, memberLabel, MemberPicker } from './MemberPicker';
+import { assignment, MemberPicker } from './MemberPicker';
 import { dateLabel, type AddMember, type Change, type Client, type FileDraft, type Item, type Kind, type Member, type Register } from './register';
 
 export type Editor = Kind | Item;
@@ -11,8 +12,7 @@ const labels: Record<Kind, string> = {
   Record: 'Add accounting record', Communication: 'Log communication', Observation: 'Save observation',
 };
 const actions: Record<string, string> = {
-  Received: 'Mark received', Processed: 'Mark processed', 'In review': 'Submit for review',
-  Approved: 'Approve', Completed: 'Mark completed',
+  Received: 'Mark received', Processed: 'Mark processed',
 };
 
 export function AccountingDialog({ title, busy, close, children, className = '' }: {
@@ -33,7 +33,8 @@ export function AccountingDialog({ title, busy, close, children, className = '' 
   </dialog>;
 }
 
-export function EntryDialog({ editor, client, register, add, save, close, busy, error, month, reviewFile }: {
+export function EntryDialog({ editor, client, register, add, save, close, busy, error, month, reviewFile, sapien }: {
+  sapien: string;
   reviewFile: (file: FileDraft) => void;
   month?: string;
   editor: Editor; add: AddMember; client?: Client; register: Register; save: (change: Change) => void;
@@ -50,6 +51,8 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   const setAssignee = (member?: Member) => setChoice(member ?? null);
   const assignmentChanged = assignee?.id !== original?.id;
   const [editing, setEditing] = useState(false);
+  const [submissionMode, setSubmissionMode] = useState<SubmissionMode>('view');
+  const fixedPeriod = item && (item.receipts?.length || item.submissions?.length);
   const [kind, setKind] = useState<Kind>(typeof editor === 'string' ? editor : editor.kind);
   const stages = item ? register.stages[item.kind] : [];
   const index = item ? stages.indexOf(item.status) : -1;
@@ -125,19 +128,27 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       </footer>
     </AccountingDialog>;
   }
-  return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}>
+  const work = item && (item.kind === 'Task' || item.kind === 'Compliance');
+  const reviewing = work && item.status === 'In review';
+  return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}
+    className={work && !editing ? 'work-submission' : ''}>
     {item && !editing ? <>
-      <p>{client?.name} · {item.work_month || 'Unassigned period'} · {item.kind} · {item.status}</p>
-      {index >= 0 && index < stages.length - 1 ? <>
+      <p>{client?.name} · {item.work_month ? dateLabel(item.work_month) : 'Unassigned period'} · {item.kind} · {item.status}
+        {work && item.due && ' · Due ' + dateLabel(item.due)}</p>
+      {index >= 0 && index < stages.length - 1 && !reviewing && submissionMode === 'view' ? <>
         <MemberPicker team={team} value={assignee?.id ?? null} change={setAssignee} add={add}/>
         {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
           save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
-      </> : original && <p>Assigned to · {memberLabel(original)}</p>}
-      {item.details && <p className="ca-details">{item.details}</p>}
+      </> : original && <p>Assigned to · {original.name}</p>}
+      {item.details && (work && item.submissions?.length ?
+        <details><summary>Original instructions</summary><p className="ca-details">{item.details}</p></details> :
+        <p className="ca-details">{item.details}</p>)}
       {receipts}
+      {work && !assignmentChanged && <WorkSubmission item={item} register={register} sapien={sapien}
+        mode={submissionMode} setMode={setSubmissionMode}
+        busy={busy} save={save} edit={() => setEditing(true)}/>}
+      {!work && <>
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
-      {item.status === 'In review' && !checking && <p>Approval records your decision here. Nothing will be sent or filed.</p>}
-      {item.status === 'Approved' && <p>Mark complete only after the work is done. This updates the register only.</p>}
       {canReopen && !assignmentChanged && <footer>
         <button disabled={busy} onClick={reopen}>Mark as missing</button>
       </footer>}
@@ -147,17 +158,18 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
         }}>No longer needed</button>}
         {index === 0 && <button disabled={busy} onClick={() => setEditing(true)}>Edit entry</button>}
         {index > 0 && <button disabled={busy} onClick={() => changeStatus(stages[index - 1])}>
-          {item.status === 'In review' ? 'Return for changes' : 'Back to ' + stages[index - 1]}</button>}
+          Back to {stages[index - 1]}</button>}
         {stages[index + 1] && !(missing && item.receipts?.length) && <button className="ca-primary" disabled={busy} onClick={() => changeStatus(stages[index + 1])}>
           {actions[stages[index + 1]]}</button>}
       </footer>}
+      </>}
     </> : <form onSubmit={event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
       const read = (key: string) => String(fields.get(key) || '').trim();
       if (item) {
         save({ action: 'edit', id: item.id, updated_at: item.updated_at, title: read('title'), details: read('details'), due: read('due'),
-          work_month: item.receipts?.length ? item.work_month : read('work_month') });
+          work_month: fixedPeriod ? item.work_month : read('work_month') });
         return;
       }
       if (!selectedClient) return;
@@ -177,7 +189,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
           </select></label></>}
           <label>{kind === 'Document' ? 'Document and period' : 'Title'}<input name="title" defaultValue={item?.title} required maxLength={200}
             placeholder={kind === 'Document' ? 'e.g. April bank statement' : undefined} /></label>
-          {item?.receipts?.length ? <p>Linked file period · {item.work_month || 'Unassigned'}</p> :
+          {item && fixedPeriod ? <p>{item.submissions?.length ? 'Submitted work period' : 'Linked file period'} · {item.work_month ? dateLabel(item.work_month) : 'Unassigned'}</p> :
             <label>Work month (optional)<input type="month" name="work_month" defaultValue={item?.work_month ?? month ?? ''} /></label>}
           {register.stages[kind].length > 1 && <label>Due date{kind !== 'Compliance' && ' (optional)'}<input name="due" defaultValue={item?.due ?? ''} type="date" required={kind === 'Compliance'} /></label>}
           <label>Details (optional)<textarea name="details" defaultValue={item?.details} rows={4} maxLength={1500}
