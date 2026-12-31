@@ -1,5 +1,6 @@
 import { ChevronRight, Loader2 } from 'lucide-react';
-import { useCompanionUnread } from '../../hooks/useCompanionUnread';
+import { useContext } from 'react';
+import { BadgeCounts } from '../../hooks/useCompanionUnread';
 import { useSapienActivity } from '../../hooks/useSapienActivity';
 import type { SapienActivity, Sapiens } from '../../types/sapiensTypes';
 import { SapienActivityActions } from './SapienActivityControl';
@@ -9,9 +10,10 @@ export function CustomerSapienRow({ companion, individual, opening, disabled, er
   onOpen: () => void;
   onActivityChange: (id: string, activity: SapienActivity | null) => void;
 }) {
-  const { row, count } = useCompanionUnread(companion ? individual : undefined);
+  const { counts } = useContext(BadgeCounts);
+  const count = companion ? counts[individual.id] ?? 0 : 0;
   const unread = count >= 100 ? '99+' : String(count);
-  return <article ref={row} className="customer-sapien-row">
+  return <article className="customer-sapien-row">
     <button type="button" className="customer-sapien-open" disabled={disabled} onClick={onOpen}
       aria-label={`Open ${individual.name}, ID ${individual.id}${count ? ', ' + unread + ' unread' : ''}`} aria-busy={opening}>
       <span className="customer-sapien-avatar" aria-hidden="true">

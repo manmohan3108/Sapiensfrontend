@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useCompanionRead } from '../../hooks/useCompanionUnread';
 import { Close as PopoverClose, Trigger as PopoverTrigger } from '@radix-ui/react-popover';
 import { Popover, PopoverContent } from '../ui/popover';
@@ -700,7 +700,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     ? msgs.reduce((end, msg) => msg.recordedTimestamp && msg.sessionId === chatSessionId
       ? Math.max(end, (msg.latestPosition ?? -1) + 1) : end, 0)
     : undefined;
-  useCompanionRead(scrollRef, currentSapiens?.id, chatSessionId, readPosition);
+  useCompanionRead(scrollRef, chatSessionId, readPosition);
+  const notificationThread = useLocation().state?.notificationThread;
   const contentRef = useRef<HTMLDivElement>(null);
   const openedChat = useRef<string | null | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -798,7 +799,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         // Keep an explicitly opened conversation or an in-progress local message.
         const state = useSapiensStore.getState();
         if (!workspace && (state.chatSessionId || state.chatMessages.length)) return;
-        await loadChat(null, controller.signal, workspace?.scope);
+        await loadChat(companion ? notificationThread ?? null : null, controller.signal, workspace?.scope);
       } catch (error) {
         if (current()) setOpeningError((error as ApiError).message || 'Could not open the latest conversation. Please retry.');
       } finally {

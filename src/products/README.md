@@ -2,6 +2,21 @@
 
 The public Teaching AI preview lives at `/teaching`. Keep the stub out of the active experience registry until setup and storage are defined.
 
+## Companion notifications
+
+The directory and Home Screen badge share the signed-in account's unread
+counts from `/api/companion/unread`. Only viewing the bottom of a visible
+conversation acknowledges its displayed position. Counts refresh on return
+to the app, on a read or push, and once a minute while visible.
+
+On an iPhone, open Companion from the Home Screen over HTTPS and choose
+**My profile → Turn on notifications**. The earlier foreground badge preference
+does not opt anyone into push. The notification-only worker at
+`/companion-sw.js` uses scope `/companion/` and does not cache pages. Each push
+shows a generic notification and updates the badge on supported devices.
+Reads elsewhere update a closed device the next time a visible push arrives
+or the app opens. Turning off notifications or signing out removes the subscription.
+
 ## Ownership and dependency rules
 
 The app router composes products; it is not a product. Each product owns its

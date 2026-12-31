@@ -20,7 +20,8 @@ const root = '/companion/groups/';
 const home = '/companion/groups';
 type Summary = { id: number; name: string; owner: boolean };
 type Member = Summary & { relationship: string };
-type Group = Summary & { activity: string; legacy_defaults: boolean; members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null; previous_chat: number | null };
+type Group = Summary & { activity: string; legacy_defaults: boolean; members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null; previous_chat: number | null;
+  thread_id: string | null; read_position: number };
 type MemoryPage = { more: boolean; items: { id: string; text: string; time?: string }[] };
 
 function pastedInvitation(value: string) {
@@ -237,8 +238,8 @@ function Room({ id }: { id: string }) {
   const current = !history.length;
   const loaded = snapshot?.query === query;
   const scroll = useRef<HTMLDivElement>(null);
-  useCompanionRead(scroll, id, null, tab === 'Chat' && current && loaded && group
-    ? group.messages.at(-1)?.time ?? '' : undefined);
+  useCompanionRead(scroll, group?.thread_id ?? null, tab === 'Chat' && loaded && !before
+    ? group?.read_position : undefined);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   function openTab(next: typeof tab) {

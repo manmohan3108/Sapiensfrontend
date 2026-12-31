@@ -32,6 +32,7 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   if (invitation.test(requested)) return requested;
   const [path, query = ''] = requested.split('?');
   if (/^\/it\/setup\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)) return requested;
+  if (/^\/companion\/home\?open=[1-9]\d*&thread=[0-9a-f-]{36}$/.test(requested)) return requested;
   if (path === '/companion/home') return query === 'create=1' ? '/companion/home?create=1' : path;
   if (path === '/companion/profile') return path;
   if (path === '/companion/chat' || path === '/companion/open' || path === '/companion') return '/companion/open';

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { turnOffPush } from '../core/services/companionPush';
 import { authenticatedFetch, authSession, HttpError, parseAuthResponse, resourceSession } from '../core/auth/authSession';
 import { toast } from 'sonner';
 import { selectionStorage } from '../core/auth/selectionStorage';
@@ -181,6 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ...registered, profileSaveError };
   }, [complete]);
   const logout = useCallback(async () => {
+    await turnOffPush().catch(() => {});
     const refresh = authSession.tokens?.refresh;
     clearSession();
     setNotice('You have been signed out.');

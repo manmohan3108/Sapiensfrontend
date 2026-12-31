@@ -70,6 +70,20 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
   }, [requestedProduct]);
   useEffect(() => { void refresh(); }, [refresh]);
 
+  useEffect(() => {
+    const id = params.get('open');
+    const thread = params.get('thread');
+    if (!companion || loading || listError || !id || !thread || !/^[0-9a-f-]{36}$/.test(thread)) return;
+    const item = list.find(entry => entry.id === id);
+    if (!item) { setParams({}, { replace: true }); return; }
+    if (item.memberChat && !item.canManageSapien) {
+      navigate('/companion/groups/' + id, { replace: true });
+      return;
+    }
+    useSapiensStore.getState().setCurrentSapiens(item, true);
+    navigate('/companion/chat', { replace: true, state: { companionId: id, notificationThread: thread } });
+  }, [companion, loading, listError, list, params, navigate, setParams]);
+
   const updateActivity = useCallback((sapienId: string, activity: SapienActivity | null) => {
     const state = activity ?? { active: undefined, activityState: undefined, draining: undefined, chatAvailable: undefined, activityUnavailableReason: undefined };
     setList(items => items.map(item => item.id === sapienId ? { ...item, ...state } : item));
