@@ -8,8 +8,8 @@ export function isPhoto(name?: string) {
   return !!name && /\.(jpe?g|png|webp)$/i.test(name);
 }
 
-export function ChatPhoto({ file, reference, scope, name }: {
-  file?: File; reference?: string; scope?: string; name: string;
+export function ChatPhoto({ file, reference, scope, name, loadPhoto }: {
+  file?: File; reference?: string; scope?: string; name: string; loadPhoto?: (signal: AbortSignal) => Promise<Blob>;
 }) {
   const sapien = useSapiensStore(state => state.currentSapiens?.id);
   const holder = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export function ChatPhoto({ file, reference, scope, name }: {
     setOpen(false);
     const load = async () => {
       try {
-        const blob = file ?? (sapien && reference
+        const blob = file ?? (loadPhoto ? await loadPhoto(controller.signal) : sapien && reference
           ? await downloadDocument(sapien, reference, controller.signal, scope) : undefined);
         if (controller.signal.aborted) return;
         if (!blob || !/^image\/(jpeg|png|webp)$/i.test(blob.type)) return setFailed(true);
@@ -51,7 +51,7 @@ export function ChatPhoto({ file, reference, scope, name }: {
       observer?.disconnect();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [file, reference, sapien, scope]);
+  }, [file, reference, sapien, scope, loadPhoto]);
 
   return <div ref={holder} className="min-w-0 max-w-full">
     {failed ? <span className="break-words text-sm">{name} · Preview unavailable</span>

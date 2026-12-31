@@ -1,13 +1,17 @@
 import { useSapiensStore } from "../../../app/core/state/sapiensStore";
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BookOpen, History, Menu, Users } from 'lucide-react';
 import { invitationCode } from '../../../app/core/auth/navigation';
 import { apiClient } from '../../../app/core/api/apiClient';
 import { directoryPath } from '../../registry';
 import { memory } from '../manifest';
 import { ChatRefresh } from '../../../app/components/navigation/ChatRefresh';
-import { GroupChat, type Message } from './GroupChat';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../app/components/ui/dialog';
+import { SapiensPresence } from '../../../app/components/customer/SapiensPresence';
+import { useCompanionViewport } from '../useCompanionViewport';
+import '../../../styles/companion.css';
+import { GroupComposer, GroupMessages, type Message } from './GroupChat';
 import '../../../styles/science-product-theme.css';
 import '../../../styles/companion-groups.css';
 
@@ -80,7 +84,7 @@ function JoinCompanion() {
       <label>Invitation link or code<input required name="invitation" placeholder="Paste your link or code" maxLength={2048} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
       <button className="cg-primary">Review invitation</button>
     </form> : !name ? <p role="status">Checking invitation…</p> : <>
-      <p>Everyone in this group can read past and future chats, files and memories, including what you share. Join only if you trust the sender.</p>
+      <p>This is one shared chat. All members can read past and future conversations, files and memories, including yours. Join only if you trust the sender.</p>
       <form onSubmit={submit}>
         <label>Your display name<input required name="display_name" maxLength={80} /></label>
         <label>Relationship or role (optional)<input name="relationship" maxLength={100} placeholder="For example, Priya’s father" /></label>
@@ -152,10 +156,11 @@ function Members({ group, refresh, initialCode }: { group: Group; refresh: () =>
     finally { setBusy(false); }
   }
   return <section>
+    {!group.owner && <p>Everyone here can see the full chat history, files and memories.</p>}
     {group.owner && <>
       {(group.activity !== "active" || group.legacy_defaults) && <button disabled={busy} onClick={() => void change("activate")}>{group.legacy_defaults ? "Activate background thinking and follow-ups" : "Activate Companion"}</button>}
       {code && group.invited && <InvitationActions key={code} code={code} name={group.name} />}
-      <small>Members can read all past and future chats, files and memories. Replies may include profile details. With guests, the companion can use public tools and fresh browser sessions but loses access to saved accounts.</small>
+      <small>New members can read all chats, files and memories, even from before they joined. Replies may include profile details. With guests, the companion can use public tools and fresh browser sessions but loses access to saved accounts.</small>
       {!code && <p>{group.invited ? 'Replacing the invitation disables the previous link and code.' : 'Create a one-use link valid for 24 hours. Nothing is sent automatically.'}</p>}
       <nav>
         {!code && <button className="cg-primary" disabled={busy} onClick={() => void change("invite")}>{group.invited ? "Replace invitation" : "Create invitation"}</button>}
@@ -163,6 +168,7 @@ function Members({ group, refresh, initialCode }: { group: Group; refresh: () =>
       </nav>
     </>}
     {notice && <p role="status">{notice}</p>}
+    <h3 className="font-semibold">Members ({group.members.length})</h3>
     {group.members.map(member => <div className="cg-row" key={member.id}>
       <strong>{member.name}{member.id === group.me && ' (you)'}<small>{member.relationship}</small></strong>
       {member.owner ? 'Owner' : group.owner && <button disabled={busy} onClick={() => {
@@ -201,90 +207,163 @@ function Memories({ path }: { path: string }) {
   </section>;
 }
 
+type HistoryPage = { before: string; archive: number | null };
+
 function Room({ id }: { id: string }) {
+  useCompanionViewport();
   const path = root + id;
   const location = useLocation();
   const navigate = useNavigate();
   const [initialCode] = useState<string>(location.state?.inviteCode || '');
-  const [tab, setTab] = useState(initialCode || location.state?.members ? 'Members' : 'Chat');
+  const [tab, setTab] = useState<'Chat' | 'Members' | 'Memories'>(initialCode || location.state?.members ? 'Members' : 'Chat');
   useEffect(() => {
     const store = useSapiensStore.getState();
     if (location.state?.inviteCode && store.currentSapiens?.id === id) store.setCurrentSapiens(null);
     if (location.state?.inviteCode || location.state?.members) navigate(location.pathname, { replace: true, state: null });
   }, [id, location, navigate]);
-  const [group, setGroup] = useState<Group>();
+  const [menu, setMenu] = useState(false);
+  const [snapshot, setSnapshot] = useState<{ group: Group; query: string }>();
+  const group = snapshot?.group;
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision(value => value + 1);
-  const [before, setBefore] = useState('');
-  const [archive, setArchive] = useState<number | null>(null);
+  const [history, setHistory] = useState<HistoryPage[]>([]);
+  const { before = '', archive = null } = history[history.length - 1] ?? {};
+  const params = new URLSearchParams();
+  if (before) params.set('before', before);
+  if (archive !== null) params.set('archive', String(archive));
+  const query = params.toString();
+  const current = !history.length;
+  const loaded = snapshot?.query === query;
   const scroll = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  function openTab(next: typeof tab) {
+    if (next === 'Chat') stick.current = true;
+    setMenu(false);
+    setTab(next);
+  }
+  function showPages(pages: HistoryPage[]) {
+    setHistory(pages);
+    openTab('Chat');
+  }
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
     async function load() {
       try {
-        const params = new URLSearchParams();
-        if (before) params.set('before', before);
-        if (archive !== null) params.set('archive', String(archive));
-        const { data } = await apiClient.get<Group>(path + '?' + params.toString(), { signal: controller.signal });
+        const { data } = await apiClient.get<Group>(path + '?' + query, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (String(data.id) !== id) throw new Error('Group changed');
-        setGroup(data);
+        setSnapshot({ group: data, query });
         setError('');
       } catch (reason) {
         if (controller.signal.aborted) return;
         if ([401, 403, 404].includes((reason as { status?: number }).status ?? 0)) {
-          setGroup(undefined);
+          setSnapshot(undefined);
           setError('You no longer have access to this companion.');
           return;
         }
         setError('Unable to refresh. Trying again…');
       }
-      timer = window.setTimeout(load, tab === 'Chat' && !before && archive === null ? 4000 : 15000);
+      timer = window.setTimeout(load, tab === 'Chat' && current ? 4000 : 15000);
     }
     void load();
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [path, revision, tab, id, before, archive]);
-  useEffect(() => {
-    if (tab === 'Chat' && stick.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [group, tab]);
+  }, [path, revision, tab, id, query, current]);
+
+  useLayoutEffect(() => {
+    const viewport = scroll.current;
+    if (!viewport || !content.current || !loaded || tab !== 'Chat') return;
+    const align = () => {
+      if (stick.current) viewport.scrollTop = viewport.scrollHeight;
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(viewport);
+    observer.observe(content.current);
+    return () => observer.disconnect();
+  }, [loaded, tab, query]);
+
+  if (!group) return <div className="companion-state">
+    <Link to={directoryPath(memory)}>← Your companions</Link>
+    {error ? <p role="alert">{error}</p> : <p role="status">Opening shared chat…</p>}
+  </div>;
+
+  const earlier = group.before ? { before: group.before, archive }
+    : group.previous_chat !== null ? { before: '', archive: group.previous_chat } : null;
+  const memberLabel = group.owner ? 'Members & sharing' : 'Members';
+  const count = group.members.length;
   return <>
-    <div className="flex items-center justify-between">
-      <Link to={directoryPath(memory)}><ArrowLeft size={18} /> Your companions</Link>
-      {group && tab === 'Chat' && <ChatRefresh />}
-    </div>
+    <header className="cg-header">
+      <Link to={directoryPath(memory)} aria-label="Your companions"><ArrowLeft size={20} /></Link>
+      <button className="cg-identity" onClick={() => openTab('Members')} aria-label={group.name + ', shared companion, ' + count + ' members. View members'}>
+        <SapiensPresence tone="orange" size={34} />
+        <span><strong>{group.name}</strong><small>Shared companion · {count} {count === 1 ? 'member' : 'members'}</small></span>
+      </button>
+      <ChatRefresh />
+      <Dialog open={menu} onOpenChange={setMenu}>
+        <DialogTrigger aria-label="Shared chat menu"><Menu size={21} /></DialogTrigger>
+        <DialogContent className="cg-menu product-surface science-product-theme product-dialog">
+          <DialogTitle>{group.name}</DialogTitle>
+          <DialogDescription>Everyone here can read all chats, files and memories, including those from before they joined.</DialogDescription>
+          <button onClick={() => openTab('Members')}><Users />{memberLabel}</button>
+          <button onClick={() => openTab('Memories')}><BookOpen />Shared memories</button>
+          {current && <button disabled={!loaded || !earlier} onClick={() => earlier && showPages([earlier])}>
+            <History />{loaded && !earlier ? 'No earlier conversations' : 'Conversation history'}
+          </button>}
+          {(!current || tab !== 'Chat') && <button onClick={() => showPages([])}><ArrowLeft />Back to current chat</button>}
+        </DialogContent>
+      </Dialog>
+    </header>
     {error && <p role="alert">{error}</p>}
-    {!group ? !error && <p role="status">Opening group…</p> : <>
-      <h1>{group.name}</h1>
-      <p>{group.members.length === 1 ? "Only you" : group.members.length + " members"} · {group.activity}</p>
-      <nav aria-label="Group">{['Chat', 'Members', 'Memories'].map(label =>
-        <button key={label} aria-pressed={tab === label} onClick={() => { stick.current = true; scroll.current?.scrollTo(0, 0); setTab(label); }}>{label === "Members" && group.owner ? "Members & invite" : label}</button>)}</nav>
-      <div className="cg-scroll" ref={scroll} onScroll={event => {
-        const el = event.currentTarget;
-        stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-      }}>
-        <div hidden={tab !== "Members"}><Members initialCode={initialCode} group={group} refresh={refresh} /></div>
-        {tab === 'Memories' && <Memories path={path} />}
-        <div hidden={tab !== 'Chat'}>
-          <nav>{group.before && <button onClick={() => { stick.current = true; setBefore(group.before!); }}>Earlier messages</button>}
-            {group.previous_chat != null && <button onClick={() => { stick.current = true; setArchive(group.previous_chat); setBefore(''); }}>Previous conversation</button>}
-            {(before || archive !== null) && <button onClick={() => { stick.current = true; setArchive(null); setBefore(''); }}>Latest messages</button>}</nav>
-          {archive !== null && <p>Earlier conversation · Read only</p>}
-          <GroupChat path={path} id={id} messages={group.messages} older={!!before || archive !== null || tab !== 'Chat'}
-            refreshFailed={!!error} refresh={() => { stick.current = true; refresh(); }} />
+    {tab !== 'Chat' && <button className="cg-return" onClick={() => openTab('Chat')}>
+      <ArrowLeft size={18} />{current ? 'Back to current chat' : 'Back to history'}
+    </button>}
+    <div className="cg-page cg-details" hidden={tab !== 'Members'}>
+      <h2>{memberLabel}</h2>
+      <Members initialCode={initialCode} group={group} refresh={refresh} />
+    </div>
+    {tab === 'Memories' && <div className="cg-page cg-details">
+      <h2>Shared memories</h2>
+      <Memories path={path} />
+    </div>}
+    {tab === 'Chat' && <>
+      {!current && <button className="cg-return" onClick={() => showPages([])}>
+        <ArrowLeft size={18} />Back to current chat
+      </button>}
+      <div className="companion-thread relative flex min-h-0 flex-1 flex-col">
+        <div ref={scroll} key={query} className="workspace-scrollbar overflow-y-auto" onScroll={event => {
+          const el = event.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}>
+          <div ref={content}>
+            {!loaded ? <p role="status">{error ? 'Waiting to reconnect…' : 'Loading messages…'}</p> : <>
+              {earlier && (!current || group.before) && <button className="cg-history" onClick={() => showPages([...history, earlier])}>
+                {group.before ? 'Earlier messages' : 'Previous conversation'}
+              </button>}
+              <GroupMessages path={path} name={group.name} messages={group.messages} live={current && !error} />
+            </>}
+          </div>
         </div>
       </div>
+      {current && loaded && <GroupComposer path={path} id={id} refresh={() => { stick.current = true; refresh(); }} />}
+      {!current && <footer className="cg-history-bar">
+        <span>History · Read only</span>
+        {history.length > 1 && <button onClick={() => showPages(history.slice(0, -1))}>Newer messages →</button>}
+      </footer>}
     </>}
   </>;
 }
 
 export function GroupPage() {
   const { groupId } = useParams();
+  if (groupId && /^[1-9]\d*$/.test(groupId)) return <main className="product-surface science-product-theme companion-shell cg-shared">
+    <div className="cg-room workspace-conversation"><Room key={groupId} id={groupId} /></div>
+  </main>;
   return <main className="product-surface science-product-theme cg-page">
-    <div className={groupId ? 'cg-room' : 'cg-directory'}>
-      {!groupId ? <JoinCompanion /> : /^[1-9]\d*$/.test(groupId) ? <Room key={groupId} id={groupId} /> : <Link to={directoryPath(memory)}>Your companions</Link>}
+    <div className="cg-directory">
+      {!groupId ? <JoinCompanion /> : <Link to={directoryPath(memory)}>Your companions</Link>}
     </div>
   </main>;
 }

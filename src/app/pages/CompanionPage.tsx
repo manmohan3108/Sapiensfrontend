@@ -1,3 +1,4 @@
+import { useCompanionViewport } from '../../products/memory/useCompanionViewport';
 import { WhatsAppNumber } from '../../products/memory/WhatsAppNumber';
 import { useSearchParams } from 'react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -81,38 +82,7 @@ function CompanionMemories({ sapienId, onRequest, onClose }: {
 function CompanionView({ sapien }: { sapien: Sapiens }) {
   const { id: sapienId, name } = sapien;
   const { refresh } = useSapienActivity(sapien, true);
-  useEffect(() => {
-    // Phone keyboards can shrink the visible viewport without changing 100dvh.
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const style = document.documentElement.style;
-    let frame = 0;
-    const sync = () => {
-      frame = 0;
-      if (viewport.scale !== 1 || viewport.height <= 0) return;
-      // iOS can pan the visible area as well as shrink it during keyboard focus.
-      const top = Math.max(0, viewport.offsetTop);
-      style.setProperty('--companion-top', top + 'px');
-      style.setProperty('--companion-height', viewport.height + 'px');
-      style.setProperty('--companion-bottom', Math.max(0, window.innerHeight - viewport.height - top) + 'px');
-    };
-    const resize = () => {
-      if (!frame) frame = requestAnimationFrame(sync);
-    };
-    sync();
-    window.addEventListener('resize', resize);
-    viewport.addEventListener('resize', resize);
-    viewport.addEventListener('scroll', resize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', resize);
-      viewport.removeEventListener('resize', resize);
-      viewport.removeEventListener('scroll', resize);
-      style.removeProperty('--companion-top');
-      style.removeProperty('--companion-height');
-      style.removeProperty('--companion-bottom');
-    };
-  }, []);
+  useCompanionViewport();
   useEffect(() => {
     const visible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', visible);
