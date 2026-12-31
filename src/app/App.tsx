@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { CompanionBadgeProvider } from './components/customer/CompanionBadge';
 import { PresentationProvider } from './contexts/PresentationContext';
 import { RouterProvider } from 'react-router';
 import { RateLimitNotice } from './components/RateLimitNotice';
@@ -34,7 +35,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <PresentationProvider><NavigationStateProvider><RouterProvider router={router} /></NavigationStateProvider></PresentationProvider>
+        <CompanionBadgeProvider>
+          <PresentationProvider><NavigationStateProvider><RouterProvider router={router} /></NavigationStateProvider></PresentationProvider>
+        </CompanionBadgeProvider>
         <Toaster richColors position="bottom-right" closeButton />
         <BackendUnavailableScreen />
         <RateLimitNotice />

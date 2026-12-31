@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import { apiClient } from '../core/api/apiClient';
 import { sapiensService } from '../core/services/sapiensService';
 import { useAuth } from '../contexts/AuthContext';
 import type { Sapiens } from '../types/sapiensTypes';
 
-function readKey(user: string, id: string, group: boolean) {
+export const BadgeCounts = createContext<Record<string, number>>({});
+
+export function companionCount(id: string, group: boolean, key: string, signal: AbortSignal) {
+  return (group ? groupCount : privateCount)(id, key, signal);
+}
+
+export function readKey(user: string, id: string, group: boolean) {
   return `companion.read.v1:${user}:${id}:${group ? 'group' : 'private'}`;
 }
 
@@ -70,8 +76,9 @@ export function useCompanionUnread(item: Sapiens | undefined) {
   const id = item?.id;
   const group = !!item?.memberChat;
   const key = user && id ? readKey(user.user_id, id, group) : '';
+  const sharedCount = useContext(BadgeCounts)[key];
   useEffect(() => {
-    if (!key || !id || !row.current) return;
+    if (!key || !id || !row.current || sharedCount !== undefined) return;
     let visible = false;
     let timer: number | undefined;
     let request: AbortController | undefined;
@@ -82,7 +89,7 @@ export function useCompanionUnread(item: Sapiens | undefined) {
       const controller = new AbortController();
       request = controller;
       try {
-        const count = await (group ? groupCount : privateCount)(id, key, controller.signal);
+        const count = await companionCount(id, group, key, controller.signal);
         if (!controller.signal.aborted) setResult({ key, count });
       } catch { /* Keep the last count when storage or the network is unavailable. */ }
       if (!controller.signal.aborted) timer = window.setTimeout(refresh, 60000);
@@ -108,8 +115,8 @@ export function useCompanionUnread(item: Sapiens | undefined) {
       window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [key, id, group]);
-  return { row, count: result.key === key ? result.count : 0 };
+  }, [key, id, group, sharedCount]);
+  return { row, count: sharedCount ?? (result.key === key ? result.count : 0) };
 }
 
 export function useCompanionRead(viewport: RefObject<HTMLDivElement | null>, id: string | undefined,
@@ -125,11 +132,14 @@ export function useCompanionRead(viewport: RefObject<HTMLDivElement | null>, id:
         if (thread && typeof cursor === 'number') {
           const name = key + ':' + thread;
           const saved = localStorage.getItem(name);
-          if (saved === null || cursor > Number(saved)) localStorage.setItem(name, String(cursor));
+          if (saved !== null && cursor <= Number(saved)) return;
+          localStorage.setItem(name, String(cursor));
         } else if (typeof cursor === 'string') {
           const saved = localStorage.getItem(key);
-          if (saved === null || cursor > saved) localStorage.setItem(key, cursor);
-        }
+          if (saved !== null && cursor <= saved) return;
+          localStorage.setItem(key, cursor);
+        } else return;
+        window.dispatchEvent(new Event('companion-read'));
       } catch { /* Private browsing may block storage. */ }
     };
     mark();

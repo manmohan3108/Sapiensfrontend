@@ -1,4 +1,5 @@
 import { PublicConnectionValue } from '../components/connections/ConnectionGuidance';
+import { CompanionBadgeSetting } from '../components/customer/CompanionBadge';
 import { authDestination } from '../core/auth/navigation';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -68,6 +69,7 @@ export function ProfilePage({ companion = false }: { companion?: boolean }) {
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">Profile saved.</p>}
       </form>
+      {companion && <CompanionBadgeSetting />}
     </div>
   </main>;
 }
