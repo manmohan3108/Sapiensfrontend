@@ -9,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Plus, Search, X } from 'lucide-react';
 import { SapiensHomeHeader } from '../components/customer/SapiensHomeHeader';
+import { CompanionBadgeSetting } from '../components/customer/CompanionBadge';
 import { useRememberedState } from '../components/navigation/NavigationState';
 import { CustomerSapienRow } from '../components/customer/CustomerSapienRow';
 import { SapiensEmptyState } from '../components/customer/SapiensEmptyState';
@@ -149,6 +150,7 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
         <Link className="inline-flex min-h-11 items-center" to="/companion/profile">My profile</Link>
         <button className="min-h-11" type="button" onClick={() => void logout()}>Sign out</button>
       </header>}
+      {companionDirectory && !dialogOpen && !params.has('open') && <CompanionBadgeSetting prompt />}
       {openError && !dialogOpen && !filtered.some(item => item.id === openError.id) && (
         <div className="customer-notice" role="alert">
           <p>{openError.message}</p>

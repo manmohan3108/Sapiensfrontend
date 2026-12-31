@@ -1,45 +1,26 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../core/api/apiClient';
-import { prepareWorker, pushEnabled, pushSupported, syncPush, turnOffPush, turnOnPush } from '../../core/services/companionPush';
+import { dismissPush, prepareWorker, pushChoice, pushEnabled, pushSupported, syncPush, turnOffPush, turnOnPush } from '../../core/services/companionPush';
 import { BadgeCounts, INBOX_CHANGED, type Inbox } from '../../hooks/useCompanionUnread';
 
-const installed = (window.matchMedia('(display-mode: standalone)').matches
-  || (navigator as Navigator & { standalone?: boolean }).standalone === true)
-  && typeof navigator.setAppBadge === 'function' && typeof navigator.clearAppBadge === 'function'
-  && typeof Notification !== 'undefined' && typeof Notification.requestPermission === 'function';
-
-function preference(user: string) {
-  return 'companion.badge.v1:' + user;
-}
-
-function enabled(user: string) {
-  try {
-    return Notification.permission === 'granted' && localStorage.getItem(preference(user)) === 'on';
-  } catch { return false; }
-}
-
-export function CompanionBadgeSetting() {
+export function CompanionBadgeSetting({ prompt = false }: { prompt?: boolean }) {
   const { user } = useAuth();
-  return user ? <BadgeSetting key={user.user_id} user={user.user_id} /> : null;
+  return user ? <NotificationSetting key={user.user_id} user={user.user_id} prompt={prompt} /> : null;
 }
 
-function BadgeSetting({ user }: { user: string }) {
+function NotificationSetting({ user, prompt }: { user: string; prompt: boolean }) {
   const { publicKey } = useContext(BadgeCounts);
   const [worker, setWorker] = useState<ServiceWorkerRegistration>();
-  const [push, setPush] = useState(() => pushEnabled(user));
-  const [badge, setBadge] = useState(() => installed && enabled(user));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [, refresh] = useState(0);
+  const push = pushEnabled(user);
+  const blocked = pushSupported && Notification.permission === 'denied';
+  const offer = pushSupported && !!publicKey && !blocked && !pushChoice(user);
+
   useEffect(() => {
-    if (!pushSupported || !publicKey) return;
-    prepareWorker().then(setWorker).catch(() => setError('Could not prepare notifications. Reopen Companion and try again.'));
-  }, [publicKey]);
-  useEffect(() => {
-    const sync = () => {
-      setPush(pushEnabled(user));
-      setBadge(installed && enabled(user));
-    };
+    const sync = () => refresh(value => value + 1);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('storage', sync);
     window.addEventListener(INBOX_CHANGED, sync);
@@ -48,45 +29,58 @@ function BadgeSetting({ user }: { user: string }) {
       window.removeEventListener('storage', sync);
       window.removeEventListener(INBOX_CHANGED, sync);
     };
-  }, [user]);
+  }, []);
 
-  async function toggle(kind: 'push' | 'badge') {
+  useEffect(() => {
+    if (!pushSupported || !publicKey || push || blocked || (prompt && !offer)) return;
+    prepareWorker().then(setWorker).catch(() => setError('Could not prepare notifications. Reopen Companion and try again.'));
+  }, [publicKey, prompt, offer, push, blocked]);
+
+  async function toggle() {
     setBusy(true);
     setError('');
     try {
-      if (kind === 'push') {
-        if (push) await turnOffPush();
-        else if (worker) await turnOnPush(worker, user, publicKey);
-      } else {
-        if (!badge && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
-          setError('Allow notifications and badges in Settings, then try again.');
-          return;
-        }
-        localStorage.setItem(preference(user), badge ? 'off' : 'on');
+      if (push) await turnOffPush(user);
+      else if (worker) {
+        if (prompt) dismissPush(user);
+        await turnOnPush(worker, user, publicKey);
       }
       window.dispatchEvent(new Event(INBOX_CHANGED));
     } catch {
-      setError(Notification.permission === 'denied' ? 'Allow notifications in Settings, then try again.'
+      setError(Notification.permission === 'denied' ? 'Allow notifications for Companion in your device settings.'
+        : Notification.permission !== 'granted' ? 'Notifications are off. You can change this in My profile.'
         : 'Could not update notifications. Check your connection and try again.');
     } finally { setBusy(false); }
+  }
+
+  if (prompt) {
+    if (push || (!offer && !busy && !error)) return null;
+    if (!worker && !error) return null;
+    return <section className="customer-notice" aria-label="Message notifications">
+      <strong>Get notified about new messages?</strong>
+      <p>See alerts and an unread count on your Home Screen even when Companion is closed. Message text stays private.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap items-center gap-x-4">
+        {!error && <button type="button" className="customer-primary" disabled={busy} onClick={toggle}>Turn on notifications</button>}
+        <button type="button" className="min-h-11" disabled={busy} onClick={() => {
+          if (!pushChoice(user)) dismissPush(user);
+          setError('');
+          refresh(value => value + 1);
+        }}>{error ? 'Close' : 'No thanks'}</button>
+      </div>
+    </section>;
   }
 
   return <section className="mt-8 border-t pt-5" aria-label="Message notifications">
     <h2 className="text-lg font-semibold">Message notifications</h2>
     {!pushSupported ? <p>On iPhone, add Companion to your Home Screen and open it there to enable notifications.</p>
+      : blocked ? <p>Allow notifications for Companion in your device settings.</p>
       : <>
-        <p>Get notified on this device when a companion or group member sends a message, even with the app closed. Message text stays private.</p>
-        {push || publicKey ? <button type="button" disabled={busy || (!push && !worker)} onClick={() => toggle('push')}>
+        <p>Get alerts and an unread count on this device, even when Companion is closed.</p>
+        {push || publicKey ? <button type="button" className="min-h-11" disabled={busy || (!push && !worker)} onClick={toggle}>
           {push ? 'Turn off notifications' : 'Turn on notifications'}
         </button> : <p role="status">Push notifications are currently unavailable.</p>}
       </>}
-    {installed && <>
-      <h2 className="mt-6 text-lg font-semibold">Home Screen badge</h2>
-      {push ? <p>Notifications include the unread count. You can hide the badge in device settings.</p> : <>
-        <p>Show the unread count without message alerts. This updates while Companion is open.</p>
-        <button type="button" disabled={busy} onClick={() => toggle('badge')}>{badge ? 'Turn off badge' : 'Turn on badge'}</button>
-      </>}
-    </>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }
@@ -103,13 +97,15 @@ export function CompanionBadgeProvider({ active, children }: { active: boolean; 
     if (!account) {
       setSnapshot(undefined);
       void turnOffPush().catch(() => {});
-      if (installed) void navigator.clearAppBadge().catch(() => {});
+      if (typeof navigator.clearAppBadge === 'function') void navigator.clearAppBadge().catch(() => {});
       return;
     }
     if (!active) return;
     let disposed = false;
     let timer: number | undefined;
     let request: AbortController | undefined;
+    let maintain = true;
+    let syncing = false;
     async function refresh() {
       window.clearTimeout(timer);
       request?.abort();
@@ -120,9 +116,18 @@ export function CompanionBadgeProvider({ active, children }: { active: boolean; 
         const { data } = await apiClient.get<Inbox>('/companion/unread', { signal: controller.signal });
         if (controller.signal.aborted) return;
         setSnapshot({ account, inbox: data });
-        if (installed) {
+        if (maintain && !syncing && data.publicKey) {
+          syncing = true;
+          maintain = false;
+          const previous = pushEnabled(account);
+          void syncPush(account, data.publicKey).catch(() => { maintain = true; }).finally(() => {
+            syncing = false;
+            if (!disposed && previous !== pushEnabled(account)) window.dispatchEvent(new Event(INBOX_CHANGED));
+          });
+        }
+        if (typeof navigator.setAppBadge === 'function') {
           const total = Object.values(data.counts).reduce((sum, count) => sum + count, 0);
-          if (total && (enabled(account) || pushEnabled(account))) await navigator.setAppBadge(total);
+          if (total && pushEnabled(account)) await navigator.setAppBadge(total);
           else await navigator.clearAppBadge();
         }
       } catch { /* Retain the last known count until a successful refresh. */ }
@@ -130,21 +135,22 @@ export function CompanionBadgeProvider({ active, children }: { active: boolean; 
     }
     const onPush = (event: MessageEvent) => { if (event.data === INBOX_CHANGED) void refresh(); };
     void refresh();
-    void syncPush(account).then(changed => {
-      if (changed && !disposed) window.dispatchEvent(new Event(INBOX_CHANGED));
-    }).catch(() => {});
+    const resume = () => {
+      maintain = true;
+      void refresh();
+    };
     window.addEventListener(INBOX_CHANGED, refresh);
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', resume);
     navigator.serviceWorker?.addEventListener('message', onPush);
-    document.addEventListener('visibilitychange', refresh);
+    document.addEventListener('visibilitychange', resume);
     return () => {
       disposed = true;
       request?.abort();
       window.clearTimeout(timer);
       window.removeEventListener(INBOX_CHANGED, refresh);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', resume);
       navigator.serviceWorker?.removeEventListener('message', onPush);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', resume);
     };
   }, [account, active, status]);
   return <BadgeCounts.Provider value={snapshot && snapshot.account === account ? snapshot.inbox : empty}>{children}</BadgeCounts.Provider>;

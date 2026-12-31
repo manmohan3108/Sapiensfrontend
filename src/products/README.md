@@ -9,9 +9,14 @@ counts from `/api/companion/unread`. Only viewing the bottom of a visible
 conversation acknowledges its displayed position. Counts refresh on return
 to the app, on a read or push, and once a minute while visible.
 
-On an iPhone, open Companion from the Home Screen over HTTPS and choose
-**My profile → Turn on notifications**. The earlier foreground badge preference
-does not opt anyone into push. The notification-only worker at
+Open Companion from the iPhone Home Screen. The home page offers notifications
+and the unread badge together. A tap requests permission. Choosing **No thanks**
+or turning notifications off hides the offer for this account on this device.
+Use **My profile** to change that choice. Existing push subscriptions carry over.
+The old badge-only preference does not grant push consent. With permission and
+an opt-in, Companion restores registration on opening, returning to the app or
+reconnecting. Sign-out disconnects the device and retains the account preference.
+The notification-only worker at
 `/companion-sw.js` uses scope `/companion/` and does not cache pages. Each push
 shows a generic notification and updates the badge on supported devices.
 Reads elsewhere update a closed device the next time a visible push arrives
