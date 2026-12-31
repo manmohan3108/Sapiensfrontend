@@ -44,6 +44,7 @@ async function exchange(path: 'login/' | 'register/', credentials: AuthCredentia
   authSession.clear();
   useSapiensStore.getState().reset();
   const response = await backendFetch(authSession.url(path), {
+    loginUsername: path === 'login/' ? credentials.username : undefined,
     method: 'POST',
     credentials: 'omit',
     signal: AbortSignal.timeout(30_000),

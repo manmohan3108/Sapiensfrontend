@@ -178,12 +178,12 @@ export async function backendFetch(input: RequestInfo | URL, init: RateLimitedRe
   init.signal?.throwIfAborted();
   const bucket = requestBucket(input, init);
   const version = rateLimits.accountVersion;
-  const blocked = rateLimits.blockedResponse(bucket);
+  const blocked = rateLimits.blockedResponse(bucket, init.loginUsername);
   if (blocked) return blocked;
   try {
-    const { rateLimitBucket: _policy, ...requestInit } = init;
+    const { rateLimitBucket: _policy, loginUsername, ...requestInit } = init;
     const response = await fetch(input, requestInit);
-    rateLimits.observe(response, bucket, version);
+    rateLimits.observe(response, bucket, version, loginUsername);
     void observeResponse(response);
     return response;
   } catch (error) {

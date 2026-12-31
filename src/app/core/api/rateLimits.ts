@@ -2,12 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { apiConfig } from '../config/apiConfig';
 
 export type RateLimitBucket = 'login' | 'register' | 'refresh' | 'create_sapien' | 'api_write' | 'control' | 'speech';
-export type RateLimitedRequestInit = RequestInit & { rateLimitBucket?: RateLimitBucket };
+export type RateLimitedRequestInit = RequestInit & { rateLimitBucket?: RateLimitBucket; loginUsername?: string };
 export const rateLimitLabels: Record<RateLimitBucket, string> = {
   login: 'Sign-in', register: 'Registration', refresh: 'Session renewal',
   create_sapien: 'Sapien creation', api_write: 'Actions', control: 'Stop and pause controls', speech: 'Voice',
 };
 const deadlines = new Map<RateLimitBucket, number>();
+// API password waits apply to one submitted name, unlike the network-wide login limit.
+const passwordDeadlines = new Map<string, number>();
 const listeners = new Set<() => void>();
 let revision = 0;
 let accountVersion = 0;
@@ -32,8 +34,10 @@ export function requestBucket(input: RequestInfo | URL, init: RateLimitedRequest
   return url.pathname === `${apiPath}/create-sapiens` ? 'create_sapien' : 'api_write';
 }
 
-export function secondsRemaining(bucket: RateLimitBucket): number {
-  return Math.max(0, Math.ceil(((deadlines.get(bucket) ?? 0) - Date.now()) / 1000));
+export function secondsRemaining(bucket: RateLimitBucket, username?: string): number {
+  const passwordDeadline = bucket === 'login' && username ? passwordDeadlines.get(username) ?? 0 : 0;
+  const deadline = Math.max(deadlines.get(bucket) ?? 0, passwordDeadline);
+  return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
 }
 
 export const rateLimits = {
@@ -42,7 +46,7 @@ export const rateLimits = {
     accountVersion += 1;
     deadlines.delete('api_write'); deadlines.delete('create_sapien'); deadlines.delete('control'); deadlines.delete('speech'); publish();
   },
-  observe(response: Response, bucket: RateLimitBucket | undefined, version: number) {
+  observe(response: Response, bucket: RateLimitBucket | undefined, version: number, username?: string) {
     if (response.status !== 429 || !bucket) return;
     const serverBucket = response.headers.get('X-RateLimit-Bucket');
     if (serverBucket && Object.prototype.hasOwnProperty.call(rateLimitLabels, serverBucket)) bucket = serverBucket as RateLimitBucket;
@@ -52,10 +56,19 @@ export const rateLimits = {
     const now = Date.now();
     const deadline = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
     if (!Number.isFinite(deadline) || deadline <= now) return;
+    if (serverBucket === 'login_password' && bucket === 'login') {
+      if (!username) return;
+      for (const [name, until] of passwordDeadlines) {
+        if (until <= now) passwordDeadlines.delete(name);
+      }
+      passwordDeadlines.set(username, Math.max(deadline, passwordDeadlines.get(username) ?? 0));
+      publish();
+      return;
+    }
     deadlines.set(bucket, Math.max(deadline, deadlines.get(bucket) ?? 0)); publish();
   },
-  blockedResponse(bucket: RateLimitBucket | undefined): Response | undefined {
-    const seconds = bucket ? secondsRemaining(bucket) : 0;
+  blockedResponse(bucket: RateLimitBucket | undefined, username?: string): Response | undefined {
+    const seconds = bucket ? secondsRemaining(bucket, username) : 0;
     if (!seconds) return;
     return new Response(JSON.stringify({ error: `Try again in ${seconds} seconds.`, code: 'rate_limited' }), {
       status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': String(seconds) },
@@ -63,10 +76,10 @@ export const rateLimits = {
   },
 };
 
-export function useRateLimitCountdown(bucket?: RateLimitBucket): number {
+export function useRateLimitCountdown(bucket?: RateLimitBucket, username?: string): number {
   useSyncExternalStore(subscribe, snapshot, snapshot);
   const [, tick] = useState(0);
-  const remaining = bucket ? secondsRemaining(bucket) : Math.max(0, ...Array.from(deadlines.keys(), secondsRemaining));
+  const remaining = bucket ? secondsRemaining(bucket, username) : Math.max(0, ...Array.from(deadlines.keys(), key => secondsRemaining(key)));
   const active = remaining > 0;
   useEffect(() => {
     if (!active) return;

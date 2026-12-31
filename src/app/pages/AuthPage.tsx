@@ -1,6 +1,7 @@
 import { productForPath } from '../../products/registry';
 import { FormEvent, useState } from 'react';
-import { useRateLimitCountdown } from '../core/api/rateLimits';
+import { HttpError } from '../core/auth/authSession';
+import { secondsRemaining, useRateLimitCountdown } from '../core/api/rateLimits';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AlertCircle, Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react';
 import { authErrorMessage, useAuth } from '../contexts/AuthContext';
@@ -22,8 +23,20 @@ const profileFields = [
   { key: 'organisation', label: 'Organisation', autoComplete: 'organization' },
 ] as const;
 
+function retryDuration(seconds: number) {
+  if (seconds >= 3600) {
+    const totalMinutes = Math.ceil(seconds / 60);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return minutes ? `${hours} hr ${minutes} min` : `${hours} hr`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (!minutes) return seconds === 1 ? '1 second' : `${seconds} seconds`;
+  return rest ? `${minutes} min ${rest} sec` : `${minutes} min`;
+}
+
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
-  const retrySeconds = useRateLimitCountdown(mode);
   const motionRef = useLandingMotion();
   const { login, register, notice } = useAuth();
   const navigate = useNavigate();
@@ -37,6 +50,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const companion = isCompanionIntent(intent) || product?.id === 'memory';
   const context = invited ? 'Companion invitation' : accounting ? 'Accounting & CA' : companion ? 'Companion' : itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
   const [username, setUsername] = useState('');
+  const retrySeconds = useRateLimitCountdown(mode, username.trim());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -70,8 +84,11 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
       navigate(authDestination(user, intent), { replace: true });
-    } catch (caught) { setError(authErrorMessage(caught)); }
-    finally { setBusy(false); }
+    } catch (caught) {
+      if (!(caught instanceof HttpError && caught.status === 429 && secondsRemaining(mode, username.trim()) > 0)) {
+        setError(authErrorMessage(caught));
+      }
+    } finally { setBusy(false); }
   };
 
   return <div ref={motionRef} data-companion={companion || undefined} className="customer-surface customer-auth auth-science">
@@ -121,7 +138,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </fieldset>
           </details>}
           {error && <p role="alert" className="customer-notice flex items-start gap-2"><AlertCircle size={18} className="shrink-0 mt-1" />{error}</p>}
-          {retrySeconds > 0 && <p id="auth-rate-limit" role="timer" aria-live="off" className="customer-notice tabular-nums">Try again in {retrySeconds} seconds.</p>}
+          {retrySeconds > 0 && <p id="auth-rate-limit" role="timer" aria-live="off" className="customer-notice tabular-nums">{isRegister ? 'Try registering again' : 'Try signing in again'} in {retryDuration(retrySeconds)}.</p>}
           <button disabled={busy || retrySeconds > 0} aria-describedby={retrySeconds > 0 ? 'auth-rate-limit' : undefined} className="customer-primary w-full">{busy && <Loader2 size={16} className="animate-spin" />}{busy ? (isRegister ? 'Creating account…' : 'Signing in…') : (isRegister ? 'Create account' : 'Sign in')}</button>
         </form>
         <p className="auth-switch">{isRegister ? 'Already have an account?' : companion ? 'New here?' : 'New to Sapiens?'} <Link to={authLink(isRegister ? '/login' : '/register', intent)}>{isRegister ? 'Sign in' : 'Create an account'}</Link></p>
