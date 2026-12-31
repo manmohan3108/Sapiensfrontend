@@ -7,6 +7,10 @@
 .companion-opening { min-height:100dvh; display:grid; place-content:center; justify-items:center; gap:16px; }
 .companion-opening :is(button,a) { padding:12px; min-height:44px; text-decoration:underline; }
 .app-shell[data-app-area=companion] { min-height:var(--companion-height,100dvh); }
+.app-shell[data-app-area=companion]:has(.companion-shell .workspace-composer) {
+  position:fixed; inset-inline:0; top:var(--companion-top,0px);
+  height:var(--companion-height,100dvh); overflow:clip;
+}
 .app-page .product-surface.workspace-shell.companion-shell { height:calc(var(--companion-height,100dvh) - var(--app-nav-height)); background-image:none!important; }
 .app-shell[data-app-area=companion] .app-sapien-picker .companion-mode { margin:0; white-space:nowrap; }
 @media(max-width:380px) {

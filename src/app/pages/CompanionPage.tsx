@@ -86,17 +86,29 @@ function CompanionView({ sapien }: { sapien: Sapiens }) {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const style = document.documentElement.style;
-    const resize = () => {
-      if (viewport.scale !== 1) return;
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      if (viewport.scale !== 1 || viewport.height <= 0) return;
+      // iOS can pan the visible area as well as shrink it during keyboard focus.
+      const top = Math.max(0, viewport.offsetTop);
+      style.setProperty('--companion-top', top + 'px');
       style.setProperty('--companion-height', viewport.height + 'px');
-      style.setProperty('--companion-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
+      style.setProperty('--companion-bottom', Math.max(0, window.innerHeight - viewport.height - top) + 'px');
     };
-    resize();
+    const resize = () => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    };
+    sync();
+    window.addEventListener('resize', resize);
     viewport.addEventListener('resize', resize);
     viewport.addEventListener('scroll', resize);
     return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
       viewport.removeEventListener('resize', resize);
       viewport.removeEventListener('scroll', resize);
+      style.removeProperty('--companion-top');
       style.removeProperty('--companion-height');
       style.removeProperty('--companion-bottom');
     };
