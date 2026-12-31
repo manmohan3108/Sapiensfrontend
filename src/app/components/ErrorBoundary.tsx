@@ -1,4 +1,5 @@
-import { useRouteError, isRouteErrorResponse, useNavigate } from 'react-router';
+import { isCompanionIntent } from '../core/auth/navigation';
+import { useLocation, useRouteError, isRouteErrorResponse, useNavigate } from 'react-router';
 import { AlertCircle, Home, RefreshCw } from 'lucide-react';
 import { Button } from './ui/button';
 import { YourSapiensLink } from './navigation/YourSapiensLink';
@@ -6,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 
 export function ErrorBoundary() {
   const error = useRouteError();
+  const companion = isCompanionIntent(useLocation().pathname);
   const navigate = useNavigate();
 
   let errorMessage = 'An unexpected error occurred';
@@ -20,7 +22,7 @@ export function ErrorBoundary() {
   }
 
   const handleGoHome = () => {
-    navigate('/');
+    navigate(companion ? '/companion' : '/');
   };
 
   const handleReload = () => {
@@ -59,10 +61,10 @@ export function ErrorBoundary() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <YourSapiensLink className="border border-border px-3 hover:bg-muted" />
+            {!companion && <YourSapiensLink className="border border-border px-3 hover:bg-muted" />}
             <Button onClick={handleGoHome} variant="default" className="flex-1">
               <Home className="w-4 h-4 mr-2" />
-              Go to Home
+              {companion ? 'Back to Companion' : 'Go to Home'}
             </Button>
             <Button onClick={handleReload} variant="outline" className="flex-1">
               <RefreshCw className="w-4 h-4 mr-2" />

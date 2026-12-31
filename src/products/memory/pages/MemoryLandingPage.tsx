@@ -30,7 +30,7 @@ export function MemoryLandingPage() {
       if (entry.member_chat && entry.sapien_id) { navigate("/memory/groups/" + entry.sapien_id, { replace: true }); return; }
       if (entry.choose) { setState('choose'); return; }
       if (entry.sapien_id === null && entry.choose === false) {
-        navigate(directoryPath(memory) + "&create=1", { replace: true });
+        navigate(directoryPath(memory) + "?create=1", { replace: true });
         return;
       }
       if (!entry.sapien_id || !Number.isSafeInteger(entry.sapien_id)) throw new Error('Invalid Companion');

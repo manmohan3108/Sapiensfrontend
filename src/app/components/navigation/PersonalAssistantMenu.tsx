@@ -25,7 +25,7 @@ export function PersonalAssistantMenu({ companion, open, onOpenChange, trigger, 
         <div className="personal-chat-menu">
           <nav aria-label="Main navigation">{navigation}</nav>
           {companion ? <h3>Your account <small>{accountName}</small></h3> : <p className="mobile-menu-account">{accountName}</p>}
-          <nav aria-label="Account"><Link to="/account/profile" onClick={() => onOpenChange(false)}>{companion && <UserRound size={18} aria-hidden="true" />}My profile</Link>
+          <nav aria-label="Account"><Link to={companion ? '/memory/profile' : '/account/profile'} state={companion ? location.state : undefined} onClick={() => onOpenChange(false)}>{companion && <UserRound size={18} aria-hidden="true" />}My profile</Link>
             {companion && <Link state={location.state} to={location.pathname + '?view=whatsapp'} onClick={() => onOpenChange(false)}>
               <Phone size={18} aria-hidden="true" /><span>WhatsApp number<small>Save your number for later linking</small></span>
             </Link>}

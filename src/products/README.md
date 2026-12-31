@@ -67,6 +67,12 @@ other client's Files or Work. Forms stay with the selected client. Summary
 and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 
+/companion and /companion/register reuse the account forms. After authentication,
+/memory resolves one companion directly, opens /memory/choose for several, or
+starts creation for a new user. /memory/profile shares the account profile and
+returns to chat or the chooser. Older /home?product=memory links redirect to
+the standalone chooser. Invitation links retain the preview step.
+
 Companions start active. The directory combines owned and joined Companions.
 Share opens membership management for the same Sapien. Only the owner can
 issue and cancel invitations. A link to /memory/groups carries the one-use

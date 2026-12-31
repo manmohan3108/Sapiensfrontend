@@ -17,6 +17,7 @@ export function productForPath(path: string) {
 }
 
 export function directoryPath(product: ProductManifest) {
+  if (product.id === 'memory') return '/memory/choose';
   return '/home?product=' + product.id;
 }
 

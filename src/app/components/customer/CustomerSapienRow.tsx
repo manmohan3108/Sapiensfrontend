@@ -3,8 +3,8 @@ import { useSapienActivity } from '../../hooks/useSapienActivity';
 import type { SapienActivity, Sapiens } from '../../types/sapiensTypes';
 import { SapienActivityActions } from './SapienActivityControl';
 
-export function CustomerSapienRow({ individual, opening, disabled, error, onOpen, onActivityChange }: {
-  individual: Sapiens; opening: boolean; disabled: boolean; error?: string;
+export function CustomerSapienRow({ companion, individual, opening, disabled, error, onOpen, onActivityChange }: {
+  companion?: boolean; individual: Sapiens; opening: boolean; disabled: boolean; error?: string;
   onOpen: () => void;
   onActivityChange: (id: string, activity: SapienActivity | null) => void;
 }) {
@@ -14,7 +14,7 @@ export function CustomerSapienRow({ individual, opening, disabled, error, onOpen
       <span className="customer-sapien-avatar" aria-hidden="true">{Array.from(individual.name)[0]?.toUpperCase()}</span>
       <span className="customer-sapien-identity">
         <span className="customer-sapien-title"><span className="customer-sapien-name">{individual.name}</span><span className="customer-sapien-id">ID {individual.id}</span></span>
-        <span className="customer-sapien-role">{individual.canManageSapien === false ? "Member" : individual.role || "Generalist"}</span>
+        <span className="customer-sapien-role">{companion ? (individual.memberChat ? 'Shared conversation' : 'Your companion') : individual.canManageSapien === false ? "Member" : individual.role || "Generalist"}</span>
       </span>
       <span className="customer-sapien-open-label">
         <span>{opening ? 'Opening…' : 'Open'}</span>

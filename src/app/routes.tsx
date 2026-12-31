@@ -36,8 +36,13 @@ const ITSetup = lazyView(() => import('../platform/ITSetup').then(module => ({ d
 
 export const router = createBrowserRouter([
   ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
-  { path: '/companion', Component: () => <Navigate to={memoryEntryRoute.path} replace /> },
-  { Component: () => <ProtectedRoute selection={false} standalone />, children: [{ ...memoryEntryRoute, ErrorBoundary }, { ...sharedCompanionRoute, ErrorBoundary }, { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary }] },
+  { Component: () => <ProtectedRoute selection={false} standalone />, children: [
+    { ...memoryEntryRoute, ErrorBoundary },
+    { ...sharedCompanionRoute, ErrorBoundary },
+    { path: '/memory/choose', Component: () => <CustomerHomePage companionDirectory />, ErrorBoundary },
+    { path: '/memory/profile', Component: () => <ProfilePage companion />, ErrorBoundary },
+    { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary },
+  ] },
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },
   { path: '/connection-return', Component: ConnectionAuthorizationReturn, ErrorBoundary },
   { path: '/', Component: ScienceLandingPage, ErrorBoundary },
@@ -50,6 +55,8 @@ export const router = createBrowserRouter([
   {
     Component: GuestRoute,
     children: [
+      { path: '/companion', Component: () => <AuthPage mode="login" />, ErrorBoundary },
+      { path: '/companion/register', Component: () => <AuthPage mode="register" />, ErrorBoundary },
       { path: '/login', Component: () => <AuthPage mode="login" />, ErrorBoundary },
       { path: '/register', Component: () => <AuthPage mode="register" />, ErrorBoundary },
     ],

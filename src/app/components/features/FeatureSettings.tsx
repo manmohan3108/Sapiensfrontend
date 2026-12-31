@@ -75,8 +75,8 @@ export function CreationFeatures({ value, onChange, disabled }: {
   </details>;
 }
 
-export function FeatureSettings({ sapienId, name, open, onOpenChange, onCloseFocus }: {
-  sapienId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void; onCloseFocus?: () => void;
+export function FeatureSettings({ companion, sapienId, name, open, onOpenChange, onCloseFocus }: {
+  companion?: boolean; sapienId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void; onCloseFocus?: () => void;
 }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [value, setValue] = useState<FeatureOverrides>({});
@@ -119,8 +119,8 @@ export function FeatureSettings({ sapienId, name, open, onOpenChange, onCloseFoc
   return <Dialog.Root open={open} onOpenChange={close}><Dialog.Portal>
     <Dialog.Overlay className="app-nav-scrim" />
     <Dialog.Content onCloseAutoFocus={event => { event.preventDefault(); onCloseFocus?.(); }} className="app-picker-dialog product-surface science-product-theme" style={{ maxHeight: '85dvh', overflowY: 'auto', overscrollBehavior: 'contain' }}>
-      <Dialog.Title>Features · {name}</Dialog.Title>
-      <Dialog.Description className="text-sm text-muted-foreground">Choose what this Sapien can use. Memories and saved accounts are kept. Features cannot change during an attached or pending simulation.</Dialog.Description>
+      <Dialog.Title>{companion ? 'Companion settings' : 'Features'} · {name}</Dialog.Title>
+      <Dialog.Description className="text-sm text-muted-foreground">{companion ? 'Choose what your companion can use. Your memories and saved accounts are kept.' : 'Choose what this Sapien can use. Memories and saved accounts are kept. Features cannot change during an attached or pending simulation.'}</Dialog.Description>
       <button type="button" className="app-dialog-close" aria-label="Close feature settings" disabled={saving} onClick={() => close(false)}><X size={20} aria-hidden="true" /></button>
       {error && <div role="alert"><p>{error}</p><Button type="button" variant="ghost" disabled={saving} onClick={() => { if (!dirty || window.confirm('Discard changes and reload?')) setAttempt(value => value + 1); }}>Reload features</Button></div>}
       {catalog ? <FeatureGroups catalog={catalog} value={value} onChange={setValue} disabled={saving} /> : !error && <p role="status">Loading features…</p>}

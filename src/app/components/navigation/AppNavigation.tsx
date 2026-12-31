@@ -82,10 +82,10 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const keyFor = (id: string) => `${admin ? 'admin' : 'customer'}:${selected?.id || 'none'}:${id}`;
 
   useEffect(() => {
-    if (requiresSelection && !selected && !selectionStorage.read()) {
+    if (!companion && requiresSelection && !selected && !selectionStorage.read()) {
       setTarget({ path: initialDestination ?? destinationAfterSwitch(location.pathname), followsCurrentPage: !initialDestination }); setPicker(true);
     }
-  }, [requiresSelection, selected?.id, location.pathname, initialDestination]);
+  }, [companion, requiresSelection, selected?.id, location.pathname, initialDestination]);
 
   useEffect(() => {
     if (area && area !== 'simulations' && area !== 'experience') memory.destinations.set(keyFor(area), location.pathname + location.search);
@@ -237,7 +237,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {error && <p className="app-picker-error" role="alert">{error}</p>}
       <Link className="app-picker-directory" to={product && target.path === location.pathname ? directoryPath(product) : admin ? '/admin' : '/home'} onClick={() => setPicker(false)}>View all / create a Sapiens</Link>
     </Dialog.Content></Dialog.Portal></Dialog.Root>
-    {selected && featuresOpen && <FeatureSettings key={selected.id} sapienId={selected.id} name={selected.name} open={featuresOpen} onOpenChange={setFeaturesOpen} onCloseFocus={() => { if (!mobile && !companion) accountMenu.current?.querySelector('summary')?.focus(); else menuTrigger.current?.focus(); }} />}
+    {selected && featuresOpen && <FeatureSettings companion={companion} key={selected.id} sapienId={selected.id} name={selected.name} open={featuresOpen} onOpenChange={setFeaturesOpen} onCloseFocus={() => { if (!mobile && !companion) accountMenu.current?.querySelector('summary')?.focus(); else menuTrigger.current?.focus(); }} />}
     <div ref={page} className="app-page">{children}</div>
   </div></WorkspaceClockProvider>;
 }
