@@ -1,4 +1,5 @@
 import { useSapiensStore } from "../../../app/core/state/sapiensStore";
+import { useCompanionRead } from '../../../app/hooks/useCompanionUnread';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ArrowLeft, BookOpen, History, Menu, Users } from 'lucide-react';
@@ -236,6 +237,8 @@ function Room({ id }: { id: string }) {
   const current = !history.length;
   const loaded = snapshot?.query === query;
   const scroll = useRef<HTMLDivElement>(null);
+  useCompanionRead(scroll, id, null, tab === 'Chat' && current && loaded && group
+    ? group.messages.at(-1)?.time ?? '' : undefined);
   const content = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   function openTab(next: typeof tab) {

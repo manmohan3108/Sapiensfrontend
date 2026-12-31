@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import { useCompanionRead } from '../../hooks/useCompanionUnread';
 import { Close as PopoverClose, Trigger as PopoverTrigger } from '@radix-ui/react-popover';
 import { Popover, PopoverContent } from '../ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -695,6 +696,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const setJumpToMessageId = useSapiensStore((s) => s.setJumpToMessageId);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const readPosition = companion && chatReady && !detailLoading && !historyOpen && chatSessionId
+    ? msgs.reduce((end, msg) => msg.recordedTimestamp && msg.sessionId === chatSessionId
+      ? Math.max(end, (msg.latestPosition ?? -1) + 1) : end, 0)
+    : undefined;
+  useCompanionRead(scrollRef, currentSapiens?.id, chatSessionId, readPosition);
   const contentRef = useRef<HTMLDivElement>(null);
   const openedChat = useRef<string | null | undefined>(undefined);
   const textareaRef = useRef<HTMLTextAreaElement>(null);

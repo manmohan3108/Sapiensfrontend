@@ -22,6 +22,10 @@
 .customer-sapien-open-label { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; gap:6px; min-height:44px; padding:8px 10px; border:1px solid var(--home-line); border-radius:6px; color:var(--home-ink); font-size:14px; }
 .customer-sapien-open:hover:not(:disabled) .customer-sapien-open-label { border-color:var(--home-accent); }
 .customer-sapien-title { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; }
+.companion-unread {
+  min-width:22px; padding:0 6px; border-radius:999px; background:var(--home-accent); color:var(--home-panel);
+  text-align:center; font-size:13px; font-weight:700; line-height:22px; font-variant-numeric:tabular-nums;
+}
 .customer-sapien-id { white-space:nowrap; }
 .customer-sapien-controls { padding:0 18px 16px; min-width:0; }
 .customer-directory .sapien-directory-actions { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; }
