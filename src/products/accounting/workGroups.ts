@@ -5,7 +5,9 @@ export function isLinkedReceipt(item: Item) {
 }
 
 export function needsReview(item: Item) {
-  return item.status === 'In review' || !!item.document_review_open;
+  const latest = item.submissions?.[0];
+  return item.status === 'In review' || !!item.document_review_open ||
+    (item.status === 'Open' && !!latest?.feedback && !latest.revision_pending);
 }
 
 export function isOpenWork(item: Item, stages: Register['stages']) {

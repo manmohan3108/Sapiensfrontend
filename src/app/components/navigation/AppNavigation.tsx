@@ -146,9 +146,16 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   }
   const matched = items.filter(item => [item.name, item.id, item.role].some(value => value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
 
+  const chatOnly = companion && selected?.activityState === 'paused' && selected.chatAvailable !== false
+    && selected.activityUnavailableReason !== 'simulation_owned';
   const pickerContent = <>
     {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
-    <span>{companion && <small>Your companion</small>}{isRun && <small>App Sapien</small>}<strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong></span>
+    <span>
+      {companion && !chatOnly && <small>Your companion</small>}
+      {isRun && <small>App Sapien</small>}
+      <strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong>
+      {chatOnly && <small className="companion-mode">Chat only<span> · Tools off</span></small>}
+    </span>
     <ChevronDown size={16} aria-hidden="true" />
   </>;
   const sapienPicker = productDirectory ? <Link className="app-sapien-picker" to="/products">All products</Link>

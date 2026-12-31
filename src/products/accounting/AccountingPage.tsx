@@ -75,6 +75,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     return last?.role === 'assistant' && !last.isLoading && last.workspaceScope?.startsWith('accounting') ? last : undefined;
   });
   const [editor, setEditor] = useState<Editor>();
+  const [draftVersion, setDraftVersion] = useState<Item>();
   const [citationId, setCitationId] = useState<number>();
   const [memberEditor, setMemberEditor] = useState<MemberEditor>();
   const [filterClient, setFilterClient] = useState('');
@@ -120,6 +121,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       ...(period ? { month: period } : {}) });
   }
   function closeRecord(period = month) {
+    if (draftVersion && !discardDraft()) return;
     setEditor(undefined);
     setError('');
     if (!itemId) return;
@@ -129,6 +131,12 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
     if (period) next.set('month', period);
     else next.delete('month');
     setParams(next, { replace: true });
+  }
+  function discardDraft() {
+    if (!window.confirm('Discard your unsaved draft? Copy any changes you want to keep first.')) return false;
+    setDraftVersion(undefined);
+    setError('');
+    return true;
   }
   function showTool(view: Page, period = month) {
     setParams({ view, ...(period ? { month: period } : {}) });
@@ -151,6 +159,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       setRegister(result);
       setRefreshRequired(false);
       if (!change) return;
+      if (change.action === 'request_revision' || (change.action === 'status' && change.feedback)) return;
       if (change.action === 'member' || change.action === 'archive_member') {
         const saved = result.team.find(m => m.id === result.member_id);
         if (saved) memberEditor?.select?.(saved);
@@ -181,7 +190,18 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
       if (change && (review || proposal || upload || memberEditor || editor || itemId || change.action === 'weekly_review') && !controller.signal.aborted) {
         try {
           const current = await loadRegister(firm.id, controller.signal);
-          if (!controller.signal.aborted) setRegister(current);
+          if (controller.signal.aborted) return;
+          if (change.action === 'submit_work') {
+            const previous = register?.items.find(row => row.id === change.id);
+            const latest = current.items.find(row => row.id === change.id);
+            // Preserve the form's React key and original version while showing a conflict.
+            if (previous && latest && latest.updated_at !== change.updated_at) {
+              setDraftVersion(previous);
+              setRegister(current);
+              return;
+            }
+          }
+          setRegister(current);
         } catch {
           if (!controller.signal.aborted) {
             setRefreshRequired(true);
@@ -284,7 +304,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
   }
   const target = itemId ? items.find(i => String(i.id) === itemId && String(i.client_id) === route.get('client')
     && (!route.has('month') || i.work_month === route.get('month'))) : undefined;
-  const currentEditor = typeof editor === 'object' ? items.find(row => row.id === editor.id) : editor || target;
+  const liveEditor = typeof editor === 'object' ? items.find(row => row.id === editor.id) : editor || target;
+  const conflict = draftVersion && typeof liveEditor === 'object' && liveEditor.id === draftVersion.id;
+  const currentEditor = conflict ? draftVersion : liveEditor;
   const citation = items.find(row => row.id === citationId);
   const live = firm.activityUnavailableReason !== 'simulation_owned';
   const showUpdates = live && import.meta.env.VITE_ACCOUNTING_LIVE_UPDATES === 'true';
@@ -434,7 +456,7 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
                 setDraft(message);
                 collapse();
               }}/>)}
-            period={month} today={today} busy={busy} reviews={filingReviews} reviewFile={reviewFile}
+            period={month} today={today} busy={busy} reviews={filingReviews} reviewFile={reviewFile} refresh={() => void update()}
             uploadFile={canUpload ? reviewFile : undefined}
             plans={plans} reviewPlan={reviewPlan}
             items={[...scoped].sort((a, b) => priority(a) - priority(b) || byDeadline(a, b) || a.id - b.id)}
@@ -517,7 +539,9 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
               {item.receipts?.[0] && !item.receipts[0].rejected && <small>{item.receipts[0].status === 'unavailable' ? 'Original unavailable' :
                 [item.receipts[0].name, item.receipts[0].status === 'partial' && 'Partial read'].filter(Boolean).join(' · ')}</small>}
             </span>
-            <span className="ca-status" data-state={item.status}>{item.status}{item.document_review_open && ' · Needs review'}</span>
+            <span className="ca-status" data-state={item.status}>{item.status === 'Open' && item.submissions?.[0]?.feedback
+              ? item.submissions[0].revision_pending ? 'Revision queued' : 'Changes requested'
+              : item.status}{item.document_review_open && ' · Needs review'}</span>
             <span data-warn={!!item.due && item.due < today && active(item)}>
               {item.due ? (item.due < today && active(item) ? 'Overdue · ' : 'Due ') + dateLabel(item.due) : dateLabel(item.created_at)}
             </span><ChevronRight size={16} /></button>)}
@@ -553,7 +577,8 @@ function FirmWorkspace({ firm }: { firm: Sapiens }) {
           {citation.kind === 'Task' ? 'Manage task' : 'Open record'}</button></footer>
     </AccountingDialog>}
     {currentEditor && <EntryDialog key={typeof currentEditor === 'object' ? currentEditor.id + currentEditor.updated_at : currentEditor}
-      sapien={firm.name} add={addMember} editor={currentEditor} client={selected} month={month} register={register}
+      openLatest={conflict ? discardDraft : undefined}
+      sapien={firm.name} refresh={() => void update()} add={addMember} editor={currentEditor} client={selected} month={month} register={register}
       reviewFile={file => { closeRecord(); reviewFile(file); }}
       close={() => closeRecord()}
       save={change => void update(change)} busy={busy} error={memberEditor ? '' : error}/>}

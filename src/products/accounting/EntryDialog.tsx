@@ -33,7 +33,9 @@ export function AccountingDialog({ title, busy, close, children, className = '' 
   </dialog>;
 }
 
-export function EntryDialog({ editor, client, register, add, save, close, busy, error, month, reviewFile, sapien }: {
+export function EntryDialog({ editor, client, register, add, save, close, busy, error, month, reviewFile, sapien, refresh, openLatest }: {
+  openLatest?: () => void;
+  refresh: () => void;
   sapien: string;
   reviewFile: (file: FileDraft) => void;
   month?: string;
@@ -130,12 +132,18 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
   }
   const work = item && (item.kind === 'Task' || item.kind === 'Compliance');
   const reviewing = work && item.status === 'In review';
+  if (item && reviewing && item.submissions?.length) {
+    return <AccountingDialog title={item.title} busy={busy} close={close} className="work-submission result-review">
+      <WorkSubmission item={item} register={register} sapien={sapien} busy={busy} save={save}
+        mode={submissionMode} setMode={setSubmissionMode} error={error} assignee={original?.name}/>
+    </AccountingDialog>;
+  }
   return <AccountingDialog title={editing ? 'Edit entry' : item ? item.title : labels[kind]} busy={busy} close={close}
     className={work && !editing ? 'work-submission' : ''}>
     {item && !editing ? <>
       <p>{client?.name} · {item.work_month ? dateLabel(item.work_month) : 'Unassigned period'} · {item.kind} · {item.status}
         {work && item.due && ' · Due ' + dateLabel(item.due)}</p>
-      {index >= 0 && index < stages.length - 1 && !reviewing && submissionMode === 'view' ? <>
+      {index >= 0 && index < stages.length - 1 && !reviewing && !item.submissions?.[0]?.revision_pending && submissionMode === 'view' ? <>
         <MemberPicker team={team} value={assignee?.id ?? null} change={setAssignee} add={add}/>
         {assignmentChanged && <button className="ca-primary" disabled={busy} onClick={() =>
           save({ action: 'assign', id: item.id, updated_at: item.updated_at, ...assignment(assignee) })}>Save assignment</button>}
@@ -146,7 +154,7 @@ export function EntryDialog({ editor, client, register, add, save, close, busy, 
       {receipts}
       {work && !assignmentChanged && <WorkSubmission item={item} register={register} sapien={sapien}
         mode={submissionMode} setMode={setSubmissionMode}
-        busy={busy} save={save} edit={() => setEditing(true)}/>}
+        busy={busy} save={save} refresh={refresh} openLatest={openLatest} edit={() => setEditing(true)}/>}
       {!work && <>
       <small>Added {dateLabel(item.created_at)} · Updated {dateLabel(item.updated_at)}{item.due && ' · Due ' + dateLabel(item.due)}</small>
       {canReopen && !assignmentChanged && <footer>

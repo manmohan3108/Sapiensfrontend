@@ -40,7 +40,7 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
         <CameraAttachment className={pickerClass} disabled={pickerDisabled} attach={file => draft.add([file])} />
       </div>
       <p id={helpId} className="text-sp-muted">
-        {draft.rows.length ? `${draft.rows.length} of ${MAX_CHAT_ATTACHMENTS} files` : `Up to ${MAX_CHAT_ATTACHMENTS} files · PDF, DOCX, XLSX, XLS, CSV, TXT, MD`}
+        {draft.rows.length ? `${draft.rows.length} of ${MAX_CHAT_ATTACHMENTS} files` : `Up to ${MAX_CHAT_ATTACHMENTS} files · JPEG, PNG, WebP, PDF, DOCX, XLSX, XLS, CSV, TXT, MD`}
       </p>
     </>}
     {draft.rows.length > 0 && <ul className="space-y-2">
@@ -75,7 +75,7 @@ export function DocumentAttachments({ draft, disabled, uploadBlocked }: {
         onChange={event => { setConsent(event.target.checked); setShowConsentHint(false); }} />
       <span>
         {highlight && <strong className="block text-sp-accent">Check this box before uploading.</strong>}
-        Store these files with this Sapien. Content may remain in chat history and memory after deletion.
+        Store these files with this Sapien. Images, PDF pages and Excel range previews may be sent to OpenAI for visual reading. Content may remain in chat history and memory after deletion.
       </span>
     </label>}
     {draft.rows.some(row => row.status === 'ready' || row.status === 'failed') && <p className="text-sp-muted">Remove only detaches the file from this message.</p>}

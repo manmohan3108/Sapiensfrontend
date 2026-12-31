@@ -2,7 +2,7 @@ import { apiClient } from '../api/apiClient';
 import { authenticatedFetch, authSession, resourceSession } from '../auth/authSession';
 import { apiConfig } from '../config/apiConfig';
 
-export const DOCUMENT_ACCEPT = '.pdf,.docx,.xlsx,.xls,.csv,.txt,.md';
+export const DOCUMENT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md';
 export const MAX_CHAT_ATTACHMENTS = 8;
 
 export interface DocumentUpload {

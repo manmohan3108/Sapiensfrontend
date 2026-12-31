@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { DocumentDownloadLink, documentLinkTarget } from './DocumentDownloadLink';
+import { DocumentDownloadLink } from './DocumentDownloadLink';
+import { documentLinkTarget } from './documentLinks';
 import '../../../styles/formatted-text.css';
 
 /** Only explicit web URLs can navigate; HTML and embedded remote images never execute/load. */
@@ -13,14 +14,18 @@ export function safeMessageUrl(value: string): string | undefined {
   } catch { return undefined; }
 }
 
-const components: Components = {
-  a: ({ href, children }) => {
+function messageLink(preview: boolean): NonNullable<Components['a']> {
+  return ({ href, children }) => {
     const document = href ? documentLinkTarget(href) : undefined;
-    if (document) return <DocumentDownloadLink key={href} {...document}>{children}</DocumentDownloadLink>;
+    if (document) return <DocumentDownloadLink key={href} {...document} preview={preview}>{children}</DocumentDownloadLink>;
     return href
       ? <a href={href} target="_blank" rel="noopener noreferrer" title="Open link in a new tab">{children}<span className="sr-only"> (opens in a new tab)</span></a>
       : <span>{children}</span>;
-  },
+  };
+}
+
+const components: Components = {
+  a: messageLink(false),
   img: ({ src, alt }) => src
     ? <a href={src} target="_blank" rel="noopener noreferrer">{alt || 'View image'}<span className="sr-only"> (opens in a new tab)</span></a>
     : <span>{alt || 'Image'}</span>,
@@ -28,12 +33,13 @@ const components: Components = {
   table: ({ children }) => <div className="formatted-text-table" role="region" aria-label="Message table" tabIndex={0}><table>{children}</table></div>,
   input: ({ checked }) => <input type="checkbox" disabled checked={Boolean(checked)} aria-label={checked ? 'Completed task' : 'Incomplete task'} />,
 };
+const companionComponents: Components = { ...components, a: messageLink(true) };
 const plugins = [remarkGfm];
 
 /** Preserve original text; document links download only after an explicit click. */
-export const FormattedText = memo(function FormattedText({ text, className = '' }: { text: string; className?: string }) {
+export const FormattedText = memo(function FormattedText({ text, className = '', previewFiles = false }: { text: string; className?: string; previewFiles?: boolean }) {
   return <div className={`formatted-text ${className}`}>
-    <Markdown remarkPlugins={plugins} components={components}
+    <Markdown remarkPlugins={plugins} components={previewFiles ? companionComponents : components}
       urlTransform={(value, key) => key === 'href' && documentLinkTarget(value) ? value : safeMessageUrl(value)}>{text}</Markdown>
   </div>;
 });

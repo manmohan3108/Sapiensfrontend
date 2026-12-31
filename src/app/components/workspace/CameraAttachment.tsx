@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog';
 import { startCamera } from './cameraCapture';
-import { cameraPdf } from './cameraPdf';
 
 function CameraPreview({ attach, close }: { attach: (file: File) => void; close: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -36,7 +35,8 @@ function CameraPreview({ attach, close }: { attach: (file: File) => void; close:
       frame.toBlob(blob => {
         if (frame !== canvas.current) return;
         if (!frame.width || !frame.height || !blob || blob.type !== 'image/jpeg' || !blob.size) return failed();
-        setPhoto(cameraPdf(blob, frame.width, frame.height));
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        setPhoto(new File([blob], `Photo-${timestamp}.jpg`, { type: blob.type }));
         setCapturing(false);
         setReady(false);
       }, 'image/jpeg', 0.92);
@@ -49,7 +49,7 @@ function CameraPreview({ attach, close }: { attach: (file: File) => void; close:
   return <>
     <DialogTitle>{photo ? 'Review photo' : 'Take a photo'}</DialogTitle>
     <DialogDescription className="text-sp-muted">
-      The photo will be attached as a PDF. Your Sapien may not be able to read text in the photo.
+      Review the photo before attaching it. It stays on this device until you upload it.
     </DialogDescription>
     {error ? <p role="alert" className="text-sp-danger">{error}</p> : !photo && <>
       <video ref={video} muted playsInline onCanPlay={() => setReady(true)}

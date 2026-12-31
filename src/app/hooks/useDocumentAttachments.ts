@@ -15,7 +15,7 @@ export function useDocumentAttachments(sapienId: string | undefined, sessionId: 
   function add(files: File[]) {
     setError('');
     if (files.some(file => !DOCUMENT_ACCEPT.split(',').includes(`.${file.name.split('.').pop()?.toLowerCase()}`))) {
-      setError('Choose PDF, DOCX, XLSX, XLS, CSV, TXT or MD files.');
+      setError('Choose JPEG, PNG, WebP, PDF, DOCX, XLSX, XLS, CSV, TXT or MD files.');
       return;
     }
     if ((store.getSnapshot()[scope]?.length ?? 0) + files.length > MAX_CHAT_ATTACHMENTS) {

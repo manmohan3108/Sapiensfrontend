@@ -395,6 +395,8 @@ The CA and Sapien use one firm register. The CA is the signed-in owner. A staff 
 
 **Reviewing results.** Chat references open a read-only record preview. Work and Needs you open the item itself. Keep instructions separate from the submitted results, decisions needed and supporting files. The owner or Sapien can use `submit_work` on an Open task or compliance item. This saves a version and moves the item to In review. Returning it to Open records feedback. A revision preserves earlier submissions. Older reviews with no results must be reopened before submitting. Approval covers only the reviewed version. No posting, delivery or filing follows.
 
+The full-screen review keeps decisions and feedback controls visible while scrolling. Returning a Sapien submission queues a revision on that same item. Work shows the pending revision. Needs you shows the new submission or offers manual revision when feedback remains without a pending run. Earlier feedback is never replayed automatically.
+
 **What the counts mean**
 
 - **Needs you** counts each pending work plan, pending document filing, open document concern and item submitted for review once. General shows firm decisions and the client view shows its own, filtered by period. Open tasks, deadlines and received files alone do not qualify.

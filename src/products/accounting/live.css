@@ -65,6 +65,34 @@
 .ca-filters :is(select,input) { min-height:44px; width:100%; }
 .ca-dialog .review-scroll summary { cursor:pointer; }
 .ca-live .ca-dialog [role=alert] { color:var(--sp-warning); }
+.ca.ca-live .ca-dialog.result-review[open] {
+  --review-pad:max(16px,calc((100% - 1040px) / 2));
+  display:flex; flex-direction:column; width:100%; height:100dvh; max-width:none; max-height:none;
+  border:0; border-radius:0; margin:0; padding:0; overflow:hidden;
+}
+.result-review>header { padding:12px var(--review-pad); border-bottom:1px solid var(--sp-line); max-height:24dvh; overflow:auto; }
+.result-review .result-body { flex:1; min-height:0; overflow:auto; padding:20px var(--review-pad) 36px; }
+.result-context { display:flex; justify-content:space-between; gap:4px 16px; flex-wrap:wrap; color:var(--sp-muted); font-size:14px; }
+.result-review .result-summary { color:var(--sp-ink); font-size:18px; font-weight:600; }
+.result-body .formatted-text { line-height:1.65; margin-block:20px; }
+.result-body .formatted-text-table { overflow-x:auto; max-width:100%; }
+.result-body .formatted-text-table table { width:100%; }
+.result-body .formatted-text-table :is(td,th) { min-width:min(120px,30vw); }
+.result-review .result-actions {
+  flex:none; max-height:65dvh; overflow:auto; border-top:1px solid var(--sp-line);
+  padding:12px var(--review-pad) max(12px,env(safe-area-inset-bottom)); background:var(--sp-recessed);
+}
+.result-actions label { margin:0 0 12px; font-weight:600; }
+.result-actions textarea { resize:vertical; font-weight:400; }
+.result-review .result-actions footer { padding:0; margin:0; border:0; }
+.result-actions footer small { flex:1 1 270px; margin-right:auto; }
+@media (max-width:700px) {
+  .result-review .result-actions footer { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .result-actions footer small { grid-column:1/-1; }
+  .result-actions footer button { white-space:normal; overflow-wrap:anywhere; height:100%; justify-content:center; }
+  .result-review .result-body { padding-top:14px; }
+  .result-review .result-summary { font-size:16px; }
+}
 @media (max-width:600px) {
   .ca-live .ca-dialog[open]:not(.client-review) {
     width:100%; max-width:100%; max-height:96dvh; margin:auto 0 0; border-radius:16px 16px 0 0;

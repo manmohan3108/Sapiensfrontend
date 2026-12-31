@@ -85,9 +85,12 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
     </div>);
 
   return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
-    {!editing && children}
+    {compact ? <div className="companion-user-row">
+      {!editing && children}
+      <MessageOptions hidden={editing} triggerRef={optionsTrigger} align="end">{controls}</MessageOptions>
+    </div> : !editing && children}
     {message.waitingForMessageId && <p role="status" className="text-sm text-sp-muted">Edit saved. Waiting for earlier work to finish or recover before continuing.</p>}
-    {compact ? <MessageOptions hidden={editing} triggerRef={optionsTrigger} align="end">{controls}</MessageOptions> : !editing && controls}
+    {!compact && !editing && controls}
     {editing && <div className="w-full min-w-0 space-y-2 rounded-lg border border-sp-line bg-sp-panel p-3">
       <label htmlFor={inputId} className="block text-sm text-sp-ink">Edit your message</label>
       <textarea ref={input} id={inputId} name="message_edit" autoComplete="off" value={draft} disabled={saving} rows={4}

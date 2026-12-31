@@ -45,7 +45,7 @@ export type Receipt = Upload & FileFields & {
 export type Kind = 'Task' | 'Compliance' | 'Document' | 'Record' | 'Communication' | 'Observation';
 type WorkResult = { summary: string; result: string; decision_needed: string; receipt_ids: number[] };
 export type Item = {
-  submissions?: (WorkResult & { by_sapien: boolean; submitted_at: string; feedback: string })[];
+  submissions?: (WorkResult & { by_sapien: boolean; submitted_at: string; feedback: string; revision_pending?: boolean })[];
   document_review_open?: boolean;
   request_category?: string; request_last4?: string;
   member_id: number | null; receipts?: Receipt[];
@@ -58,6 +58,7 @@ export function currentReceipt(item: Item) {
 }
 
 export type Register = {
+  automatic_revisions?: boolean;
   pending_work: PendingPlan[];
   weekly_review?: WeeklyReview | null;
   pending_uploads: (FileDraft & { name: string; action: string; review_version: string; copy_key?: string | null })[];
@@ -83,6 +84,7 @@ export type Change =
   | ({ action: 'item'; id: number; assignment_source: 'client' | 'manual'; kind: Kind; title: string; details: string; due: string; work_month: string } & Assignment)
   | { action: 'edit'; id: number; updated_at: string; title: string; details: string; due: string; work_month: string }
   | { action: 'dismiss_document_concern'; id: number; updated_at: string }
+  | { action: 'request_revision'; id: number; updated_at: string }
   | ({ action: 'submit_work'; id: number; updated_at: string } & WorkResult)
   | { action: 'status'; id: number; status: string; updated_at: string; feedback?: string };
 

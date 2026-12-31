@@ -23,9 +23,10 @@ function ReviewRow({ title, reason, context, action, busy, open }: {
   </button>;
 }
 
-export function WorkOverview({ client, clients, period, items, reviews, reviewFile, uploadFile, plans, reviewPlan, today, openItem,
+export function WorkOverview({ client, clients, period, items, reviews, reviewFile, uploadFile, plans, reviewPlan, today, openItem, refresh,
   showFiles, showPeople, createTask, busy, followUp, updates }: {
   updates: false | ((collapse: () => void) => ReactNode);
+  refresh: () => void;
   client?: string; clients: Map<number, string>; period: string; today: string;
   items: Item[]; reviews: Register['pending_uploads']; reviewFile: (file: FileDraft) => void; busy: boolean;
   uploadFile?: (item: Item) => void;
@@ -44,6 +45,11 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
   const month = period || sharedMonth;
 
   const close = () => setSelected(undefined);
+  const revising = items.some(item => item.submissions?.[0]?.revision_pending);
+  const show = (key: typeof sections[number]['key']) => {
+    setSelected(key);
+    if (key === 'needs' && revising) refresh();
+  };
 
   return <section className="ca-overview" aria-label={client ? 'Client overview' : 'Firm overview'}>
     <div className="overview-bar">
@@ -51,7 +57,7 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
         <Bell size={16} aria-hidden="true"/>Updates
       </button>}
       {showGroups && sections.map(({ key, label, icon: Icon }) =>
-        <button key={key} className="ca-metric" data-group={key} data-active={counts[key] > 0} aria-haspopup="dialog" onClick={() => setSelected(key)}>
+        <button key={key} className="ca-metric" data-group={key} data-active={counts[key] > 0} aria-haspopup="dialog" onClick={() => show(key)}>
           <Icon size={16} aria-hidden="true"/>
           {label}<strong>{counts[key]}</strong>
         </button>)}
@@ -63,7 +69,7 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
       <div className="overview-pills" role="group" aria-label="Work filters">
         {updates && <button aria-pressed={selected === 'updates'} onClick={() => setSelected('updates')}>Updates</button>}
         {showGroups && sections.map(({ key, label }) =>
-          <button key={key} aria-pressed={selected === key} onClick={() => setSelected(key)}>
+          <button key={key} aria-pressed={selected === key} onClick={() => show(key)}>
             {label} ({counts[key]})
           </button>)}
       </div>
@@ -74,7 +80,10 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             <h3>{section.description}</h3>
             <small>{month ? dateLabel(month) : 'All periods'}</small>
           </div>
-          {!counts[section.key] && <p>{waiting ? 'No outstanding document requests.' : 'No items in this group.'}</p>}
+          {section.key === 'needs' && revising && <p role="status">{busy ? 'Checking for revised work…'
+            : 'Revised work will appear here when submitted.'}</p>}
+          {!counts[section.key] && !(section.key === 'needs' && revising) &&
+            <p>{waiting ? 'No outstanding document requests.' : 'No items in this group.'}</p>}
           {section.key === 'needs' && plans.map(plan => {
             const first = plan.rows[0];
             const single = plan.rows.length === 1;
@@ -94,14 +103,15 @@ export function WorkOverview({ client, clients, period, items, reviews, reviewFi
             if (section.key === 'needs') {
               const file = item.kind === 'Document' ? item.receipts?.[0] : undefined;
               const submission = item.submissions?.[0];
-              const reason = file ? file.review_issue : submission?.decision_needed || submission?.summary ||
+              const returned = item.status === 'Open' && submission?.feedback;
+              const reason = file ? file.review_issue : returned || submission?.decision_needed || submission?.summary ||
                 (item.status === 'In review' ? 'No results attached. Reopen to add the work.' : item.details);
               return <ReviewRow key={item.id} busy={busy} open={() => { close(); openItem(item); }}
                 title={file?.check_incomplete ? 'Automatic check incomplete' : item.title}
                 reason={file?.check_incomplete ? item.title : reason}
                 context={[!client && clients.get(item.client_id), !period && item.work_month && dateLabel(item.work_month),
                   file && 'Received', item.due && (late ? 'Overdue · ' : 'Due ') + dateLabel(item.due)]}
-                action={file ? 'Check file' : 'Review work'}/>;
+                action={file ? 'Check file' : returned ? 'Revise work' : 'Review work'}/>;
             }
             if (waiting) {
               const info = [!client && clients.get(item.client_id),

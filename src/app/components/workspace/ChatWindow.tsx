@@ -9,6 +9,8 @@ import { SpokenReplyPlayer } from './SpokenReplyPlayer';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { VoiceInputButton, VoiceInputStatus } from './VoiceInput';
 import { ChatMessageEditor, type EditChatMessage } from './ChatMessageEditor';
+import { DocumentDownloadLink } from '../shared/DocumentDownloadLink';
+import { referencedFiles } from '../shared/documentLinks';
 import { FormattedText } from '../shared/FormattedText';
 import { useRateLimitCountdown } from '../../core/api/rateLimits';
 import { quotaSummary, quotaReset, quotaRecovery } from '../../utils/quotaPresentation';
@@ -354,6 +356,19 @@ function RecordCitations({ workspace, ids }: { workspace: ChatWorkspace; ids: nu
   </div>;
 }
 
+function CompanionFiles({ message }: { message: ChatMessage }) {
+  const sapienId = useSapiensStore(state => state.currentSapiens?.id);
+  if (!sapienId) return null;
+  const files = referencedFiles(sapienId, message.attachments ?? [], message.content ?? '');
+  if (!files.length) return null;
+  return <div className="mt-2">
+    <p className="text-sm text-sp-muted">Referenced {files.length === 1 ? 'file' : 'files'}</p>
+    {files.map(file => <DocumentDownloadLink key={file.id} sapienId={sapienId} reference={file.id} preview>
+      {file.name}
+    </DocumentDownloadLink>)}
+  </div>;
+}
+
 const MessageBubble = memo(function MessageBubble({
   msg, sapienName, onSignal, highlightId, showTime, onEdit, onReply, refresh, editDisabled, companion = false, playback, playbackDisabled = false, citations, replyActions, attachmentAction,
 }: {
@@ -373,7 +388,8 @@ const MessageBubble = memo(function MessageBubble({
   const { user } = useAuth();
   const { adminView } = usePresentation();
   const isUser = msg.role === 'user';
-  const isError = !msg.isLoading && msg.role === 'assistant' && (msg.isError || (msg.content ?? '').startsWith('An error occurred'));
+  const hasFiles = companion && !isUser && !msg.isLoading && !!msg.attachments?.length;
+  const isError = !msg.isLoading && msg.role === 'assistant' && ((msg.isError && !(hasFiles && msg.emptyResponse)) || (msg.content ?? '').startsWith('An error occurred'));
 
   const replyButton = msg.canReply && !msg.isLoading && !isError && !msg.emptyResponse ?
     <button type="button" disabled={editDisabled} onClick={() => onReply(msg)}
@@ -464,8 +480,9 @@ const MessageBubble = memo(function MessageBubble({
             >
               {msg.isLoading
                 ? <TypingDots name={sapienName} />
-                : <FormattedText text={msg.content ?? ''} />
+                : <FormattedText text={msg.content ?? ''} previewFiles={companion} />
               }
+              {hasFiles && <CompanionFiles message={msg} />}
               {!msg.isLoading && !isError && citations}
               {!msg.isLoading && !isError && replyActions}
             </div>
@@ -1101,7 +1118,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
           </button>
         </>}
       </div>}
-      {paused && companion && <p id={pausedNoticeId} className="companion-mode">Chat only · External tools are off</p>}
+      {paused && companion && <p id={pausedNoticeId} className="sr-only">Chat only · External tools are off</p>}
       {paused && !companion && <p id={pausedNoticeId} role="status"
         className="mx-3 my-2 max-w-xl self-center rounded-lg border border-sp-warning/20 bg-sp-warning/5 px-3 py-2 text-center text-sm leading-snug text-sp-warning break-words">
         <AlertCircle className="mr-1.5 inline-block h-4 w-4 align-text-bottom" aria-hidden="true" />
@@ -1109,12 +1126,12 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         Chat uses stored knowledge; external tools are unavailable.
       </p>}
       {/* ── Messages ── */}
-      <div className="flex-1 min-h-0 relative">
-        <div className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
-          style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />
+      <div className={companion ? 'relative flex min-h-0 flex-1 flex-col' : 'flex-1 min-h-0 relative'}>
+        {!companion && <div className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />}
         <div ref={scrollRef} onScroll={handleScroll}
           className="workspace-scrollbar h-full overflow-y-auto px-4 py-3">
-          <div ref={contentRef} className="space-y-4">
+          <div ref={contentRef} className={companion ? 'space-y-2' : 'space-y-4'}>
             {chatBefore && <div className="flex justify-center">
               <button type="button" onClick={() => chatBefore && void loadBefore(chatBefore)} disabled={chatUpdates.loadingHistory || isProcessing || detailLoading}
                 className="min-h-10 rounded-md px-3 text-sm text-sp-muted hover:text-sp-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">
@@ -1132,9 +1149,9 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
                     playback={companion ? playback : undefined}
                     playbackDisabled={voice.busy || detailLoading || !!openingError} />
-                  <div role="status" aria-live="polite" aria-atomic="true" className="min-h-6 pl-1 text-sm text-sp-muted">
-                    {replying && <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span>}{' '}
-                    {showFollowUpHint && <span>You can send more messages while you wait.</span>}
+                  <div role="status" aria-live="polite" aria-atomic="true" className={companion ? "pl-1 text-sm text-sp-muted empty:hidden" : "min-h-6 pl-1 text-sm text-sp-muted"}>
+                    {replying && <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span>}
+                    {showFollowUpHint && <span> You can send more messages while you wait.</span>}
                   </div>
                 </>
               )
@@ -1143,8 +1160,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         </div>
         {showScroll && (
           <button onClick={() => { atBottomRef.current = true; setShowScroll(false); scrollToBottom(); }}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all hover:scale-105"
-            style={{ background: 'rgb(var(--sp-panel-rgb, 8 12 22) / 0.9)', border: '1px solid rgb(var(--sp-accent-rgb, 124 58 237) / 0.3)', color: 'var(--sp-accent, #c4b5fd)', backdropFilter: 'blur(12px)', boxShadow: '0 4px 20px rgb(var(--sp-shadow-rgb, 0 0 0) / var(--sp-shadow-opacity, 0.4))' }}>
+            className={companion ? 'companion-latest' : 'absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-all hover:scale-105'}
+            style={companion ? undefined : { background: 'rgb(var(--sp-panel-rgb, 8 12 22) / 0.9)', border: '1px solid rgb(var(--sp-accent-rgb, 124 58 237) / 0.3)', color: 'var(--sp-accent, #c4b5fd)', backdropFilter: 'blur(12px)', boxShadow: '0 4px 20px rgb(var(--sp-shadow-rgb, 0 0 0) / var(--sp-shadow-opacity, 0.4))' }}>
             <ChevronDown className="w-3 h-3" /> Latest
           </button>
         )}
@@ -1248,6 +1265,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             title={attachmentsPending ? attachmentStatus : shouldQueue ? 'Queue message (Enter)' : 'Send message (Enter)'}
             aria-label={attachmentsPending ? `Send message unavailable. ${attachmentStatus}` : shouldQueue ? 'Queue message' : 'Send message'}
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+            data-companion-send={companion || undefined}
             style={{
               background: hasContent && !voice.busy && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
               opacity: voice.busy || !hasContent || attachmentsPending || isProcessing || inactive || retrySeconds > 0 ? 0.3 : 1,

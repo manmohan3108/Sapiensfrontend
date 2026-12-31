@@ -74,7 +74,8 @@ function RequestUpload({ request, clientId, register, busy, close, ready }: {
             setSelection(file ? { file, id: crypto.randomUUID() } : undefined);
           }}/></label>
         <label className="file-check" key={selection?.id}><input type="checkbox" required disabled={locked || stale}/>
-          Store this file with this Sapien. Read content may remain in chat history and memory after deletion.</label>
+          Store this file with this Sapien. Images, PDF pages and Excel range previews may be sent to OpenAI for visual reading.
+          Read content may remain in chat history and memory after deletion.</label>
         <small>{request ? 'With automatic checking enabled, your Sapien will check the file after it’s marked received. Otherwise, you’ll review it here.'
           : 'This saves the file here. You can file it or match it to a missing document later.'}</small>
         {stale ? <p role="alert">This request changed. Reopen Waiting.</p> : error && <p role="alert">{error}</p>}
