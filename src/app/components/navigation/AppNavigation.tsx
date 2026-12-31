@@ -8,7 +8,7 @@ import { WorkspaceHeaderControls } from '../workspace/WorkspaceHeaderControls';
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation } from 'react-router';
-import { BookOpen, History, Settings, Ticket, ChevronDown, ChevronLeft, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
+import { BookOpen, History, Settings, Link2, UserPlus, ChevronDown, ChevronLeft, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
@@ -39,9 +39,10 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const personalChat = companion || (mobile && area === 'workspace');
   const memory = useNavigationMemory();
   const [menu, setMenu] = useState(false);
+  const [inviteId, setInviteId] = useState<string | null>(null);
   const [featuresOpen, setFeaturesOpen] = useState(false);
   const accountMenu = useRef<HTMLDetailsElement>(null);
-  useEffect(() => { setFeaturesOpen(false); }, [selected?.id, user?.user_id]);
+  useEffect(() => { setFeaturesOpen(false); setInviteId(null); }, [selected?.id, user?.user_id]);
   const [picker, setPicker] = useState(false);
   const [target, setTarget] = useState<{ path: string; followsCurrentPage: boolean }>({ path: '/workspace', followsCurrentPage: false });
   const [query, setQuery] = useState('');
@@ -181,7 +182,8 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
           <WorkspaceHeaderControls key={selected.id} sapien={selected} />
         </div>
       ) : sapienPicker}
-      {companion && selected && <InviteCompanion key={selected.id} id={selected.id} name={selected.name} />}
+      {companion && selected && <InviteCompanion key={selected.id} id={selected.id} name={selected.name}
+        open={inviteId === selected.id} onOpenChange={open => setInviteId(open ? selected.id : null)} />}
       {!mobile && !companion && <div className="app-account-controls"><ThemeToggle /><details ref={accountMenu} className="app-account" onKeyDown={event => { if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); } }}>
         <summary aria-label="Account menu"><span className="app-account-name" title={accountName}>{accountName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
         <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link>{selected && <button type="button" onClick={() => { if (accountMenu.current) accountMenu.current.open = false; setFeaturesOpen(true); }}>Features for {selected.name}</button>}<button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>
@@ -207,11 +209,17 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
         {links}
         {companion && <>
           <h3>Sharing</h3>
+          {selected && <button type="button" className="app-feature-settings-link" onClick={() => {
+            setMenu(false);
+            setInviteId(selected.id);
+          }}>
+            <UserPlus size={18} aria-hidden="true" /><span>Invite someone<small>Create a link to share {selected.name}</small></span>
+          </button>}
           <Link to="/memory/groups" onClick={() => setMenu(false)}>
-            <Ticket size={18} aria-hidden="true" /><span>Join with a code<small>Enter a code someone sent you</small></span>
+            <Link2 size={18} aria-hidden="true" /><span>Join a companion<small>Paste an invitation link or code</small></span>
           </Link>
         </>}
-      </>} accountName={accountName} pickerOpen={picker || featuresOpen} /> :
+      </>} accountName={accountName} pickerOpen={picker || featuresOpen || !!inviteId} /> :
       <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker && !featuresOpen) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
         <nav aria-label="Main navigation">{links}{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>Features for {selected.name}</button>}</nav>

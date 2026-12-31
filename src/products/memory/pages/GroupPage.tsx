@@ -17,6 +17,21 @@ type Summary = { id: number; name: string; owner: boolean };
 type Member = Summary & { relationship: string };
 type Group = Summary & { activity: string; legacy_defaults: boolean; members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null; previous_chat: number | null };
 type MemoryPage = { more: boolean; items: { id: string; text: string; time?: string }[] };
+
+function pastedInvitation(value: string) {
+  const input = value.trim();
+  const code = invitationCode('#invite=' + input);
+  if (code) return code;
+  try {
+    const url = new URL(input);
+    const site = (origin: string) => origin.replace(/^https:\/\/www\./, 'https://');
+    if (site(url.origin) !== site(window.location.origin) || url.pathname !== home || url.username || url.password) return '';
+    return invitationCode(url.hash);
+  } catch {
+    return '';
+  }
+}
+
 function JoinCompanion() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,13 +70,14 @@ function JoinCompanion() {
   }
   return <>
     <Link to={directoryPath(memory)}><ArrowLeft size={18} /> Your companions</Link>
-    <h1>{name ? 'Join ' + name + '?' : code ? 'Companion invitation' : 'Join with a code'}</h1>
+    <h1>{name ? 'Join ' + name + '?' : code ? 'Companion invitation' : 'Join a companion'}</h1>
     {!code ? <form onSubmit={event => {
       event.preventDefault();
-      setError('');
-      setCode(String(new FormData(event.currentTarget).get('code')).trim());
+      const value = pastedInvitation(String(new FormData(event.currentTarget).get('invitation')));
+      setError(value ? '' : 'Paste the full invitation link or the code you received.');
+      setCode(value);
     }}>
-      <label>Invitation code<input required name="code" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
+      <label>Invitation link or code<input required name="invitation" placeholder="Paste your link or code" maxLength={2048} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
       <button className="cg-primary">Review invitation</button>
     </form> : !name ? <p role="status">Checking invitation…</p> : <>
       <p>Everyone in this group can read past and future chats, files and memories, including what you share. Join only if you trust the sender.</p>
@@ -69,7 +85,7 @@ function JoinCompanion() {
         <label>Your display name<input required name="display_name" maxLength={80} /></label>
         <label>Relationship or role (optional)<input name="relationship" maxLength={100} placeholder="For example, Priya’s father" /></label>
         <button className="cg-primary" disabled={busy}>{busy ? 'Joining…' : 'Join companion'}</button>
-        <button type="button" disabled={busy} onClick={() => { setName(''); setCode(''); setError(''); }}>Use a different code</button>
+        <button type="button" disabled={busy} onClick={() => { setName(''); setCode(''); setError(''); }}>Use a different invitation</button>
       </form>
     </>}
     {error && <p role="alert">{error}</p>}
@@ -110,7 +126,7 @@ function InvitationActions({ code, name }: { code: string; name: string }) {
     </nav>
     <details>
       <summary>Use a code instead</summary>
-      <small>Ask them to open the Companion menu and select “Join with a code”.</small>
+      <small>Ask them to open the Companion menu and select “Join a companion”.</small>
       <input aria-label="Invitation code" readOnly value={code} onFocus={event => event.target.select()} />
       <button onClick={() => void copy(code)}>Copy code</button>
     </details>

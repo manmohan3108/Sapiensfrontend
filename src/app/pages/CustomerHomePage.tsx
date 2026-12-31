@@ -127,7 +127,7 @@ export function CustomerHomePage() {
 
   return <div className="customer-surface sapiens-home-screen customer-directory"><a className="customer-skip" href="#customer-main">Skip to content</a>{!companion && (loading || listError || list.length === 0) && <SapiensHomeHeader onCreate={showCreation} />}
     <main id="customer-main" className="customer-container customer-home">
-      {companion && <Link className="customer-secondary" to="/memory/groups">Join with a code</Link>}
+      {companion && <Link className="customer-secondary" to="/memory/groups">Join a companion</Link>}
       {openError && !dialogOpen && !filtered.some(item => item.id === openError.id) && (
         <div className="customer-notice" role="alert">
           <p>{openError.message}</p>

@@ -6,10 +6,16 @@ import { apiClient } from '../../app/core/api/apiClient';
 import { useAuth } from '../../app/contexts/AuthContext';
 import { useSapiensStore } from '../../app/core/state/sapiensStore';
 
-export function InviteCompanion({ id, name }: { id: string; name: string }) {
+interface InviteCompanionProps {
+  id: string;
+  name: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function InviteCompanion({ id, name, open, onOpenChange }: InviteCompanionProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function share(event: FormEvent<HTMLFormElement>) {
@@ -31,7 +37,7 @@ export function InviteCompanion({ id, name }: { id: string; name: string }) {
         'Could not confirm sharing. Check your companions before trying again.');
     } finally { setBusy(false); }
   }
-  return <Dialog.Root open={open} onOpenChange={value => { if (!busy) { setOpen(value); setError(''); } }}>
+  return <Dialog.Root open={open} onOpenChange={value => { if (!busy) { onOpenChange(value); setError(''); } }}>
     <Dialog.Trigger className="companion-invite"><Share2 size={17} aria-hidden="true" /><span>Share<span className="invite-context"> companion</span></span></Dialog.Trigger>
     <Dialog.Portal>
       <Dialog.Overlay className="app-nav-scrim" />
