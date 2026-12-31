@@ -1,6 +1,5 @@
 import { CompanionOrb } from '../CompanionOrb';
 import { ReplyWait } from '../ReplyWait';
-import { pendingTurn } from '../../../app/core/services/chatMessages';
 import type { ChatTurnStatus } from '../../../app/types/sapiensTypes';
 import { VoiceInputButton, VoiceInputStatus } from '../../../app/components/workspace/VoiceInput';
 import { FormattedText } from '../../../app/components/shared/FormattedText';
@@ -21,7 +20,7 @@ import { useVoiceInput } from '../../../app/hooks/useVoiceInput';
 type Attachment = { id: string; name: string };
 export type Message = {
   id: string; text: string; time: string; sender: string; mine: boolean; assistant: boolean;
-  status: ChatTurnStatus | null; files: Attachment[];
+  status: ChatTurnStatus | null; preparing_reply?: boolean; files: Attachment[];
 };
 
 function GroupAttachment({ path, file }: { path: string; file: Attachment }) {
@@ -53,7 +52,8 @@ function GroupAttachment({ path, file }: { path: string; file: Attachment }) {
 export function GroupMessages({ path, name, messages, live }: {
   path: string; name: string; messages: Message[]; live: boolean;
 }) {
-  const pendingReply = live ? messages.find(message => pendingTurn(message.status)) : undefined;
+  const reply = live ? messages.find(message => message.status === 'replying'
+    || (message.status === 'processing' && message.preparing_reply === true)) : undefined;
   const today = new Date();
   let previousDay: string | undefined;
   if (!messages.length && !live) return <p className="py-4 text-center text-sp-muted">No messages here.</p>;
@@ -93,8 +93,7 @@ export function GroupMessages({ path, name, messages, live }: {
         </Fragment>;
       })}
     </div>
-    {pendingReply && pendingTurn(pendingReply.status) &&
-      <ReplyWait key={pendingReply.id} timestamp={pendingReply.time} status={pendingReply.status} />}
+    {reply && <ReplyWait key={reply.id} status={reply.status === 'replying' ? 'replying' : 'processing'} />}
   </>;
 }
 

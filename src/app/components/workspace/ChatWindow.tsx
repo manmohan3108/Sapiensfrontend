@@ -766,7 +766,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const result = await sapiensService.getChatHistory(currentSapiens.id, 20, signal);
+      const result = await sapiensService.getChatHistory(currentSapiens.id, undefined, signal);
       if (!isCurrent()) return;
       setHistory(result.chats ?? []);
       return result.chats ?? [];

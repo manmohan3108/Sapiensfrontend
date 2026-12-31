@@ -11,15 +11,15 @@ function waitLabel(seconds: number, status: ChatTurnStatus) {
   if (seconds < thinkingAt) return '';
   if (seconds >= longWaitAt) return 'This is taking a little longer than usual.';
   if (status === 'queued') return seconds < reassureAt ? 'Waiting to start…' : 'Your message is still in the queue…';
-  if (seconds >= reassureAt) return 'Still working on your reply…';
+  if (seconds >= reassureAt) return 'Working on your reply…';
   return status === 'replying' ? 'Writing a reply…' : 'Thinking…';
 }
 
-export function ReplyWait({ timestamp, status }: { timestamp: string; status: ChatTurnStatus }) {
-  // Use the accepted message time so refreshing the chat keeps the same wait.
+export function ReplyWait({ timestamp, status }: { timestamp?: string; status: ChatTurnStatus }) {
+  // Shared chat starts timing when the first reply hint appears, excluding time spent listening.
   const [mounted] = useState(Date.now);
   const [now, setNow] = useState(mounted);
-  const sent = Date.parse(timestamp);
+  const sent = timestamp ? Date.parse(timestamp) : mounted;
   const start = Number.isFinite(sent) ? Math.min(sent, mounted) : mounted;
   const seconds = Math.max(0, Math.floor((now - start) / 1000));
   const next = [thinkingAt, reassureAt, longWaitAt, elapsedAt].find(time => time > seconds)

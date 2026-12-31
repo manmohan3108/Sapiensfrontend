@@ -11,40 +11,33 @@ function readKey(user: string, id: string, group: boolean) {
 // Use append positions for private chats. Edits can appear beside much older messages.
 async function privateCount(id: string, key: string, signal: AbortSignal) {
   const initial = localStorage.getItem(key) === null;
-  const visited = new Set<string>();
+  // Count only the first page available in Chat history.
+  const page = await sapiensService.getChatHistory(id, undefined, signal);
+  if (signal.aborted || String(page.sapien_id) !== id) return 0;
   let count = 0;
-  let offset = 0;
-  do {
-    const page = await sapiensService.getChatHistory(id, 100, signal, offset);
-    if (signal.aborted || String(page.sapien_id) !== id) return 0;
-    for (const chat of page.chats) {
-      if (visited.has(chat.thread_id)) continue;
-      visited.add(chat.thread_id);
-      const cursor = key + ':' + chat.thread_id;
-      const saved = localStorage.getItem(cursor);
-      if (initial && saved === null) {
-        localStorage.setItem(cursor, String(chat.message_count));
-        continue;
-      }
-      const read = Number(saved);
-      if (read >= chat.message_count) continue;
-      let before: string | undefined;
-      do {
-        const detail = await sapiensService.getChatDetail(id, chat.thread_id, signal,
-          before ? { before_message_id: before } : {});
-        if (signal.aborted) return 0;
-        for (const message of detail.messages) {
-          if (message.role === 'assistant' && (message.position ?? -1) >= read) count++;
-        }
-        const next = detail.paging?.before_message_id;
-        if (!next || next === before || (detail.messages[0]?.position ?? 0) <= read) break;
-        before = next;
-      } while (count < 100);
-      if (count >= 100) return count;
+  for (const chat of page.chats) {
+    const cursor = key + ':' + chat.thread_id;
+    const saved = localStorage.getItem(cursor);
+    if (initial && saved === null) {
+      localStorage.setItem(cursor, String(chat.message_count));
+      continue;
     }
-    if (!page.next_offset || page.next_offset <= offset) break;
-    offset = page.next_offset;
-  } while (!signal.aborted);
+    const read = Number(saved);
+    if (read >= chat.message_count) continue;
+    let before: string | undefined;
+    do {
+      const detail = await sapiensService.getChatDetail(id, chat.thread_id, signal,
+        before ? { before_message_id: before } : {});
+      if (signal.aborted) return 0;
+      for (const message of detail.messages) {
+        if (message.role === 'assistant' && (message.position ?? -1) >= read) count++;
+      }
+      const next = detail.paging?.before_message_id;
+      if (!next || next === before || (detail.messages[0]?.position ?? 0) <= read) break;
+      before = next;
+    } while (count < 100);
+    if (count >= 100) return count;
+  }
   if (initial) localStorage.setItem(key, 'ready');
   return count;
 }
