@@ -16,6 +16,7 @@ import { selectionStorage } from '../../core/auth/selectionStorage';
 import type { Sapiens } from '../../types/sapiensTypes';
 import { directoryPath, findProduct, productForPath, setupPath } from '../../../products/registry';
 import { appArea, appDestinations, destinationAfterSwitch, simulationLabPath } from '../../core/navigation/appNavigation';
+import { ChatRefresh } from './ChatRefresh';
 import { useNavigationMemory } from './NavigationState';
 import { useSelectSapien } from './useSelectSapien';
 import { useNavigationScroll } from './useNavigationScroll';
@@ -185,6 +186,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
         <summary aria-label="Account menu"><span className="app-account-name" title={accountName}>{accountName}</span><ChevronDown size={14} aria-hidden="true" /></summary>
         <div><p>{accountName}<small>{user?.role === 'admin' ? 'Admin account' : 'Customer account'}</small></p><Link to="/account/profile" onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}>My profile</Link>{selected && <button type="button" onClick={() => { if (accountMenu.current) accountMenu.current.open = false; setFeaturesOpen(true); }}>Features for {selected.name}</button>}<button onClick={() => void logout()}><LogOut size={16} />Sign out</button></div>
       </details></div>}
+      {(companion || area === 'workspace' || area === 'accounting') && <ChatRefresh />}
       <button ref={menuTrigger} className="app-menu-button" aria-label="Open main navigation" aria-expanded={menu} onClick={() => setMenu(true)}><Menu size={20} /></button>
       {!companion && <AdminPreviewControls />}
     </header>

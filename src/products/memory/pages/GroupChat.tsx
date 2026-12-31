@@ -1,4 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import { useNavigationMemory } from '../../../app/components/navigation/NavigationState';
+import { AttachmentPrivacy, useAttachmentPrivacy } from '../../../app/components/workspace/AttachmentPrivacy';
+import { AttachmentStrip, DocumentAttachments } from '../../../app/components/workspace/DocumentAttachments';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../../app/components/ui/dialog';
+import { DOCUMENT_ACCEPT } from '../../../app/core/services/documentService';
 import { Download, Mic, Paperclip, Send, Square } from 'lucide-react';
 import { apiClient } from '../../../app/core/api/apiClient';
 import { authenticatedFetch } from '../../../app/core/auth/authSession';
@@ -35,39 +40,48 @@ function DownloadFile({ path, file }: { path: string; file: Attachment }) {
 export function GroupChat({ path, id, messages, older, refresh }: {
   path: string; id: string; messages: Message[]; older: boolean; refresh: () => void;
 }) {
-  const [draft, setDraft] = useState('');
-  const [file, setFile] = useState<File>();
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-  const request = useRef('');
-  const picker = useRef<HTMLInputElement>(null);
-  function edit(text: string) { request.current = ''; setDraft(text); }
-  function attach(next?: File) {
-    request.current = '';
-    setFile(next);
-    if (picker.current) picker.current.value = '';
+  const { chatDrafts } = useNavigationMemory();
+  const saved = useSyncExternalStore(chatDrafts.subscribe, () => chatDrafts.getGroupDraft(path));
+  const { text: draft, file, sending = false, error } = saved ?? { text: '' };
+  const [picker, setPicker] = useState(false);
+  const privacy = useAttachmentPrivacy(path, path);
+  function edit(text: string) {
+    chatDrafts.setGroupDraft(path, { text, file });
   }
-  const voice = useVoiceInput(id, path, !older, text => {
-    request.current = '';
-    setDraft(previous => [previous, text].filter(Boolean).join(' '));
+  function attach(next?: File) {
+    if (next && !DOCUMENT_ACCEPT.split(',').some(ext => next.name.toLowerCase().endsWith(ext))) {
+      chatDrafts.setGroupDraft(path, { ...saved, text: draft, error: 'Choose a supported photo or document.' });
+    } else chatDrafts.setGroupDraft(path, { text: draft, file: next });
+    setPicker(false);
+  }
+  const voice = useVoiceInput(id, path, !older && !sending, text => {
+    const current = chatDrafts.getGroupDraft(path);
+    if (!current?.sending) chatDrafts.setGroupDraft(path, {
+      text: [current?.text, text].filter(Boolean).join(' '), file: current?.file,
+    });
   }, path + '/speech');
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sending || voice.busy || draft.length > 16000 || (!draft.trim() && !file)) return;
-    const data = new FormData(event.currentTarget);
-    request.current ||= crypto.randomUUID();
-    data.set('request_id', request.current);
-    if (file) data.set('file', file);
-    setSending(true);
-    setError('');
+  const disabled = older || sending || voice.busy || draft.length > 16000 || (!draft.trim() && !file);
+  async function send(consent = false) {
+    if (disabled || chatDrafts.getGroupDraft(path) !== saved) return;
+    if (file && !consent && !privacy.request()) return;
+    const requestId = saved?.requestId ?? crypto.randomUUID();
+    const data = new FormData();
+    data.set('message', draft);
+    data.set('request_id', requestId);
+    if (file) {
+      data.set('file', file);
+      data.set('retention', 'retained');
+    }
+    chatDrafts.setGroupDraft(path, { text: draft, file, requestId, sending: true });
     try {
       await apiClient.postFormData(path + '/messages', data);
-      edit('');
-      attach();
-      refresh();
     } catch (reason) {
-      setError((reason as Error).message || 'Delivery unconfirmed. Retry this draft.');
-    } finally { setSending(false); }
+      chatDrafts.setGroupDraft(path, { text: draft, file, requestId,
+        error: (reason as Error).message || 'Delivery unconfirmed. Retry this draft.' });
+      return;
+    }
+    chatDrafts.setGroupDraft(path);
+    refresh();
   }
   return <>
     {!messages.length && <p className="cg-empty">Start with a question, a story or a document.</p>}
@@ -80,20 +94,29 @@ export function GroupChat({ path, id, messages, older, refresh }: {
           <small>{message.status === 'failed' ? 'Companion could not respond.' : 'Waiting for Companion…'}</small>}
       </article>)}
     </div>
-    <form className="cg-compose" hidden={older} onSubmit={send}>
+    <Dialog open={picker && !older} onOpenChange={setPicker}>
+      <DialogContent className="product-surface science-product-theme product-dialog max-h-[85dvh] w-[94vw] grid-cols-1 overflow-auto border-sp-line bg-sp-panel p-4 text-sp-ink">
+        <DialogTitle>Add to group message</DialogTitle>
+        <DialogDescription className="text-sp-muted">Choose one photo or document.</DialogDescription>
+        <button type="button" className="min-h-11 text-left text-sm font-semibold text-sp-accent underline focus-visible:outline-2"
+          onClick={() => { setPicker(false); privacy.review(); }}>Attachment privacy</button>
+        <DocumentAttachments single disabled={sending || voice.busy} add={files => { if (files[0]) attach(files[0]); }} />
+      </DialogContent>
+    </Dialog>
+    <AttachmentPrivacy group privacy={privacy} disabled={older || sending || voice.busy} onConfirm={() => void send(true)} />
+    <form className="cg-compose" hidden={older} onSubmit={event => { event.preventDefault(); void send(); }}>
+      {file && <AttachmentStrip rows={[{ id: path, file, status: sending ? 'uploading' : 'selected' }]}
+        disabled={sending} remove={() => attach()} review={privacy.review} retry={() => void send()} />}
       <textarea name="message" rows={2} maxLength={16000} aria-label="Message the group" placeholder="Message the group…"
         disabled={sending} value={draft} onChange={event => edit(event.target.value)} />
-      {file && <><button type="button" disabled={sending} onClick={() => attach()}>Remove {file.name}</button>
-        <label className="cg-consent"><input required type="checkbox" name="retention" value="retained" key={file.name + file.lastModified} />
-          Keep this file for all members. Its contents may remain in memory.</label></>}
       {draft.length > 16000 && <p role="alert">Shorten your message to 16,000 characters.</p>}
       <div className="cg-actions">
-        <input ref={picker} type="file" hidden accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md" onChange={event => attach(event.target.files?.[0])} />
-        <button disabled={sending || voice.busy} type="button" aria-label="Attach document" onClick={() => picker.current?.click()}><Paperclip size={19} /></button>
+        <button disabled={sending || voice.busy} type="button" aria-label={file ? 'Replace attachment' : 'Attach a file'}
+          onClick={() => setPicker(true)}><Paperclip size={19} /></button>
         {voice.phase === 'recording' ? <button type="button" onClick={voice.stop}><Square size={16} />Stop {voice.seconds}s</button>
           : <button type="button" aria-label="Dictate a message" disabled={sending || voice.busy || voice.retrySeconds > 0} onClick={() => void voice.start()}><Mic size={19} /></button>}
         {voice.busy && <button type="button" onClick={voice.cancel}>Cancel</button>}
-        <button className="cg-primary" disabled={sending || voice.busy || draft.length > 16000 || (!draft.trim() && !file)}><Send size={17} />{sending ? 'Sending…' : 'Send'}</button>
+        <button className="cg-primary" disabled={disabled}><Send size={17} />{sending ? 'Sending…' : error && saved?.requestId ? 'Retry send' : 'Send'}</button>
       </div>
       {(voice.notice || voice.phase === 'transcribing') && <small role="status">{voice.phase === 'transcribing' ? 'Transcribing…' : voice.notice}</small>}
       {error && <p role="alert">{error}</p>}

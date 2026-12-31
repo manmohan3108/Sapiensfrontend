@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { apiClient } from '../../../app/core/api/apiClient';
 import { directoryPath } from '../../registry';
 import { memory } from '../manifest';
+import { ChatRefresh } from '../../../app/components/navigation/ChatRefresh';
 import { GroupChat, type Message } from './GroupChat';
 import '../../../styles/science-product-theme.css';
 import '../../../styles/companion-groups.css';
@@ -166,7 +167,10 @@ function Room({ id }: { id: string }) {
     if (tab === 'Chat' && stick.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [group, tab]);
   return <>
-    <Link to={directoryPath(memory)}><ArrowLeft size={18} /> Your companions</Link>
+    <div className="flex items-center justify-between">
+      <Link to={directoryPath(memory)}><ArrowLeft size={18} /> Your companions</Link>
+      {group && tab === 'Chat' && <ChatRefresh />}
+    </div>
     {error && <p role="alert">{error}</p>}
     {!group ? !error && <p role="status">Opening group…</p> : <>
       <h1>{group.name}</h1>

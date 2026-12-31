@@ -42,9 +42,10 @@ import { useWorkspaceClock } from './WorkspaceClock';
 import { usePresentation } from '../../contexts/PresentationContext';
 import { ChatHistoryItem, ChatMessage, ChatQuote, UserSignalType } from '../../types/sapiensTypes';
 import { ApiError } from '../../types/apiTypes';
-import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
+import { DOCUMENT_ACCEPT, MAX_CHAT_ATTACHMENTS } from '../../core/services/documentService';
 import { pastedFiles } from './chatClipboard';
-import { DocumentAttachments } from './DocumentAttachments';
+import { AttachmentPrivacy, useAttachmentPrivacy } from './AttachmentPrivacy';
+import { AttachmentStrip, DocumentAttachments } from './DocumentAttachments';
 import { ChatPhoto, isPhoto } from './ChatPhoto';
 import { ChatSuggestions, type ChatWorkspace } from './ChatSuggestions';
 import { pendingTurn } from '../../core/services/chatMessages';
@@ -676,11 +677,17 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const documents = useDocumentAttachments(currentSapiens?.id, chatSessionId, workspace?.scope, workspace?.month);
   const documentsUnavailable = !currentSapiens || (!workspace && currentSapiens.simulationEnabled)
     || currentSapiens.activityUnavailableReason === 'simulation_owned';
-  const hasContent = !!input.trim() || documents.ready;
-  const attachmentsPending = documents.rows.length > 0 && !documents.ready;
+  const hasFiles = documents.rows.length > 0;
+  const hasContent = !!input.trim() || hasFiles;
   const uploading = documents.rows.some(row => row.status === 'uploading');
-  const attachmentStatus = uploading ? 'Uploading…' : documents.ready ? 'Ready to send'
-    : documents.rows.some(row => row.status === 'failed') ? 'Upload failed · Review files' : 'Open to upload';
+  const privacy = useAttachmentPrivacy(JSON.stringify([draftSapienId, workspace?.scope]), draftKey);
+  const generation = useRef(0);
+  const attachmentButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    setAttachmentsOpen(false);
+    privacy.close();
+    return () => { generation.current++; sending.current = false; };
+  }, [draftKey, chatSessionId]);
   const status = useSapiensStore((s) => s.status);
   const jumpToMessageId = useSapiensStore((s) => s.jumpToMessageId);
   const setJumpToMessageId = useSapiensStore((s) => s.setJumpToMessageId);
@@ -710,7 +717,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const inactive = currentSapiens?.chatAvailable === false;
   const voice = useVoiceInput(currentSapiens?.id,
     JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, workspace?.scope, resourceSession.version]),
-    !inactive && !detailLoading && !isProcessing && !openingError,
+    !uploading && !inactive && !detailLoading && !isProcessing && !openingError,
     text => setInput(previous => previous + (previous && !/\s$/.test(previous) ? ' ' : '') + text));
   const playback = useSpokenReplies(currentSapiens?.id, chatSessionId,
     JSON.stringify([user?.user_id, currentSapiens?.id, chatSessionId, workspace?.scope, resourceSession.version]), companion);
@@ -807,7 +814,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     if (!draftSuggestion) { appliedSuggestion.current = null; return; }
     if (!chatReady || detailLoading || openingError || appliedSuggestion.current === draftSuggestion) return;
     appliedSuggestion.current = draftSuggestion;
-    if (onDraftConflict && (hasContent || attachmentsPending || quote)) {
+    if (onDraftConflict && (hasContent || quote)) {
       onDraftConflict();
       textareaRef.current?.focus();
       return;
@@ -815,7 +822,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     setInput(previous => previous + (previous ? '\n\n' : '') + draftSuggestion);
     onDraftSuggestionApplied?.();
     textareaRef.current?.focus();
-  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied, onDraftConflict, hasContent, attachmentsPending, quote]);
+  }, [draftSuggestion, chatReady, detailLoading, openingError, setInput, onDraftSuggestionApplied, onDraftConflict, hasContent, quote]);
 
   const selectChat = async (threadId: string) => {
     if (detailLoading || isProcessing) return;
@@ -934,9 +941,12 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   }, [jumpToMessageId, msgs, chatUpdates.loadingHistory, chatUpdates.loadAround, setJumpToMessageId]);
 
   const sendBlocked = !currentSapiens || !!openingError || detailLoading || isProcessing || inactive ||
-    retrySeconds > 0 || (workspace && !chatReady) || voice.busy;
+    retrySeconds > 0 || (!!workspace && !chatReady) || voice.busy || uploading;
+  const filesBlocked = documents.pending && !!uploadBlocked;
+  const cannotSend = sendBlocked || !hasContent || filesBlocked;
+  const sendLabel = uploading ? 'Uploading attachments' : shouldQueue ? 'Queue message' : 'Send message';
   const showFollowUpHint = waitingForReply && !queue?.length && !sendBlocked && !warningOpen &&
-    !attachmentsPending && !chatUpdates.error;
+    !hasFiles && !chatUpdates.error;
   const clearDraft = () => {
     setInput('');
     setQuote(null);
@@ -944,14 +954,38 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     setAttachmentsOpen(false);
   };
 
-  const send = async (confirmed = false, queued?: QueuedMessage) => {
+  const send = async (confirmed = false, queued?: QueuedMessage, consent = false) => {
     if (sendBlocked || sending.current || (warningOpen && !confirmed)) return;
-    if (!queued && (!hasContent || attachmentsPending)) return;
+    if (!queued && cannotSend) return;
+    if (!queued) setAttachmentsOpen(false);
+    if (!queued && documents.pending && !consent && !privacy.request()) return;
     if (queued && (companion || queued.edit !== undefined || queued.state === 'sending' ||
       !chatDrafts.getQueues()[queueScope]?.includes(queued))) return;
+    const version = resourceSession.version;
+    const attempt = generation.current;
+    let attachments = queued?.attachments ?? documents.attachments;
+    if (!queued && documents.pending) {
+      const epoch = useSapiensStore.getState().chatEpoch;
+      const current = () => {
+        const state = useSapiensStore.getState();
+        return attempt === generation.current && resourceSession.version === version &&
+          state.chatEpoch === epoch && state.chatSessionId === chatSessionId &&
+          state.currentSapiens?.id === draftSapienId && state.status !== 'processing' &&
+          state.currentSapiens?.chatAvailable !== false && state.currentSapiens?.activityState !== 'paused' &&
+          state.currentSapiens?.activityUnavailableReason !== 'simulation_owned';
+      };
+      sending.current = true;
+      try {
+        const prepared = await documents.prepare(current);
+        if (!prepared || !current()) return;
+        attachments = prepared;
+      } finally {
+        if (attempt === generation.current) sending.current = false;
+      }
+    }
     if (!queued && shouldQueue) {
       chatDrafts.enqueue(queueScope, { id: crypto.randomUUID(), text: input.trim(), state: 'queued',
-        attachments: documents.attachments, quote: quote ?? undefined });
+        attachments, quote: quote ?? undefined });
       clearDraft();
       textareaRef.current?.focus();
       return;
@@ -966,12 +1000,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
     }
     sending.current = true;
     if (ref) chatDrafts.updateQueued(ref, { state: 'sending' });
-    const version = resourceSession.version;
     if (!queued && textareaRef.current) textareaRef.current.style.height = 'auto';
     atBottomRef.current = true;
     setShowScroll(false);
     try {
-      const accepted = await sendTextInput(queued ? queued.text : input.trim(), queued ? queued.attachments : documents.attachments,
+      const accepted = await sendTextInput(queued ? queued.text : input.trim(), attachments,
         confirmed ? chatWarning?.confirmation : undefined, queued ? queued.quote : quote ?? undefined,
         workspace?.scope, workspace?.month, ref);
       if (ref) chatDrafts.updateQueued(ref, accepted === true ? null : { state: 'held' });
@@ -987,7 +1020,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         }
       }
     } finally {
-      sending.current = false;
+      if (attempt === generation.current) sending.current = false;
     }
   };
 
@@ -1020,8 +1053,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
 
     setPastedName('');
     event.preventDefault();
-    if (!uploadBlocked && !detailLoading && !isProcessing) documents.add(files);
-    setAttachmentsOpen(true);
+    if (uploadBlocked) setAttachmentsOpen(true);
+    else if (!detailLoading && !isProcessing && !uploading) {
+      documents.add(files);
+      setAttachmentsOpen(false);
+    }
   };
 
   const onInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -1147,11 +1183,11 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
               </button>
             </div>}
             {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
-              ? workspace ? <p className="p-5 text-sm text-sp-muted">{openingError ? '' : workspace.empty}</p> : <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { setInput(h); textareaRef.current?.focus(); }} />
+              ? workspace ? <p className="p-5 text-sm text-sp-muted">{openingError ? '' : workspace.empty}</p> : <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { if (uploading) return; setInput(h); textareaRef.current?.focus(); }} />
               : (
                 <>
                   <MessageList workspace={workspace} companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
-                    actionsDisabled={detailLoading || !!openingError || inactive || isProcessing || voice.busy}
+                    actionsDisabled={detailLoading || !!openingError || inactive || uploading || isProcessing || voice.busy}
                     sapienName={currentSapiens?.name ?? 'Sapiens'} onSignal={handleSignal} onEdit={editMessage} onReply={beginReply}
                     editDisabled={isProcessing || inactive || retrySeconds > 0} highlightedId={highlightedId}
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
@@ -1187,12 +1223,12 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
           sendNow={item => void send(false, item)}
           update={(id, change) => chatDrafts.updateQueued({ scope: queueScope, id }, change)} />}
         {!queue?.length && workspace && chatReady && !detailLoading && !openingError && !inactive && !isProcessing &&
-          !hasContent && !attachmentsPending && !quote && !voice.busy && !draftSuggestion &&
+          !hasContent && !quote && !voice.busy && !draftSuggestion &&
           <ChatSuggestions workspace={workspace} latest={msgs[msgs.length - 1]}
             ask={question => { setInput(question); textareaRef.current?.focus(); }} />}
         {quote && <div className="mb-1 flex min-w-0 items-center gap-2 px-2">
           <ReplyPreview quote={quote} sapienName={currentSapiens?.name ?? 'Sapiens'} drafting />
-          <button type="button" aria-label="Cancel reply" disabled={isProcessing}
+          <button type="button" aria-label="Cancel reply" disabled={isProcessing || uploading}
             onClick={() => { setQuote(null); textareaRef.current?.focus(); }}
             className="grid size-10 shrink-0 place-items-center rounded-md text-sp-muted hover:text-sp-ink focus-visible:outline-2">
             <X aria-hidden="true" size={18} />
@@ -1203,11 +1239,15 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             Only text was pasted. Use the paperclip to attach the file.
           </p>
         )}
-        {!attachmentsOpen && documents.rows.length > 0 && <button type="button" onClick={() => setAttachmentsOpen(true)}
-          className="min-h-10 px-3 text-sm text-sp-accent hover:underline focus-visible:outline-2">
-          {uploading && <Loader2 aria-hidden="true" className="mr-1 inline size-4 animate-spin motion-reduce:animate-none" />}
-          {documents.rows.length} attachment{documents.rows.length === 1 ? '' : 's'} · <span role="status">{attachmentStatus}</span>
-        </button>}
+        {hasFiles && <AttachmentStrip rows={documents.rows} disabled={uploading || isProcessing}
+          remove={documents.remove} review={privacy.review} retry={() => void send()} />}
+        {filesBlocked && !attachmentsOpen && <p role="status" className="px-2 text-sm text-sp-muted">{uploadBlocked}</p>}
+        <AttachmentPrivacy privacy={privacy} disabled={sendBlocked || filesBlocked}
+          onConfirm={() => void send(false, undefined, true)} />
+        {!attachmentsOpen && documents.error && <div role="alert" className="flex items-center justify-between px-2 text-sm text-sp-danger">
+          {documents.error}
+          <button type="button" onClick={documents.dismiss} className="min-h-11 px-2">Dismiss</button>
+        </div>}
         {attachmentsOpen && (
           <div
             className="absolute z-30 bottom-[calc(100%-4px)] left-3 right-3 max-h-[70dvh] overflow-y-auto rounded-2xl border border-sp-line bg-sp-panel sm:right-auto sm:w-[390px]"
@@ -1215,18 +1255,27 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             style={{ background: 'var(--sp-panel)', boxShadow: '0 22px 60px rgb(var(--sp-shadow-rgb, 0 0 0) / var(--sp-shadow-opacity, 0.65))' }}
           >
             <div className="flex items-center justify-between gap-2 pl-4 pr-2 pt-1">
-              <h3 className="text-base font-semibold text-sp-ink">{documents.rows.length ? 'Attachments' : 'Add to message'}</h3>
+              <h3 className="text-base font-semibold text-sp-ink">{hasFiles ? 'Add more files' : 'Add to message'}</h3>
               <button type="button"
                 onClick={() => { setAttachmentsOpen(false); textareaRef.current?.focus(); }}
-                aria-label={documents.ready ? 'Done with attachments' : 'Close attachments'}
+                aria-label="Close attachments"
                 className="flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 font-semibold text-sp-accent hover:bg-sp-ink/10 focus-visible:outline-2"
               >
-                {documents.ready ? 'Done' : <X aria-hidden="true" size={20} />}
+                <X aria-hidden="true" size={20} />
               </button>
             </div>
-            <DocumentAttachments key={queueScope} draft={documents}
-              disabled={detailLoading || isProcessing}
-              uploadBlocked={uploadBlocked} />
+            {uploadBlocked || documents.rows.length >= MAX_CHAT_ATTACHMENTS
+              ? <p className="p-3 text-sp-muted" role="status">{uploadBlocked || 'Remove a file to add another. You can attach up to 8.'}</p>
+              : <DocumentAttachments key={queueScope} disabled={detailLoading || isProcessing || uploading}
+                add={files => {
+                  if (documents.add(files)) {
+                    setAttachmentsOpen(false);
+                    attachmentButton.current?.focus({ preventScroll: true });
+                  }
+                }} />}
+            <button type="button" className="min-h-11 px-4 text-sm font-semibold text-sp-accent underline focus-visible:outline-2"
+              onClick={() => { setAttachmentsOpen(false); privacy.review(); }}>Attachment privacy</button>
+            {documents.error && <p role="alert" className="p-3 text-sp-danger">{documents.error}</p>}
           </div>
         )}
         <div data-companion-composer={companion ? (hasContent && !voice.busy ? 'send' : 'voice') : undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
@@ -1236,12 +1285,13 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             boxShadow: focused ? '0 0 0 3px rgb(var(--sp-accent-rgb, 124 58 237) / 0.07)' : 'none',
           }}>
           <button
+            ref={attachmentButton}
             onClick={() => setAttachmentsOpen((open) => !open)}
-            disabled={detailLoading || isProcessing || inactive || documentsUnavailable}
+            disabled={detailLoading || uploading || isProcessing || inactive || documentsUnavailable}
             title="Attach files"
             aria-label="Attach files"
             aria-expanded={attachmentsOpen}
-            className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-35"
+            className="flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-35"
             style={companion ? undefined : {
               background: attachmentsOpen ? 'rgba(16,185,129,0.14)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.04)',
               border: `1px solid ${attachmentsOpen ? 'rgba(16,185,129,0.35)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.07)'}`,
@@ -1258,30 +1308,30 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
               : `Message ${currentSapiens?.name ?? 'Sapiens'}…`}
             aria-label={`Message ${currentSapiens?.name ?? 'Sapiens'}`}
             aria-describedby={paused ? pausedNoticeId : undefined}
-            disabled={!!openingError || detailLoading || (isProcessing && !sendingQueued) || inactive} rows={1}
+            disabled={!!openingError || uploading || detailLoading || (isProcessing && !sendingQueued) || inactive} rows={1}
             className="flex-1 min-w-0 resize-none overflow-y-auto bg-transparent border-none outline-none
               min-h-[36px] max-h-[140px] px-2 py-2 text-sm text-sp-ink placeholder:text-sp-muted
               leading-relaxed disabled:opacity-40"
             style={{ height: 'auto' }}
           />
 
-          <VoiceInputButton voice={voice} onStart={companion ? playback.stop : undefined} disabled={detailLoading || isProcessing || inactive || !!openingError} />
+          <VoiceInputButton voice={voice} onStart={companion ? playback.stop : undefined} disabled={uploading || detailLoading || isProcessing || inactive || !!openingError} />
 
           {/* Chat button — /api/chat */}
           <button
             onClick={() => send()}
-            disabled={voice.busy || !hasContent || attachmentsPending || !!openingError || detailLoading || isProcessing || inactive || retrySeconds > 0}
+            disabled={cannotSend}
             aria-describedby={retrySeconds > 0 ? 'chat-rate-limit' : undefined}
-            title={attachmentsPending ? attachmentStatus : shouldQueue ? 'Queue message (Enter)' : 'Send message (Enter)'}
-            aria-label={attachmentsPending ? `Send message unavailable. ${attachmentStatus}` : shouldQueue ? 'Queue message' : 'Send message'}
-            className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+            title={sendLabel}
+            aria-label={sendLabel}
+            className="flex-shrink-0 w-11 h-11 rounded-lg flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
             data-companion-send={companion || undefined}
             style={{
-              background: hasContent && !voice.busy && !attachmentsPending && !isProcessing && !inactive ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
-              opacity: voice.busy || !hasContent || attachmentsPending || isProcessing || inactive || retrySeconds > 0 ? 0.3 : 1,
+              background: !cannotSend ? 'var(--sp-action)' : 'rgb(var(--sp-ink-rgb) / 0.05)',
+              opacity: cannotSend ? 0.3 : 1,
             }}
           >
-            {isProcessing ? <Loader2 aria-hidden="true" className="w-4 h-4 text-sp-muted animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className={hasContent ? 'w-4 h-4 text-sp-on-action' : 'w-4 h-4 text-sp-muted'} />}
+            {isProcessing || uploading ? <Loader2 aria-hidden="true" className="w-4 h-4 text-sp-muted animate-spin motion-reduce:animate-none" /> : <Send aria-hidden="true" className={hasContent ? 'w-4 h-4 text-sp-on-action' : 'w-4 h-4 text-sp-muted'} />}
           </button>
         </div>
 

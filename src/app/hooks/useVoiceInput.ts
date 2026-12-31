@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigationMemory } from '../components/navigation/NavigationState';
 import { authSession, resourceSession } from '../core/auth/authSession';
 import { useRateLimitCountdown } from '../core/api/rateLimits';
 import { VoiceRecorder, encodeVoiceRecording } from '../core/audio/voiceRecorder';
@@ -36,6 +37,12 @@ export function useVoiceInput(
   const [showAvailabilityIssue, setShowAvailabilityIssue] = useState(false);
   const [maxSeconds, setMaxSeconds] = useState(30);
   const [phase, setPhase] = useState<Phase>('idle');
+  const { chatDrafts } = useNavigationMemory();
+  useLayoutEffect(() => {
+    if (phase === 'idle') return;
+    chatDrafts.activeDictation.add(scope);
+    return () => { chatDrafts.activeDictation.delete(scope); };
+  }, [chatDrafts, scope, phase]);
   const [seconds, setSeconds] = useState(0);
   const [notice, setNotice] = useState('');
   const retrySeconds = useRateLimitCountdown('speech');

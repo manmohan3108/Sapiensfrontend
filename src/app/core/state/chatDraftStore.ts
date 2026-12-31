@@ -9,6 +9,14 @@ export interface DraftDocument {
   warnings?: string[];
 }
 
+export interface GroupDraft {
+  text: string;
+  file?: File;
+  requestId?: string;
+  sending?: boolean;
+  error?: string;
+}
+
 interface MessageEdit {
   baseId: string;
   draft: string;
@@ -68,6 +76,16 @@ export function draftScope(sapienId: string | undefined, sessionId: string | nul
 
 /** Owned by the signed-in navigation session, never by a mounted chat window. */
 export class ChatDraftStore {
+  private groupDrafts = new Map<string, GroupDraft>();
+
+  getGroupDraft = (path: string) => this.groupDrafts.get(path);
+
+  setGroupDraft(path: string, draft?: GroupDraft) {
+    if (draft && (draft.file || draft.text || draft.error)) this.groupDrafts.set(path, draft);
+    else this.groupDrafts.delete(path);
+    this.listeners.forEach(listener => listener());
+  }
+
   private queues: Record<string, QueuedMessage[]> = {};
   getQueues = () => this.queues;
 
@@ -139,7 +157,10 @@ export class ChatDraftStore {
     }
   }
 
+  readonly activeDictation = new Set<string>();
+
   hasUnsentWork(): boolean {
-    return Object.keys(this.queues).length > 0 || this.pendingSubmissions.size > 0 || Object.values(this.documents).some(rows => rows.length > 0);
+    if (this.activeDictation.size || this.edits.size) return true;
+    return this.groupDrafts.size > 0 || Object.keys(this.queues).length > 0 || this.pendingSubmissions.size > 0 || Object.values(this.documents).some(rows => rows.length > 0);
   }
 }

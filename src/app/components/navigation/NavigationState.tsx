@@ -2,13 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { ChatDraftStore } from '../../core/state/chatDraftStore';
 import { useAuth } from '../../contexts/AuthContext';
 
-type NavigationMemory = { views: Map<string, unknown>; destinations: Map<string, string>; scroll: Map<string, number>; chatDrafts: ChatDraftStore };
+type NavigationMemory = { reloadApproved: boolean; views: Map<string, unknown>; destinations: Map<string, string>; scroll: Map<string, number>; chatDrafts: ChatDraftStore };
 const NavigationContext = createContext<NavigationMemory | null>(null);
 function SessionNavigationState({ children }: { children: ReactNode }) {
-  const [memory] = useState<NavigationMemory>(() => ({ views: new Map(), destinations: new Map(), scroll: new Map(), chatDrafts: new ChatDraftStore() }));
+  const [memory] = useState<NavigationMemory>(() => ({ reloadApproved: false, views: new Map(), destinations: new Map(), scroll: new Map(), chatDrafts: new ChatDraftStore() }));
   useEffect(() => {
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
-      if (!memory.chatDrafts.hasUnsentWork()) return;
+      if (memory.reloadApproved || !hasUnsentChat(memory)) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -22,6 +22,14 @@ export function NavigationStateProvider({ children }: { children: ReactNode }) {
   // Only UI state in memory. Signing out or changing accounts drops it all.
   return <SessionNavigationState key={user ? `${user.user_id}:${user.role}` : 'guest'}>{children}</SessionNavigationState>;
 }
+export function hasUnsentChat(memory: NavigationMemory) {
+  if (memory.chatDrafts.hasUnsentWork()) return true;
+  for (const [key, value] of memory.views) {
+    if (key.startsWith('conversation:') && (key.endsWith(':draft') || key.endsWith(':reply')) && value) return true;
+  }
+  return false;
+}
+
 export function useNavigationMemory() {
   const memory = useContext(NavigationContext);
   if (!memory) throw new Error('NavigationStateProvider is missing');

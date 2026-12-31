@@ -215,3 +215,15 @@
     padding-top:5px;
   }
 }
+
+/* Only reserve header space while the shared chat composer is mounted. */
+.app-shell:not(:has(.workspace-composer)) .app-navigation .chat-refresh { display:none; }
+@media(max-width:767px) {
+  .app-shell[data-mobile-navigation]:has(.workspace-composer) .app-navigation {
+    grid-template-columns:minmax(0,1fr) auto 44px 44px;
+    column-gap:3px;
+  }
+  .app-navigation .chat-refresh { grid-column:3; grid-row:1; }
+  .app-shell[data-mobile-navigation]:has(.workspace-composer) .app-menu-button { grid-column:4; min-width:44px; }
+  .app-shell[data-app-area=companion]:has(.workspace-composer) .companion-invite { grid-column:2; grid-row:1; padding-inline:4px; }
+}
