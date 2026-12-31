@@ -1,0 +1,10 @@
+.companion-orb {
+  position:relative; display:grid; place-items:center; margin:0 auto 14px;
+  width:min(100%,clamp(210px,42svh,340px)); aspect-ratio:8 / 3;
+  color:var(--cx-violet,var(--sp-action)); isolation:isolate; pointer-events:none;
+}
+.companion-orb[data-compact] { max-width:238px; }
+.companion-orb svg { position:absolute; width:100%; }
+.companion-orb > div { position:absolute; width:33%; aspect-ratio:1; }
+.companion-orb .sapiens-presence { max-width:100%; max-height:100%; }
+.companion-orb::before { content:''; position:absolute; inset:-35% 5%; background:radial-gradient(closest-side,#f897592e,transparent); z-index:-1; }

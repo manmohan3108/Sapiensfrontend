@@ -65,3 +65,30 @@
   .customer-sapien-open { padding:16px; gap:12px; }
   .customer-sapien-controls { padding-inline:16px; }
 }
+
+.customer-directory.sapiens-home-screen[data-companion] {
+  background:radial-gradient(ellipse at 18% 0%,#efae7826,transparent 48%),
+    radial-gradient(ellipse at 90% 80%,#479d871a,transparent 58%),var(--home-bg);
+}
+.customer-directory[data-companion] .customer-home { max-width:900px; }
+.customer-directory[data-companion] .home-intro h1 { overflow-wrap:anywhere; }
+.customer-directory[data-companion] .customer-directory-list { gap:14px; border:0; background:none; overflow:visible; }
+.customer-directory[data-companion] .customer-sapien-row {
+  background:var(--home-panel); border:1px solid var(--home-line); border-radius:22px;
+  box-shadow:0 6px 20px #102f2610;
+}
+.customer-directory[data-companion] .customer-sapien-open { border-radius:21px; }
+.customer-directory[data-companion] .customer-sapien-avatar {
+  width:52px; height:52px; border-radius:50%; background:radial-gradient(circle,#eeac7840,transparent 75%);
+}
+.customer-directory[data-companion] .customer-sapien-avatar img { width:46px; height:46px; object-fit:contain; }
+.customer-directory[data-companion] .customer-sapien-open-label { color:var(--home-accent); border:0; padding:0; font-size:16px; }
+.customer-directory[data-companion] :is(.customer-directory-create,.customer-primary,.customer-secondary) { border-radius:24px; }
+.customer-dialog[data-companion] .customer-form-title {
+  font-size:clamp(26px,5vw,32px); font-weight:500; line-height:1.15;
+  text-align:center; text-wrap:balance; overflow-wrap:anywhere;
+}
+.customer-dialog[data-companion] .customer-form-description { text-align:center; font-size:16px; line-height:1.45; }
+.customer-dialog[data-companion] .customer-field input { border-radius:14px; min-height:50px; font-size:16px; }
+.customer-dialog[data-companion] :is(.customer-primary,.customer-secondary) { min-height:48px; border-radius:28px; font-size:16px; }
+.customer-dialog[data-companion] .customer-primary { flex:1; }

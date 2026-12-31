@@ -1,3 +1,4 @@
+import { CompanionOrb } from '../CompanionOrb';
 import { useState, useSyncExternalStore } from 'react';
 import { useNavigationMemory } from '../../../app/components/navigation/NavigationState';
 import { AttachmentPrivacy, useAttachmentPrivacy } from '../../../app/components/workspace/AttachmentPrivacy';
@@ -84,7 +85,11 @@ export function GroupChat({ path, id, messages, older, refresh }: {
     refresh();
   }
   return <>
-    {!messages.length && <p className="cg-empty">Start with a question, a story or a document.</p>}
+    {!messages.length && !older && <div className="cg-empty">
+      <CompanionOrb compact />
+      <h2>Welcome to your shared chat</h2>
+      <p>Say hello or ask a question. Everyone here can see what you share.</p>
+    </div>}
     <div role="log" aria-label="Shared messages">
       {messages.map(message => <article key={message.id} className={message.mine ? 'cg-mine' : message.assistant ? 'cg-assistant' : ''}>
         <small><strong>{message.sender}{message.mine && ' (you)'}</strong> · {new Date(message.time).toLocaleString()}</small>

@@ -7,7 +7,7 @@ import { authErrorMessage, useAuth } from '../contexts/AuthContext';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useLandingMotion } from '../components/customer/useLandingMotion';
 import { ScienceDetail } from '../components/customer/ScienceDetail';
-import { SapiensPresence } from '../components/customer/SapiensPresence';
+import { CompanionOrb } from '../../products/memory/CompanionOrb';
 import { SapiensBrandMark } from '../components/customer/SapiensBrandMark';
 import '../../styles/customer.css';
 import '../../styles/auth.css';
@@ -74,8 +74,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     finally { setBusy(false); }
   };
 
-  return <div ref={motionRef} className="customer-surface customer-auth auth-science">
-    <header className="customer-container customer-nav">{companion ? <div className="customer-brand"><SapiensPresence tone="orange" size={40} />Companion</div> : <Link to="/" className="customer-brand" aria-label="Sapiens home"><SapiensBrandMark/>Sapiens</Link>}<ThemeToggle className="customer-theme" /></header>
+  return <div ref={motionRef} data-companion={companion || undefined} className="customer-surface customer-auth auth-science">
+    <header className="customer-container customer-nav">{companion ? <span className="customer-brand">Companion</span> : <Link to="/" className="customer-brand" aria-label="Sapiens home"><SapiensBrandMark/>Sapiens</Link>}<ThemeToggle className="customer-theme" /></header>
     <main className="customer-container auth-layout">
       {!companion && <section className="auth-introduction" aria-label="About Sapiens">
         <div className="auth-identity-art" data-motion-scene aria-hidden="true">
@@ -88,11 +88,13 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <p className="auth-story-description">{accounting ? 'Track outstanding documents, review work and prepare client follow-ups with your accounting Sapien.' : itSetup ? 'The owner chose the tools. You connect the work accounts and the owner approves access.' : employee ? 'Choose a Sapien, select your company tools and decide who connects them.' : isRegister ? 'We’re building AI that notices, asks, understands and acts. Create your Sapiens and begin exploring.' : 'Bring a new question, an idea or something that matters to you. Continue with the same Sapiens.'}</p>
         </div>
       </section>}
-      <div className="auth-form-shell" style={companion ? { gridColumn: "1 / -1" } : undefined}><span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span><h1>{isRegister ? 'Create your account' : companion ? 'Sign in to Companion' : context ? 'Sign in for ' + context : 'Welcome back'}</h1>
-        <p className="customer-form-description">{invited ? 'Continue to review your invitation. You’ll choose whether to join after signing in.' : companion ? (isRegister ? 'Next, create your companion or join someone by invitation.' : 'Use your Sapiens account to continue your conversation.') : itSetup ? 'Sign in or create your own Sapiens login. For a new invitation, you’ll request access from the owner or verify your work inbox. Returning? Use the same login as before.' : employee ? 'Use your own Sapiens account. You’ll set up work logins for your AI teammate later.' : isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
+      <div className="auth-form-shell">
+        {companion ? <CompanionOrb /> : <span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span>}
+        <h1>{isRegister ? 'Create your account' : companion ? (invited ? 'You’re invited' : 'Welcome back') : context ? 'Sign in for ' + context : 'Welcome back'}</h1>
+        <p className="customer-form-description">{invited ? 'Continue to review your invitation. You’ll choose whether to join after signing in.' : companion ? (isRegister ? 'Next, create your companion or join someone by invitation.' : 'Sign in to pick up where you left off.') : itSetup ? 'Sign in or create your own Sapiens login. For a new invitation, you’ll request access from the owner or verify your work inbox. Returning? Use the same login as before.' : employee ? 'Use your own Sapiens account. You’ll set up work logins for your AI teammate later.' : isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
         <form onSubmit={submit} noValidate>
           {notice && !error && <p role="status" className="customer-notice">{notice}</p>}
-          <div className="customer-field"><label htmlFor="auth-username">Username</label><input id="auth-username" autoFocus autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} aria-required="true" /></div>
+          <div className="customer-field"><label htmlFor="auth-username">Username</label><input id="auth-username" autoFocus={!companion} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} aria-required="true" /></div>
           {isRegister && <div className="customer-field"><label htmlFor="auth-email">Email <span className="font-normal">(optional)</span></label><input id="auth-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></div>}
           <div className="customer-field"><label htmlFor="auth-password">Password</label><div className="relative"><input id="auth-password" type={showPassword ? 'text' : 'password'} autoComplete={isRegister ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} aria-required="true" aria-describedby={isRegister ? 'password-help' : undefined} style={{ paddingRight: 52 }} /><button type="button" onClick={() => setShowPassword(value => !value)} className="customer-icon-button absolute right-1 top-0.5" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>{isRegister && <small id="password-help">Use at least 8 characters.</small>}</div>
           {isRegister && <div className="customer-field"><label htmlFor="auth-confirm">Confirm password</label><input id="auth-confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} disabled={busy} aria-required="true" /></div>}

@@ -129,3 +129,23 @@
   .auth-science .auth-introduction h2 { font-size:25px; letter-spacing:-.5px; }
   .auth-science .auth-form-shell { padding:24px; }
 }
+
+/* Companion shares the account form but uses the quieter chat palette. */
+.customer-surface.auth-science[data-companion] {
+  background:radial-gradient(ellipse at 50% 15%, #f1b17c30, transparent 50%),
+    radial-gradient(ellipse at 0% 85%, #479d871f, transparent 60%), var(--cx-bg);
+  min-height:100dvh;
+}
+.auth-science[data-companion] .customer-nav { border:0; height:68px; }
+.auth-science[data-companion] .customer-brand { font:500 25px/1.2 'Source Serif 4',Georgia,serif; }
+.auth-science[data-companion] .customer-theme { width:44px; height:44px; }
+.auth-science[data-companion] .auth-layout { grid-template-columns:minmax(0,1fr); padding-block:8px max(32px,env(safe-area-inset-bottom)); }
+.auth-science[data-companion] .auth-form-shell { max-width:390px; padding:0; border:0; box-shadow:none; background:none; }
+.auth-science[data-companion] .auth-form-shell h1 { font-size:clamp(32px,6vw,40px); text-align:center; margin-bottom:6px; }
+.auth-science[data-companion] .customer-form-description { text-align:center; font-size:16px; line-height:1.5; }
+.auth-science[data-companion] .customer-field { margin-block:16px; }
+.auth-science[data-companion] .customer-field label { font-size:16px; }
+.auth-science[data-companion] .customer-field input { background:var(--cx-panel); border-radius:14px; min-height:50px; font-size:16px; }
+.auth-science[data-companion] .customer-primary { min-height:52px; font-size:17px; border-radius:28px; margin-top:6px; box-shadow:0 6px 24px #e59d681a; }
+.auth-science[data-companion] .auth-switch { margin-top:12px; font-size:16px; }
+.auth-science[data-companion] .auth-switch a { display:inline-block; padding-block:12px; }

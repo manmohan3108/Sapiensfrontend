@@ -24,7 +24,8 @@
 .cg-page .cg-mine { margin-left:auto; background:var(--sp-recessed); }
 .cg-page .cg-assistant { border-left:3px solid var(--sp-accent); }
 .cg-page article small { margin-bottom:5px; }
-.cg-page .cg-empty { text-align:center; padding:10vh 0; }
+.cg-page .cg-empty { text-align:center; padding:clamp(12px,6dvh,60px) 0; }
+.cg-page .cg-empty h2 { font:500 28px/1.2 'Source Serif 4',Georgia,serif; margin-bottom:10px; }
 .cg-page .cg-compose { position:sticky; bottom:0; margin-top:10px; padding:10px; box-shadow:0 -6px 20px rgb(var(--sp-ink-rgb)/.06); }
 .cg-page .cg-actions .cg-primary { margin-left:auto; }
 .cg-page .cg-consent { display:flex; align-items:center; }

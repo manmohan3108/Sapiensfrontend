@@ -52,6 +52,7 @@ import { pendingTurn } from '../../core/services/chatMessages';
 import { QueuedMessages } from './QueuedMessages';
 import { draftScope, nextQueuedMessage, queueScopeFor, type QueuedMessage } from '../../core/state/chatDraftStore';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
+import { CompanionOrb } from '../../../products/memory/CompanionOrb';
 import { SapiensPresence } from '../customer/SapiensPresence';
 
 // Tab-local fallback also avoids repeat warnings when browser storage is blocked.
@@ -536,10 +537,10 @@ const MessageBubble = memo(function MessageBubble({
 // ─── Empty state ──────────────────────────────────────────────────────────────
 function EmptyState({ name, onHint, recent, onResume, loading, companion = false }: { name: string; onHint: (h: string) => void; recent?: ChatHistoryItem; onResume: () => void; loading: boolean; companion?: boolean }) {
   if (companion) return <div className="companion-welcome">
-    <SapiensPresence tone="orange" size={48} className="mx-auto" />
-    <h2>What’s on your mind today?</h2>
-    <p>Type or tap the microphone. You can review your words before sending.</p>
-    <div>{recent && <button type="button" onClick={onResume} disabled={loading}>Continue your last conversation</button>}
+    <CompanionOrb compact />
+    <h2>Hi, I’m {name}.</h2>
+    <p>What’s on your mind today? Type or tap the microphone to get started.</p>
+    <div className="companion-prompts">{recent && <button type="button" onClick={onResume} disabled={loading}>Continue your last conversation</button>}
       <button type="button" onClick={() => onHint('Today I ')}>Talk about my day</button>
       <button type="button" onClick={() => onHint('What do you remember about me?')}>Ask about a memory</button>
     </div>
@@ -1182,8 +1183,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
                 {chatUpdates.loadingHistory ? 'Loading earlier messages…' : 'Load earlier messages'}
               </button>
             </div>}
-            {detailLoading && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
-              ? workspace ? <p className="p-5 text-sm text-sp-muted">{openingError ? '' : workspace.empty}</p> : <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { if (uploading) return; setInput(h); textareaRef.current?.focus(); }} />
+            {(detailLoading || (companion && !chatReady)) && msgs.length === 0 ? <p role="status" className="px-2 py-4 text-sm text-sp-muted">Loading conversation…</p> : msgs.length === 0
+              ? workspace ? <p className="p-5 text-sm text-sp-muted">{openingError ? '' : workspace.empty}</p> : companion && openingError ? null : <EmptyState companion={companion} name={currentSapiens?.name ?? 'Sapiens'} recent={latestChat} onResume={() => latestChat && void selectChat(latestChat.thread_id)} loading={detailLoading || isProcessing} onHint={(h) => { if (uploading) return; setInput(h); textareaRef.current?.focus(); }} />
               : (
                 <>
                   <MessageList workspace={workspace} companion={companion} messages={msgs} now={chatClock.now?.getTime() ?? null} simulation={chatClock.simulation}
