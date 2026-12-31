@@ -1,5 +1,6 @@
 // A permission prompt can outlive the dialog that requested the stream.
-export function startCamera(player: HTMLVideoElement, setError: (message: string) => void) {
+export function startCamera(player: HTMLVideoElement, setError: (message: string) => void,
+  deviceId?: string, onNextCamera?: (id: string | undefined) => void) {
   let cancelled = false;
   let stream: MediaStream | undefined;
   function stop() {
@@ -12,7 +13,9 @@ export function startCamera(player: HTMLVideoElement, setError: (message: string
         return;
       }
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } },
+        audio: false, video: {
+          ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: { ideal: 'environment' } }),
+          width: { ideal: 2560 }, height: { ideal: 1920 } },
       });
       if (cancelled) return stop();
       stream.getVideoTracks()[0].onended = () => {
@@ -20,6 +23,15 @@ export function startCamera(player: HTMLVideoElement, setError: (message: string
       };
       target.srcObject = stream;
       await target.play();
+      if (cancelled || !onNextCamera || !navigator.mediaDevices.enumerateDevices) return;
+      const current = stream.getVideoTracks()[0].getSettings?.().deviceId;
+      const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+      const cameras = devices.filter(item => item.kind === 'videoinput' && item.deviceId);
+      const index = cameras.findIndex(item => item.deviceId === current);
+      if (!cancelled && cameras.length > 1) {
+        const next = index < 0 ? cameras.find(item => item.deviceId !== deviceId) : cameras[(index + 1) % cameras.length];
+        onNextCamera(next?.deviceId);
+      }
     } catch (failure) {
       if (cancelled) return;
       setError(failure instanceof DOMException && failure.name === 'NotAllowedError'

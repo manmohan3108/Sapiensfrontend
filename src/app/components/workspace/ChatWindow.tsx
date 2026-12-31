@@ -45,6 +45,7 @@ import { ApiError } from '../../types/apiTypes';
 import { DOCUMENT_ACCEPT } from '../../core/services/documentService';
 import { pastedFiles } from './chatClipboard';
 import { DocumentAttachments } from './DocumentAttachments';
+import { ChatPhoto, isPhoto } from './ChatPhoto';
 import { ChatSuggestions, type ChatWorkspace } from './ChatSuggestions';
 import { pendingTurn } from '../../core/services/chatMessages';
 import { QueuedMessages } from './QueuedMessages';
@@ -464,7 +465,9 @@ const MessageBubble = memo(function MessageBubble({
                 {msg.attachments.map(file => {
                   const action = attachmentAction?.(file.id);
                   return <li key={file.id} className="flex min-w-0 flex-wrap items-center gap-2 break-words">
-                    <Paperclip aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span>
+                    {isPhoto(file.name)
+                      ? <ChatPhoto reference={file.id} scope={msg.workspaceScope} name={file.name} />
+                      : <><Paperclip aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="min-w-0">{file.name}</span></>}
                     {action && <button type="button" onClick={action.open} aria-label={action.label + ' · ' + file.name}
                       className="min-h-11 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2"
                       style={{ background: 'var(--sp-action)', color: 'var(--sp-on-action)' }}>{action.label}</button>}
@@ -1207,18 +1210,20 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         </button>}
         {attachmentsOpen && (
           <div
-            className="absolute z-30 bottom-[calc(100%-4px)] left-3 right-3 max-h-[70vh] overflow-y-auto rounded-2xl border border-sp-line bg-sp-panel pt-8 sm:right-auto sm:w-[390px]"
+            className="absolute z-30 bottom-[calc(100%-4px)] left-3 right-3 max-h-[70dvh] overflow-y-auto rounded-2xl border border-sp-line bg-sp-panel sm:right-auto sm:w-[390px]"
             onKeyDown={event => { if (event.key === 'Escape') { setAttachmentsOpen(false); textareaRef.current?.focus(); } }}
             style={{ background: 'var(--sp-panel)', boxShadow: '0 22px 60px rgb(var(--sp-shadow-rgb, 0 0 0) / var(--sp-shadow-opacity, 0.65))' }}
           >
-            <button
-              onClick={() => setAttachmentsOpen(false)}
-              title="Close attachments"
-              aria-label="Close attachments"
-              className="absolute z-40 right-3 top-1 w-10 h-10 rounded-lg flex items-center justify-center text-sp-muted hover:text-sp-ink hover:bg-sp-ink/10 focus-visible:outline-2"
-            >
-              <X aria-hidden="true" className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center justify-between gap-2 pl-4 pr-2 pt-1">
+              <h3 className="text-base font-semibold text-sp-ink">{documents.rows.length ? 'Attachments' : 'Add to message'}</h3>
+              <button type="button"
+                onClick={() => { setAttachmentsOpen(false); textareaRef.current?.focus(); }}
+                aria-label={documents.ready ? 'Done with attachments' : 'Close attachments'}
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 font-semibold text-sp-accent hover:bg-sp-ink/10 focus-visible:outline-2"
+              >
+                {documents.ready ? 'Done' : <X aria-hidden="true" size={20} />}
+              </button>
+            </div>
             <DocumentAttachments key={queueScope} draft={documents}
               disabled={detailLoading || isProcessing}
               uploadBlocked={uploadBlocked} />
