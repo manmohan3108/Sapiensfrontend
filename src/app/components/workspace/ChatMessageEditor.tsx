@@ -85,9 +85,9 @@ export function ChatMessageEditor({ message, disabled, onSave, actions, timestam
     </div>);
 
   return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
-    {compact ? <div className="companion-user-row">
+    {compact ? <div className="companion-user-row" hidden={editing}>
       {!editing && children}
-      <MessageOptions hidden={editing} triggerRef={optionsTrigger} align="end">{controls}</MessageOptions>
+      <MessageOptions timestamp={timestamp ? message.timestamp : undefined} hidden={editing} triggerRef={optionsTrigger} align="end">{controls}</MessageOptions>
     </div> : !editing && children}
     {message.waitingForMessageId && <p role="status" className="text-sm text-sp-muted">Edit saved. Waiting for earlier work to finish or recover before continuing.</p>}
     {!compact && !editing && controls}

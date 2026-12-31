@@ -8,7 +8,7 @@ import { WorkspaceHeaderControls } from '../workspace/WorkspaceHeaderControls';
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation } from 'react-router';
-import { ChevronDown, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
@@ -149,14 +149,15 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
   const chatOnly = companion && selected?.activityState === 'paused' && selected.chatAvailable !== false
     && selected.activityUnavailableReason !== 'simulation_owned';
   const pickerContent = <>
+    {companion && product && <ChevronLeft size={22} aria-hidden="true" />}
     {companion && <SapiensPresence tone="orange" size={40} className="companion-header-presence" />}
     <span>
-      {companion && !chatOnly && <small>Your companion</small>}
       {isRun && <small>App Sapien</small>}
       <strong><span title={selected?.name}>{selected?.name || 'Choose a Sapiens'}</span>{selected && !companion && <em> #{selected.id}</em>}</strong>
+      {companion && !chatOnly && <small>Your companion</small>}
       {chatOnly && <small className="companion-mode">Chat only<span> · Tools off</span></small>}
     </span>
-    <ChevronDown size={16} aria-hidden="true" />
+    {!(companion && product) && <ChevronDown size={16} aria-hidden="true" />}
   </>;
   const sapienPicker = productDirectory ? <Link className="app-sapien-picker" to="/products">All products</Link>
     : area === 'accounting' && product ? <Link className="app-sapien-picker" to={directoryPath(product)} aria-label="Choose an accounting Sapien">{pickerContent}</Link>

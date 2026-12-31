@@ -23,7 +23,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
 } from '../ui/alert-dialog';
 import {
-  Send, Brain, User, AlertCircle,
+  Send, Brain, User, AlertCircle, Volume2,
   Loader2, ChevronDown, Sparkles, Copy, Check,
   ThumbsUp, ThumbsDown, Star, BookMarked, MinusCircle,
   Database, ChevronRight,
@@ -398,8 +398,17 @@ const MessageBubble = memo(function MessageBubble({
     </button> : null;
   const isHighlighted = !!highlightId;
   const replyAction = companion && replyButton ? <PopoverClose asChild>{replyButton}</PopoverClose> : replyButton;
-  const messageOptions = companion && !msg.isLoading ? <MessageOptions>
-    <time dateTime={msg.timestamp}>{new Date(msg.timestamp).toLocaleString()}</time>
+  const canListen = companion && !isUser && playback?.available && msg.recordedTimestamp && !msg.isLoading
+    && !isError && !msg.emptyResponse && !!msg.content.trim();
+  const messageOptions = companion && !isUser && !msg.isLoading ? <MessageOptions timestamp={showTime ? msg.timestamp : undefined} align="end">
+    {showTime && <time dateTime={msg.timestamp}>{new Date(msg.timestamp).toLocaleString()}</time>}
+    {canListen && playback && <PopoverClose asChild>
+      <button type="button" className="inline-flex items-center gap-1.5 px-2 text-sp-muted"
+        disabled={playbackDisabled || (playback.selectedMessageId === msg.id && playback.loading)}
+        onClick={() => void playback.listen(msg)}>
+        <Volume2 aria-hidden="true" size={17} /> Listen
+      </button>
+    </PopoverClose>}
     {replyAction}
     {msg.content && !msg.emptyResponse && <CopyBtn text={msg.content} />}
     {adminView && !isError && <div className="companion-feedback">
@@ -408,9 +417,6 @@ const MessageBubble = memo(function MessageBubble({
     </div>}
     <TransparencyStrip msg={msg} />
   </MessageOptions> : null;
-  const canListen = companion && playback?.available && msg.recordedTimestamp && !msg.isLoading
-    && !isError && !msg.emptyResponse && !!msg.content.trim();
-
   return (
     <div
       data-message-id={msg.id}
@@ -450,7 +456,7 @@ const MessageBubble = memo(function MessageBubble({
           >
             <div
               data-message-body className="min-w-0 max-w-full px-4 py-3 rounded-2xl rounded-tr-sm text-sm leading-relaxed text-sp-ink"
-              style={{ background: 'var(--sp-recessed)', border: '1px solid var(--sp-line)' }}
+              style={companion ? undefined : { background: 'var(--sp-recessed)', border: '1px solid var(--sp-line)' }}
             >
               {msg.replyPreview && <div className="mb-2"><ReplyPreview quote={msg.replyPreview} sapienName={sapienName} /></div>}
               <FormattedText text={msg.content ?? ''} />
@@ -475,7 +481,7 @@ const MessageBubble = memo(function MessageBubble({
               className={`min-w-0 max-w-full px-4 py-3 rounded-2xl rounded-tl-sm text-sm leading-relaxed ${isError ? 'text-sp-danger' : 'text-sp-ink'}`}
               style={isError
                 ? { background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)' }
-                : { background: 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)', border: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.1)', backdropFilter: 'blur(8px)' }
+                : companion ? undefined : { background: 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.05)', border: '1px solid rgb(var(--sp-ink-rgb, 255 255 255) / 0.1)', backdropFilter: 'blur(8px)' }
               }
             >
               {msg.isLoading
@@ -483,6 +489,7 @@ const MessageBubble = memo(function MessageBubble({
                 : <FormattedText text={msg.content ?? ''} previewFiles={companion} />
               }
               {hasFiles && <CompanionFiles message={msg} />}
+              {messageOptions}
               {!msg.isLoading && !isError && citations}
               {!msg.isLoading && !isError && replyActions}
             </div>
@@ -510,9 +517,7 @@ const MessageBubble = memo(function MessageBubble({
           </>
         )}
 
-        {!isUser && companion && !msg.isLoading && (canListen && playback
-          ? <SpokenReplyPlayer playback={playback} message={msg} disabled={playbackDisabled} actions={messageOptions} />
-          : messageOptions)}
+        {canListen && playback && <SpokenReplyPlayer playback={playback} message={msg} disabled={playbackDisabled} />}
         {isUser && <TurnStatus message={msg} refresh={refresh} />}
         {!companion && !isUser && !msg.isLoading && <div className="flex flex-wrap items-center gap-2 px-1">
           {showTime && <time dateTime={msg.timestamp} title={new Date(msg.timestamp).toLocaleString()} className="text-[10px] text-sp-muted font-mono opacity-100 transition-opacity">{formatTime(msg.timestamp)}</time>}
@@ -597,9 +602,9 @@ const MessageList = memo(function MessageList({ workspace, actionsDisabled, mess
           </button>
         </div>}
         {separator && <div className="flex items-center gap-3 py-1" role="separator" aria-label={separator.exact}>
-          <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
+          {!companion && <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />}
           <span className="shrink-0 text-sm font-medium text-sp-muted" title={separator.exact}>{separator.label}</span>
-          <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />
+          {!companion && <span className="h-px flex-1 bg-sp-line" aria-hidden="true" />}
         </div>}
         <MessageBubble msg={message} showTime={showTime} sapienName={sapienName}
           citations={workspace && message.workspaceScope === workspace.scope && !!message.workspaceItems?.length &&
@@ -1126,7 +1131,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
         Chat uses stored knowledge; external tools are unavailable.
       </p>}
       {/* ── Messages ── */}
-      <div className={companion ? 'relative flex min-h-0 flex-1 flex-col' : 'flex-1 min-h-0 relative'}>
+      <div className={companion ? 'companion-thread relative flex min-h-0 flex-1 flex-col' : 'flex-1 min-h-0 relative'}>
         {!companion && <div className="absolute top-0 left-0 right-0 h-8 z-10 pointer-events-none"
           style={{ background: 'linear-gradient(to bottom, rgb(var(--sp-panel-rgb, 8 12 22) / 0.6), transparent)' }} />}
         <div ref={scrollRef} onScroll={handleScroll}
@@ -1219,8 +1224,8 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
               uploadBlocked={uploadBlocked} />
           </div>
         )}
-        <div data-companion-composer={companion || undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
-          style={{
+        <div data-companion-composer={companion ? (hasContent && !voice.busy ? 'send' : 'voice') : undefined} className="flex items-end gap-2 rounded-xl p-1.5 transition-all duration-200"
+          style={companion ? undefined : {
             background: 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.03)',
             border: `1px solid ${focused ? 'rgb(var(--sp-accent-rgb, 124 58 237) / 0.45)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.07)'}`,
             boxShadow: focused ? '0 0 0 3px rgb(var(--sp-accent-rgb, 124 58 237) / 0.07)' : 'none',
@@ -1232,7 +1237,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
             aria-label="Attach files"
             aria-expanded={attachmentsOpen}
             className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center hover:bg-sp-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-35"
-            style={{
+            style={companion ? undefined : {
               background: attachmentsOpen ? 'rgba(16,185,129,0.14)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.04)',
               border: `1px solid ${attachmentsOpen ? 'rgba(16,185,129,0.35)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.07)'}`,
               color: attachmentsOpen ? 'var(--sp-success, #6ee7b7)' : 'rgb(var(--sp-ink-rgb, 255 255 255) / 0.38)',

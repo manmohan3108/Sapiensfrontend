@@ -9,7 +9,7 @@ import { canPreviewText } from './documentLinks';
 export { documentLinkTarget } from './documentLinks';
 
 export function DocumentDownloadLink({ sapienId, reference, children, preview = false }: {
-  sapienId: string; reference: string; children: ReactNode; preview?: boolean;
+  sapienId: string; reference: string; children: ReactNode; preview?: boolean | 'inline';
 }) {
   const selectedSapien = useSapiensStore(state => state.currentSapiens?.id);
   const request = useRef<AbortController | null>(null);
@@ -83,15 +83,18 @@ export function DocumentDownloadLink({ sapienId, reference, children, preview = 
   };
 
   if (preview) {
+    const inline = preview === 'inline';
     const download = <button type="button" aria-describedby={labelId} disabled={busy} className="min-h-11 px-2 font-semibold text-sp-accent focus-visible:outline-2"
       onClick={() => void load('download')}>Download</button>;
     const status = <>
       <span role="status">{busy ? 'Loading…' : notice}</span>
       {error && <span role="alert" className="text-sp-danger">{error}</span>}
     </>;
-    return <span className="companion-file">
-      <FileText size={18} aria-hidden="true" />
-      <span className="companion-file-label" id={labelId}>{children}</span>
+    return <span className={inline ? 'companion-file-inline' : 'companion-file'}>
+      {!inline && <>
+        <FileText size={18} aria-hidden="true" />
+        <span className="companion-file-label" id={labelId}>{children}</span>
+      </>}
       <Dialog open={open} onOpenChange={value => {
         setOpen(value);
         if (value) void load('open');
@@ -105,7 +108,9 @@ export function DocumentDownloadLink({ sapienId, reference, children, preview = 
         }
       }}>
         <DialogTrigger asChild>
-          <button type="button" className="min-h-11 px-2 font-semibold text-sp-accent focus-visible:outline-2" aria-describedby={labelId} disabled={busy}>Open</button>
+          {inline
+            ? <button type="button" disabled={busy} id={labelId} title="Open document">{children}</button>
+            : <button type="button" className="min-h-11 px-2 font-semibold text-sp-accent focus-visible:outline-2" aria-describedby={labelId} disabled={busy}>Open</button>}
         </DialogTrigger>
         <DialogContent className="product-surface science-product-theme product-dialog max-h-[85dvh] w-[94vw] grid-cols-1 overflow-auto border-sp-line bg-sp-panel text-sp-ink sm:max-w-2xl">
           <DialogTitle className="break-words pr-6">{reader?.name || 'Document'}</DialogTitle>
@@ -118,7 +123,7 @@ export function DocumentDownloadLink({ sapienId, reference, children, preview = 
             : reader && download}
         </DialogContent>
       </Dialog>
-      {download}
+      {!inline && download}
       {!open && (busy || notice || error) && <span className="w-full text-sm">{status}</span>}
     </span>;
   }

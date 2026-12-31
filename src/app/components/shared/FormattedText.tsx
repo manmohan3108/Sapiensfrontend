@@ -17,7 +17,7 @@ export function safeMessageUrl(value: string): string | undefined {
 function messageLink(preview: boolean): NonNullable<Components['a']> {
   return ({ href, children }) => {
     const document = href ? documentLinkTarget(href) : undefined;
-    if (document) return <DocumentDownloadLink key={href} {...document} preview={preview}>{children}</DocumentDownloadLink>;
+    if (document) return <DocumentDownloadLink key={href} {...document} preview={preview ? 'inline' : false}>{children}</DocumentDownloadLink>;
     return href
       ? <a href={href} target="_blank" rel="noopener noreferrer" title="Open link in a new tab">{children}<span className="sr-only"> (opens in a new tab)</span></a>
       : <span>{children}</span>;
