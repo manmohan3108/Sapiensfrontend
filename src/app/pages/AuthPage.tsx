@@ -27,13 +27,14 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { login, register, notice } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const intent = readAuthIntent(location.search, location.state);
+  const intent = readAuthIntent(location.search, location.state, location.hash);
+  const invited = typeof intent === 'string' && intent.startsWith('/memory/groups#invite=');
   const itSetup = typeof intent === 'string' && intent.startsWith('/it/setup/');
   const product = typeof intent === 'string' ? productForPath(intent) : undefined;
   const accounting = intent === '/home?product=accounting' || product?.id === 'accounting';
   const employee = intent === '/home?product=employee' || product?.id === 'employee';
   const companion = intent === '/memory' || product?.id === 'memory';
-  const context = accounting ? 'Accounting & CA' : companion ? 'Companion' : itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
+  const context = invited ? 'Companion invitation' : accounting ? 'Accounting & CA' : companion ? 'Companion' : itSetup ? 'IT setup' : employee ? 'Employee setup' : '';
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -87,7 +88,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         </div>
       </section>
       <div className="auth-form-shell"><span className="auth-lock" aria-hidden="true"><LockKeyhole size={22} /></span><h1>{isRegister ? 'Create your account' : context ? 'Sign in for ' + context : 'Welcome back'}</h1>
-        <p className="customer-form-description">{companion ? 'Your conversations and memories stay with your account.' : itSetup ? 'Sign in or create your own Sapiens login. For a new invitation, you’ll request access from the owner or verify your work inbox. Returning? Use the same login as before.' : employee ? 'Use your own Sapiens account. You’ll set up work logins for your AI teammate later.' : isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
+        <p className="customer-form-description">{invited ? 'Continue to review your invitation. You’ll choose whether to join after signing in.' : companion ? 'Your conversations and memories stay with your account.' : itSetup ? 'Sign in or create your own Sapiens login. For a new invitation, you’ll request access from the owner or verify your work inbox. Returning? Use the same login as before.' : employee ? 'Use your own Sapiens account. You’ll set up work logins for your AI teammate later.' : isRegister ? 'Start with an account. You can create your Sapiens next.' : 'Sign in to continue.'}</p>
         <form onSubmit={submit} noValidate>
           {notice && !error && <p role="status" className="customer-notice">{notice}</p>}
           <div className="customer-field"><label htmlFor="auth-username">Username</label><input id="auth-username" autoFocus autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} aria-required="true" /></div>

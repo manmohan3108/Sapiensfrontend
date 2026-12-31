@@ -68,8 +68,10 @@ and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 
 Companions start active. The directory combines owned and joined Companions.
-Invite opens membership management for the same Sapien. Only the owner can
-issue and revoke codes. /memory/groups accepts a one-use code. Participants
+Share opens membership management for the same Sapien. Only the owner can
+issue and cancel invitations. A link to /memory/groups carries the one-use
+code in the fragment through sign-in. A manually entered code goes through
+the same preview before the recipient confirms joining. Participants
 share history, files and memories. Only owners have activity controls. An
 older group without an account owner can enable normal background activity
 from Members. The optional WhatsApp number stays with the signed-in account.

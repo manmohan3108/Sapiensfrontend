@@ -8,7 +8,7 @@ import { WorkspaceHeaderControls } from '../workspace/WorkspaceHeaderControls';
 import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useLocation } from 'react-router';
-import { ChevronDown, ChevronLeft, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
+import { BookOpen, History, Settings, Ticket, ChevronDown, ChevronLeft, FolderOpen, LayoutGrid, Loader2, LogOut, Menu, Search, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
@@ -191,12 +191,27 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
       {!companion && <AdminPreviewControls />}
     </header>
     {mobile || companion ? <PersonalAssistantMenu
-      open={menu} onOpenChange={setMenu} trigger={menuTrigger} navigation={<>{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>{companion ? 'Companion settings' : 'Features for ' + selected.name}</button>}{companion && <>
-        <Link to="/memory/groups" onClick={() => setMenu(false)}>Join with a code</Link>
-        <Link state={location.state} to={location.pathname + '?history=1'} onClick={() => setMenu(false)}>History</Link>
-        <Link state={location.state} to={location.pathname + '?view=memories'} onClick={() => setMenu(false)}>Memories</Link>
-        <Link state={location.state} to={location.pathname + '?view=whatsapp'} onClick={() => setMenu(false)}>WhatsApp number</Link>
-      </>}{links}</>} accountName={accountName} pickerOpen={picker || featuresOpen} /> :
+      open={menu} onOpenChange={setMenu} trigger={menuTrigger} companion={companion} navigation={<>
+        {companion && <h3>Your companion</h3>}
+        {selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>{companion ? <>
+          <Settings size={18} aria-hidden="true" /><span>Companion settings<small>Choose which features {selected.name} can use</small></span>
+        </> : 'Features for ' + selected.name}</button>}
+        {companion && <>
+          <Link state={location.state} to={location.pathname + '?history=1'} onClick={() => setMenu(false)}>
+            <History size={18} aria-hidden="true" />Previous conversations
+          </Link>
+          <Link state={location.state} to={location.pathname + '?view=memories'} onClick={() => setMenu(false)}>
+            <BookOpen size={18} aria-hidden="true" /><span>What {selected?.name || 'your companion'} remembers<small>Review saved memories</small></span>
+          </Link>
+        </>}
+        {links}
+        {companion && <>
+          <h3>Sharing</h3>
+          <Link to="/memory/groups" onClick={() => setMenu(false)}>
+            <Ticket size={18} aria-hidden="true" /><span>Join with a code<small>Enter a code someone sent you</small></span>
+          </Link>
+        </>}
+      </>} accountName={accountName} pickerOpen={picker || featuresOpen} /> :
       <Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Portal><Dialog.Overlay className="app-nav-scrim" /><Dialog.Content className="app-menu-dialog product-surface science-product-theme" onCloseAutoFocus={event => { event.preventDefault(); if (!picker && !featuresOpen) menuTrigger.current?.focus(); }}>
         <Dialog.Title>Go to</Dialog.Title><Dialog.Description className="sr-only">Navigate between your Sapiens and application pages.</Dialog.Description><Dialog.Close className="app-dialog-close" aria-label="Close navigation"><X size={20} /></Dialog.Close>
         <nav aria-label="Main navigation">{links}{selected && <button type="button" className="app-feature-settings-link" onClick={() => { setMenu(false); setFeaturesOpen(true); }}>Features for {selected.name}</button>}</nav>

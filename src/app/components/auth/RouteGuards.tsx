@@ -12,7 +12,7 @@ import { useSapiensStore } from '../../core/state/sapiensStore';
 import { sapiensService } from '../../core/services/sapiensService';
 import { resourceSession } from '../../core/auth/authSession';
 import { selectionStorage } from '../../core/auth/selectionStorage';
-import { authDestination, authLink, readAuthIntent } from '../../core/auth/navigation';
+import { authDestination, authLink, invitationCode, readAuthIntent } from '../../core/auth/navigation';
 import { canAnalyzeAndSimulate } from '../../core/auth/permissions';
 
 function SelectionGuard() {
@@ -78,7 +78,10 @@ export function ProtectedRoute({ roles, analysis = false, selection = true, stan
   const presentation = usePresentation();
   const location = useLocation();
   if (status === 'loading') return <SessionLoading />;
-  if (!user) return <Navigate to={authLink('/login', location.pathname + location.search)} replace />;
+  if (!user) {
+    const fragment = location.pathname === '/memory/groups' && invitationCode(location.hash) ? location.hash : '';
+    return <Navigate to={authLink('/login', location.pathname + (fragment || location.search))} replace />;
+  }
   if (roles && !roles.includes(user.role)) return <Navigate to="/access-denied" replace />;
   if (analysis && !canAnalyzeAndSimulate(user)) return <Navigate to="/access-denied" replace />;
   if (selection) {
@@ -108,7 +111,7 @@ export function GuestRoute() {
   const { status, user } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <SessionLoading />;
-  if (user) return <Navigate to={authDestination(user, readAuthIntent(location.search, location.state))} replace />;
+  if (user) return <Navigate to={authDestination(user, readAuthIntent(location.search, location.state, location.hash))} replace />;
   return <Outlet />;
 }
 

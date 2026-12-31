@@ -2,11 +2,18 @@ import { findProduct, productForPath } from '../../../products/registry';
 import type { AuthUser } from '../../types/authTypes';
 import { canAnalyzeAndSimulate } from './permissions';
 
+const invitation = /^\/memory\/groups#invite=([A-Za-z0-9_-]{32})$/;
+
+export function invitationCode(hash: string) {
+  return invitation.exec('/memory/groups' + hash)?.[1] ?? '';
+}
+
 // Only known application destinations survive authentication. Never accept an
 // external URL, encoded path separator, or arbitrary return-to value.
 export function authDestination(user: AuthUser, requested: unknown): string {
   const fallback = sapiensDirectoryPath(user.role);
   if (typeof requested !== 'string' || !requested.startsWith('/') || /[\\\s]/.test(requested) || requested.startsWith('//')) return fallback;
+  if (invitation.test(requested)) return requested;
   const [path, query = ''] = requested.split('?');
   if (/^\/it\/setup\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)) return requested;
   if (path.includes('%') || path.includes('#')) return fallback;
@@ -31,11 +38,15 @@ export function authDestination(user: AuthUser, requested: unknown): string {
   return fallback;
 }
 
-export function readAuthIntent(search: string, state: unknown): unknown {
-  return new URLSearchParams(search).get('next') ?? (state as { from?: unknown } | null)?.from;
+export function readAuthIntent(search: string, state: unknown, hash = ''): unknown {
+  const next = new URLSearchParams(search).get('next');
+  if (next === '/memory/groups' && invitationCode(hash)) return '/memory/groups' + hash;
+  return next ?? (state as { from?: unknown } | null)?.from;
 }
 
 export function authLink(path: '/login' | '/register', requested: unknown) {
+  // Keep invitation secrets out of HTTP requests during sign-in and registration.
+  if (typeof requested === 'string' && invitation.test(requested)) return path + '?next=%2Fmemory%2Fgroups' + requested.slice(requested.indexOf('#'));
   return typeof requested === 'string' ? `${path}?next=${encodeURIComponent(requested)}` : path;
 }
 export function sapiensDirectoryPath(role: string): '/admin' | '/home' {

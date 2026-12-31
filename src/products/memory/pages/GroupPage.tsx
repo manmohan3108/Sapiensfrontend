@@ -2,6 +2,7 @@ import { useSapiensStore } from "../../../app/core/state/sapiensStore";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
+import { invitationCode } from '../../../app/core/auth/navigation';
 import { apiClient } from '../../../app/core/api/apiClient';
 import { directoryPath } from '../../registry';
 import { memory } from '../manifest';
@@ -20,6 +21,25 @@ function JoinCompanion() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const [code, setCode] = useState(() => invitationCode(hash));
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (hash) navigate(home, { replace: true });
+  }, [hash, navigate]);
+  useEffect(() => {
+    if (!code) return;
+    const controller = new AbortController();
+    void apiClient.post<{ name: string }>(root + 'preview', { code }, { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setName(data.name); })
+      .catch(reason => {
+        if (controller.signal.aborted) return;
+        setCode('');
+        setError(reason.status === 404 ? 'This invitation is unavailable. Ask the owner for a new link.' :
+          reason.message || 'Could not check this invitation. Try opening the link again.');
+      });
+    return () => controller.abort();
+  }, [code]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -27,7 +47,7 @@ function JoinCompanion() {
     setBusy(true);
     setError('');
     try {
-      const { data } = await apiClient.post<{ id: number }>(root + 'join', fields);
+      const { data } = await apiClient.post<{ id: number }>(root + 'join', { ...fields, code });
       navigate(home + '/' + data.id, { replace: true });
     } catch (reason) {
       setError((reason as Error).message || 'Could not join this companion.');
@@ -35,31 +55,82 @@ function JoinCompanion() {
   }
   return <>
     <Link to={directoryPath(memory)}><ArrowLeft size={18} /> Your companions</Link>
-    <h1>Join with a code</h1>
-    <p>Everyone with access can read past and future chats, documents and memories.</p>
-    <form onSubmit={submit}>
-      <label>Invitation code<input required name="code" maxLength={100} autoComplete="off" /></label>
-      <label>Your display name<input required name="display_name" maxLength={80} /></label>
-      <label>Relationship or role (optional)<input name="relationship" maxLength={100} placeholder="For example, Priya’s father" /></label>
-      <button className="cg-primary" disabled={busy}>{busy ? 'Joining…' : 'Join companion'}</button>
-    </form>
+    <h1>{name ? 'Join ' + name + '?' : code ? 'Companion invitation' : 'Join with a code'}</h1>
+    {!code ? <form onSubmit={event => {
+      event.preventDefault();
+      setError('');
+      setCode(String(new FormData(event.currentTarget).get('code')).trim());
+    }}>
+      <label>Invitation code<input required name="code" maxLength={100} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
+      <button className="cg-primary">Review invitation</button>
+    </form> : !name ? <p role="status">Checking invitation…</p> : <>
+      <p>Everyone in this group can read past and future chats, files and memories, including what you share. Join only if you trust the sender.</p>
+      <form onSubmit={submit}>
+        <label>Your display name<input required name="display_name" maxLength={80} /></label>
+        <label>Relationship or role (optional)<input name="relationship" maxLength={100} placeholder="For example, Priya’s father" /></label>
+        <button className="cg-primary" disabled={busy}>{busy ? 'Joining…' : 'Join companion'}</button>
+        <button type="button" disabled={busy} onClick={() => { setName(''); setCode(''); setError(''); }}>Use a different code</button>
+      </form>
+    </>}
     {error && <p role="alert">{error}</p>}
   </>;
 }
 
 
+function InvitationActions({ code, name }: { code: string; name: string }) {
+  const link = window.location.origin + home + '#invite=' + code;
+  const [notice, setNotice] = useState('');
+  const [manual, setManual] = useState('');
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setManual('');
+      setNotice(value === link ? 'Link copied. Send it privately.' : 'Code copied. Send it privately.');
+    } catch {
+      setManual(value);
+      setNotice('Select and copy the text below.');
+    }
+  }
+  async function share() {
+    setNotice('');
+    try {
+      await navigator.share({ title: 'Join ' + name, text: 'Join my companion ' + name + ' on Sapiens.', url: link });
+    } catch (reason) {
+      if ((reason as Error).name !== 'AbortError') setNotice('Sharing is unavailable. Try Copy link.');
+    }
+  }
+  const canShare = typeof navigator.share === 'function';
+  return <article className="cg-invitation">
+    <strong>Invitation ready</strong>
+    <p>Send the link privately to one person. They’ll sign in, review the invitation and choose whether to join {name}.</p>
+    <small>One person can join within 24 hours of creation. Once they join, both the link and code stop working.</small>
+    <nav>
+      {canShare && <button className="cg-primary" onClick={share}>Share link</button>}
+      <button className={canShare ? undefined : 'cg-primary'} onClick={() => void copy(link)}>Copy link</button>
+    </nav>
+    <details>
+      <summary>Use a code instead</summary>
+      <small>Ask them to open the Companion menu and select “Join with a code”.</small>
+      <input aria-label="Invitation code" readOnly value={code} onFocus={event => event.target.select()} />
+      <button onClick={() => void copy(code)}>Copy code</button>
+    </details>
+    {notice && <p role="status">{notice}</p>}
+    {manual && <input aria-label="Copy invitation" value={manual} readOnly onFocus={event => event.target.select()} />}
+  </article>;
+}
+
 function Members({ group, refresh, initialCode }: { group: Group; refresh: () => void; initialCode: string }) {
   const [code, setCode] = useState(initialCode);
   useEffect(() => { if (!group.invited) setCode(''); }, [group.invited]);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(initialCode ? 'Share this code privately. It works once and expires in 24 hours.' : '');
+  const [notice, setNotice] = useState('');
   async function change(action: string, fields = {}) {
     setBusy(true);
     setNotice('');
     try {
       const { data } = await apiClient.post<{ code?: string }>(root + group.id + '/members', { action, ...fields });
       if (action === 'invite' || action === 'remove' || action === 'revoke') setCode(data.code ?? '');
-      setNotice(action === 'invite' ? 'Share this one-use code privately. It expires in 24 hours.' : 'Changes saved.');
+      setNotice(action === 'invite' ? '' : action === 'revoke' ? 'Invitation cancelled.' : 'Changes saved.');
       refresh();
     } catch (error) { setNotice((error as Error).message); }
     finally { setBusy(false); }
@@ -67,16 +138,13 @@ function Members({ group, refresh, initialCode }: { group: Group; refresh: () =>
   return <section>
     {group.owner && <>
       {(group.activity !== "active" || group.legacy_defaults) && <button disabled={busy} onClick={() => void change("activate")}>{group.legacy_defaults ? "Activate background thinking and follow-ups" : "Activate Companion"}</button>}
-      {code && group.invited && <label>One-use invitation code<input readOnly value={code} onFocus={event => event.target.select()} /></label>}
+      {code && group.invited && <InvitationActions key={code} code={code} name={group.name} />}
+      <small>Members can read all past and future chats, files and memories. Replies may include profile details. With guests, the companion can use public tools and fresh browser sessions but loses access to saved accounts.</small>
+      {!code && <p>{group.invited ? 'Replacing the invitation disables the previous link and code.' : 'Create a one-use link valid for 24 hours. Nothing is sent automatically.'}</p>}
       <nav>
-        {code && group.invited && <button className="cg-primary" onClick={async () => {
-          try { await navigator.clipboard.writeText(code); setNotice("Code copied. Send it privately. Choose Companion → Join with a code to use it."); }
-          catch { setNotice("Select the code above and copy it manually."); }
-        }}>Copy code</button>}
-        {(!group.invited || !code) && <button className="cg-primary" disabled={busy} onClick={() => void change("invite")}>{group.invited ? "Replace invitation" : "Invite people"}</button>}
-        {group.invited && <button disabled={busy} onClick={() => void change("revoke")}>Revoke code</button>}
+        {!code && <button className="cg-primary" disabled={busy} onClick={() => void change("invite")}>{group.invited ? "Replace invitation" : "Create invitation"}</button>}
+        {group.invited && <button disabled={busy} onClick={() => void change("revoke")}>Cancel invitation</button>}
       </nav>
-      <small>Members can read the full history. When someone joins, the Companion can use public tools and fresh browser sessions. It loses access to saved accounts.</small>
     </>}
     {notice && <p role="status">{notice}</p>}
     {group.members.map(member => <div className="cg-row" key={member.id}>
