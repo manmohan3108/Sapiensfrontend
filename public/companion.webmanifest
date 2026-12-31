@@ -1,0 +1,17 @@
+{
+  "id": "/companion",
+  "name": "Companion",
+  "short_name": "Companion",
+  "start_url": "/companion",
+  "scope": "/companion",
+  "display": "standalone",
+  "background_color": "#0b1c1a",
+  "theme_color": "#0b1c1a",
+  "icons": [
+    {
+      "src": "/concepts/sapiens-core-orange.png",
+      "sizes": "1254x1254",
+      "type": "image/png"
+    }
+  ]
+}

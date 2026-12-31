@@ -89,7 +89,7 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
           : `${individual.name} is no longer available. The list has been updated.` });
         return;
       }
-      if (companion && selected.memberChat) { navigate("/memory/groups/" + selected.id); return; }
+      if (companion && selected.memberChat) { navigate("/companion/groups/" + selected.id); return; }
       useSapiensStore.getState().setCurrentSapiens(selected, true);
       const destination = requestedProduct ? setupPath(requestedProduct) : '/experience?open=1';
       navigate(destination, { state: companion ? { companionId: selected.id } : justCreated ? { createdName: individual.name } : undefined });
@@ -132,7 +132,7 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
     <main id="customer-main" className="customer-container customer-home">
       {companion && <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b py-4">
         <div className="mr-auto flex items-center gap-2 text-lg font-semibold"><SapiensPresence tone="orange" size={36} />Companion</div>
-        <Link className="inline-flex min-h-11 items-center" to="/memory/profile">My profile</Link>
+        <Link className="inline-flex min-h-11 items-center" to="/companion/profile">My profile</Link>
         <button className="min-h-11" type="button" onClick={() => void logout()}>Sign out</button>
       </header>}
       {openError && !dialogOpen && !filtered.some(item => item.id === openError.id) && (
@@ -163,7 +163,7 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
             opening={opening === item.id} disabled={opening !== null} error={openError?.id === item.id ? openError.message : undefined}
             onOpen={() => void openIndividual(item)} />)}</div>}
         </>}
-      {companion && <div className="mt-5 flex justify-center"><Link className="customer-secondary" to="/memory/groups">Join a companion</Link></div>}
+      {companion && <div className="mt-5 flex justify-center"><Link className="customer-secondary" to="/companion/groups">Join a companion</Link></div>}
       {unknown && !dialogOpen && <div className="customer-notice" role="status"><strong>Creation outcome unknown.</strong> A refreshed list or matching name does not confirm which request created an individual. We have not repeated the request.<br /><button className="customer-secondary" onClick={showCreation}>Review creation outcome</button></div>}
       {confirmed && !dialogOpen && <div className="customer-notice" role="status">{confirmed.name} was created.<br /><button className="customer-secondary" disabled={opening !== null} onClick={() => void openIndividual(confirmed, true)}>Open {confirmed.name}</button></div>}
     </main>
@@ -190,7 +190,7 @@ export function CustomerHomePage({ companionDirectory = false }: { companionDire
             </div>}
             </>}
             <div className="customer-form-actions"><button type="button" className="customer-secondary" disabled={creating} onClick={() => unknown ? inspectHome() : setDialogOpen(false)}>{unknown ? (companion ? 'Check your companions' : 'Check your Sapiens') : 'Cancel'}</button>{!unknown && <RateLimitButton rateLimitBucket="create_sapien" type="submit" className="customer-primary" disabled={creating}>{creating ? 'Creating…' : companion ? 'Let’s chat' : 'Create and open'}</RateLimitButton>}</div>
-            {companion && !creating && !unknown && <Link className="mt-2 flex min-h-11 items-center justify-center text-center underline" to="/memory/groups">Have an invitation? Join a companion</Link>}
+            {companion && !creating && !unknown && <Link className="mt-2 flex min-h-11 items-center justify-center text-center underline" to="/companion/groups">Have an invitation? Join a companion</Link>}
             <p className="sr-only" role="status">{creating ? (companion ? 'Creating your companion…' : 'Creating your Sapiens. Please wait.') : ''}</p>
           </form>}
       </Dialog.Content></Dialog.Portal>

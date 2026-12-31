@@ -26,7 +26,7 @@ function SelectionGuard() {
   const [, refreshAccess] = useState(0);
   const mountedKey = useRef('');
   const location = useLocation();
-  const companion = pathname === '/memory/companion';
+  const companion = pathname === '/companion/chat';
   const key = `${selectedId}:${pathname}`;
   useEffect(() => {
     const changed = () => refreshAccess(value => value + 1);
@@ -60,10 +60,10 @@ function SelectionGuard() {
   if (!blocked) mountedKey.current = key;
   const failed = error || resourceSession.accessState === 'failed';
   const createdName = (location.state as { createdName?: string } | null)?.createdName;
-  if (!selectedId && companion) return <Navigate replace to="/memory/choose" />;
+  if (!selectedId && companion) return <Navigate replace to="/companion/home" />;
   if (!selectedId) return <div className="grid min-h-[60vh] place-items-center p-6 text-center"><p>Choose a Sapiens from the selector above to open this page.</p></div>;
   return <>
-    {blocked && <div className="grid min-h-screen place-items-center bg-background text-foreground p-6"><div role="status" className="text-center max-w-md"><p>{companion ? (failed ? 'Couldn’t open this companion.' : 'Opening your companion…') : failed ? createdName ? `${createdName} was created, but we couldn’t open it.` : 'We couldn’t verify access to this Sapiens.' : 'Checking Sapiens access…'}</p>{failed && <><button className="mt-4 rounded-lg border px-4 py-3" onClick={() => { resourceSession.access('checking'); setError(false); setAttempt(value => value + 1); }}>Try opening again</button></>}<p className="mt-4">{companion ? <Link to="/memory/choose" className="underline">Your companions</Link> : <YourSapiensLink className="px-3 underline underline-offset-4" />}</p></div></div>}
+    {blocked && <div className="grid min-h-screen place-items-center bg-background text-foreground p-6"><div role="status" className="text-center max-w-md"><p>{companion ? (failed ? 'Couldn’t open this companion.' : 'Opening your companion…') : failed ? createdName ? `${createdName} was created, but we couldn’t open it.` : 'We couldn’t verify access to this Sapiens.' : 'Checking Sapiens access…'}</p>{failed && <><button className="mt-4 rounded-lg border px-4 py-3" onClick={() => { resourceSession.access('checking'); setError(false); setAttempt(value => value + 1); }}>Try opening again</button></>}<p className="mt-4">{companion ? <Link to="/companion/home" className="underline">Your companions</Link> : <YourSapiensLink className="px-3 underline underline-offset-4" />}</p></div></div>}
     {(!blocked || mountedKey.current === key) && <div hidden={blocked}><Outlet key={selectedId} context={selectedId} /></div>}
   </>;
 }
@@ -82,10 +82,10 @@ export function ProtectedRoute({ roles, analysis = false, selection = true, stan
   if (status === 'loading') return <SessionLoading />;
   if (location.pathname === '/home') {
     const params = new URLSearchParams(location.search);
-    if (params.get('product') === 'memory') return <Navigate replace to={params.get('create') === '1' ? '/memory/choose?create=1' : '/memory/choose'} />;
+    if (params.get('product') === 'memory') return <Navigate replace to={params.get('create') === '1' ? '/companion/home?create=1' : '/companion/home'} />;
   }
   if (!user) {
-    const fragment = location.pathname === '/memory/groups' && invitationCode(location.hash) ? location.hash : '';
+    const fragment = location.pathname === '/companion/groups' && invitationCode(location.hash) ? location.hash : '';
     return <Navigate to={authLink('/login', location.pathname + (fragment || location.search))} replace />;
   }
   if (roles && !roles.includes(user.role)) return <Navigate to="/access-denied" replace />;

@@ -5,7 +5,7 @@ export const appDestinations = (admin: boolean, analysisAccess: boolean) => [
   { id: 'directory' as AppArea, label: 'Your Sapiens', path: admin ? '/admin' : '/home', needsSapien: false },
   { id: 'experience' as AppArea, label: 'Experience', path: '/experience', needsSapien: true },
   { id: 'workspace' as AppArea, label: 'Workspace', path: '/workspace', needsSapien: true },
-  { id: 'companion' as AppArea, label: 'Companion', path: '/memory', needsSapien: false },
+  { id: 'companion' as AppArea, label: 'Companion', path: '/companion', needsSapien: false },
   { id: 'integrations' as AppArea, label: 'Integrations', path: '/integrations', needsSapien: true },
   { id: 'connections' as AppArea, label: 'Connections', path: '/connections', needsSapien: true },
   ...(analysisAccess ? [

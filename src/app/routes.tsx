@@ -2,7 +2,8 @@
 import { LandingDirectionsPage, ScienceLandingPage } from './pages/LandingDirectionsPage';
 import { lazyView } from './components/navigation/lazyView';
 import { usePresentation } from './contexts/PresentationContext';
-import { createBrowserRouter, Navigate, useSearchParams } from 'react-router';
+import { createBrowserRouter, Navigate, useLocation, useSearchParams } from 'react-router';
+import { legacyCompanionPath } from './core/auth/navigation';
 import { memoryEntryRoute, sharedCompanionRoute } from '../products/memory/routes';
 import { productPublicRoutes, productProtectedRoutes } from '../products/routes';
 import { findProduct } from '../products/registry';
@@ -34,13 +35,19 @@ function RoleHome() {
 
 const ITSetup = lazyView(() => import('../platform/ITSetup').then(module => ({ default: module.ITSetup })));
 
+function LegacyCompanion() {
+  const { pathname, search, hash, state } = useLocation();
+  return <Navigate replace state={state} to={{ pathname: legacyCompanionPath(pathname) ?? '/companion', search, hash }} />;
+}
+
 export const router = createBrowserRouter([
+  { path: '/memory/*', Component: LegacyCompanion },
   ...productPublicRoutes.map(route => ({ ...route, ErrorBoundary })),
   { Component: () => <ProtectedRoute selection={false} standalone />, children: [
     { ...memoryEntryRoute, ErrorBoundary },
     { ...sharedCompanionRoute, ErrorBoundary },
-    { path: '/memory/choose', Component: () => <CustomerHomePage companionDirectory />, ErrorBoundary },
-    { path: '/memory/profile', Component: () => <ProfilePage companion />, ErrorBoundary },
+    { path: '/companion/home', Component: () => <CustomerHomePage companionDirectory />, ErrorBoundary },
+    { path: '/companion/profile', Component: () => <ProfilePage companion />, ErrorBoundary },
     { path: '/it/setup/:grantId', Component: ITSetup, ErrorBoundary },
   ] },
   { Component: () => <ProtectedRoute selection={false} />, children: [{ path: '/account/profile', Component: ProfilePage, ErrorBoundary }] },

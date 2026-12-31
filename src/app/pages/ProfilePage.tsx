@@ -42,7 +42,7 @@ export function ProfilePage({ companion = false }: { companion?: boolean }) {
   return <main className="account-profile product-surface science-product-theme">
     <div className="account-profile-content">
       {companion && <Link className="inline-flex min-h-11 items-center underline" replace
-        to={recovery && user ? authDestination(user, recovery.next) : location.state?.companionId ? '/memory/companion' : '/memory/choose'}
+        to={recovery && user ? authDestination(user, recovery.next) : location.state?.companionId ? '/companion/chat' : '/companion/home'}
         state={recovery ? null : location.state}>{recovery ? 'Continue without saving' : location.state?.companionId ? '← Back to chat' : '← Your companions'}</Link>}
       <h1>My profile</h1>
       {user && !companion && <details><summary className="cursor-pointer">Your Sapiens username</summary>

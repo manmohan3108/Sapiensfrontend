@@ -36,7 +36,7 @@ are needed for these offerings.
 | --- | --- | --- | --- |
 | General | / | /setup/general | /workspace |
 | Employee | /employee; /product remains compatible | /setup/employee | /employee/workspace |
-| Companion | /memory | None | /memory/companion or /memory/groups/:groupId |
+| Companion | /companion | None | /companion/chat or /companion/groups/:groupId |
 | Accounting & CA | /home?product=accounting | None | /accounting |
 
 The accounting directory uses the firm name for the Sapien. Client files,
@@ -67,15 +67,19 @@ other client's Files or Work. Forms stay with the selected client. Summary
 and follow-up actions insert an editable draft containing up to 20 register
 entries and indicate omissions. The accountant chooses whether to submit it.
 
+The standalone web app starts at /companion and uses the /companion scope.
+Old /memory bookmarks and invitations redirect to the corresponding screens.
+Share /companion for installation. Only send invitation links to intended guests.
+
 /companion and /companion/register reuse the account forms. After authentication,
-/memory resolves one companion directly, opens /memory/choose for several, or
-starts creation for a new user. /memory/profile shares the account profile and
+/companion/open resolves one companion directly, opens /companion/home for several, or
+starts creation for a new user. /companion/profile shares the account profile and
 returns to chat or the chooser. Older /home?product=memory links redirect to
 the standalone chooser. Invitation links retain the preview step.
 
 Companions start active. The directory combines owned and joined Companions.
 Share opens membership management for the same Sapien. Only the owner can
-issue and cancel invitations. A link to /memory/groups carries the one-use
+issue and cancel invitations. A link to /companion/groups carries the one-use
 code in the fragment through sign-in. A manually entered code goes through
 the same preview before the recipient confirms joining. Participants
 share history, files and memories. Only owners have activity controls. An
@@ -115,7 +119,7 @@ product destination or unfinished setup.
 No saved profile means General and preserves legacy direct-workspace behavior.
 Legacy /workspace links follow the selected Sapien's assigned product, including
 unfinished setup and Employee readiness checks. /companion re-enters through
-/memory to resolve the signed-in owner's Companion. API authorization remains separate.
+/companion/open to resolve the signed-in owner's Companion. API authorization remains separate.
 
 Account, profile, Connections and Integrations remain shared. The Experience
 navigation entry brings customers back after external provider authorization.

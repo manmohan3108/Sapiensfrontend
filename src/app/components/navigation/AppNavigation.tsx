@@ -215,7 +215,7 @@ export function AppNavigationFrame({ children, requiresSelection = false }: { ch
           }}>
             <UserPlus size={18} aria-hidden="true" /><span>Invite someone<small>Create a link to share {selected.name}</small></span>
           </button>}
-          <Link to="/memory/groups" onClick={() => setMenu(false)}>
+          <Link to="/companion/groups" onClick={() => setMenu(false)}>
             <Link2 size={18} aria-hidden="true" /><span>Join a companion<small>Paste an invitation link or code</small></span>
           </Link>
         </>}

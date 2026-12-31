@@ -29,7 +29,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const intent = readAuthIntent(location);
-  const invited = typeof intent === 'string' && intent.startsWith('/memory/groups#invite=');
+  const invited = typeof intent === 'string' && intent.startsWith('/companion/groups#invite=');
   const itSetup = typeof intent === 'string' && intent.startsWith('/it/setup/');
   const product = typeof intent === 'string' ? productForPath(intent) : undefined;
   const accounting = intent === '/home?product=accounting' || product?.id === 'accounting';
@@ -65,7 +65,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           profile: Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)) })
         : await login({ username: username.trim(), password });
       if (isRegister && (user as RegistrationResult).profileSaveError) {
-        navigate(companion ? '/memory/profile' : '/account/profile', { replace: true, state: { profileDraft: profile, profileOwner: user.user_id,
+        navigate(companion ? '/companion/profile' : '/account/profile', { replace: true, state: { profileDraft: profile, profileOwner: user.user_id,
           profileSaveError: (user as RegistrationResult).profileSaveError, next: authDestination(user, intent) } });
         return;
       }

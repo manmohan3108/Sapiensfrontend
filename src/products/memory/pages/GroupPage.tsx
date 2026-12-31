@@ -12,7 +12,7 @@ import '../../../styles/science-product-theme.css';
 import '../../../styles/companion-groups.css';
 
 const root = '/companion/groups/';
-const home = '/memory/groups';
+const home = '/companion/groups';
 type Summary = { id: number; name: string; owner: boolean };
 type Member = Summary & { relationship: string };
 type Group = Summary & { activity: string; legacy_defaults: boolean; members: Member[]; me: number; invited: boolean; messages: Message[]; before: string | null; previous_chat: number | null };
@@ -25,7 +25,7 @@ function pastedInvitation(value: string) {
   try {
     const url = new URL(input);
     const site = (origin: string) => origin.replace(/^https:\/\/www\./, 'https://');
-    if (site(url.origin) !== site(window.location.origin) || url.pathname !== home || url.username || url.password) return '';
+    if (site(url.origin) !== site(window.location.origin) || (url.pathname !== home && url.pathname !== '/memory/groups') || url.username || url.password) return '';
     return invitationCode(url.hash);
   } catch {
     return '';

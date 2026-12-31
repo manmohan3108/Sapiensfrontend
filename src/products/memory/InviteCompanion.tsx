@@ -30,7 +30,7 @@ export function InviteCompanion({ id, name, open, onOpenChange }: InviteCompanio
       });
       const store = useSapiensStore.getState();
       if (store.currentSapiens?.id !== id || String(data.id) !== id) return;
-      navigate('/memory/groups/' + id, { replace: true, state: { inviteCode: data.code } });
+      navigate('/companion/groups/' + id, { replace: true, state: { inviteCode: data.code } });
     } catch (reason) {
       const failure = reason as { message?: string; status?: number };
       setError(failure.status === 400 && failure.message ? failure.message :
