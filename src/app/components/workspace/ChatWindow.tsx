@@ -53,6 +53,7 @@ import { QueuedMessages } from './QueuedMessages';
 import { draftScope, nextQueuedMessage, queueScopeFor, type QueuedMessage } from '../../core/state/chatDraftStore';
 import { useDocumentAttachments } from '../../hooks/useDocumentAttachments';
 import { CompanionOrb } from '../../../products/memory/CompanionOrb';
+import { ReplyWait } from '../../../products/memory/ReplyWait';
 import { SapiensPresence } from '../customer/SapiensPresence';
 
 // Tab-local fallback also avoids repeat warnings when browser storage is blocked.
@@ -733,7 +734,10 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const pausedWarningKey = `sapiens.paused-chat-warning.v1:${user?.user_id}:${currentSapiens?.id}`;
   const warningOpen = chatWarning?.key === pausedWarningKey && (paused || !!chatWarning.confirmation)
     && chatWarning.sessionId === chatSessionId && chatWarning.version === resourceSession.version;
-  const replying = !chatUpdates.error && msgs.some(message => message.turnStatus === 'replying');
+  const replying = !companion && !chatUpdates.error && msgs.some(message => message.turnStatus === 'replying');
+  const pendingReply = companion && chatReady && !detailLoading && !openingError && !chatUpdates.error
+    ? msgs.find(message => message.role === 'user' && pendingTurn(message.turnStatus) && !message.quota && !message.retrying)
+    : undefined;
   const { chatDrafts } = useNavigationMemory();
   const queues = useSyncExternalStore(chatDrafts.subscribe, chatDrafts.getQueues);
   const queueScope = queueScopeFor(draftSapienId, chatSessionId, workspace?.scope, workspace?.month);
@@ -1194,6 +1198,9 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
                     onLoadBefore={loadBefore} historyLoading={chatUpdates.loadingHistory} refresh={chatUpdates.refresh}
                     playback={companion ? playback : undefined}
                     playbackDisabled={voice.busy || detailLoading || !!openingError} />
+                  {pendingReply && pendingTurn(pendingReply.turnStatus) &&
+                    <ReplyWait key={pendingReply.latestMessageId ?? pendingReply.id}
+                      timestamp={pendingReply.editedAt ?? pendingReply.timestamp} status={pendingReply.turnStatus} />}
                   <div role="status" aria-live="polite" aria-atomic="true" className={companion ? "pl-1 text-sm text-sp-muted empty:hidden" : "min-h-6 pl-1 text-sm text-sp-muted"}>
                     {replying && <span className="italic">{currentSapiens?.name ?? 'Sapiens'} is typing…</span>}
                     {showFollowUpHint && <span> You can send more messages while you wait.</span>}

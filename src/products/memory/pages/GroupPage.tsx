@@ -272,7 +272,8 @@ function Room({ id }: { id: string }) {
             {group.previous_chat != null && <button onClick={() => { stick.current = true; setArchive(group.previous_chat); setBefore(''); }}>Previous conversation</button>}
             {(before || archive !== null) && <button onClick={() => { stick.current = true; setArchive(null); setBefore(''); }}>Latest messages</button>}</nav>
           {archive !== null && <p>Earlier conversation · Read only</p>}
-          <GroupChat path={path} id={id} messages={group.messages} older={!!before || archive !== null || tab !== 'Chat'} refresh={() => { stick.current = true; refresh(); }} />
+          <GroupChat path={path} id={id} messages={group.messages} older={!!before || archive !== null || tab !== 'Chat'}
+            refreshFailed={!!error} refresh={() => { stick.current = true; refresh(); }} />
         </div>
       </div>
     </>}

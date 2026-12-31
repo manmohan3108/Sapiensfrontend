@@ -118,5 +118,6 @@ export function mergeChatMessages(detail: ChatDetail, previous: ChatMessage[], r
   return result.length === previous.length && result.every((item, index) => item === previous[index]) ? previous : result;
 }
 
-export const pendingTurn = (status: ChatMessage['turnStatus']) =>
+export const pendingTurn = (status: ChatMessage['turnStatus'] | null):
+  status is 'queued' | 'processing' | 'replying' | 'waiting' =>
   status === 'queued' || status === 'processing' || status === 'replying' || status === 'waiting';

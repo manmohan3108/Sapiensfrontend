@@ -1,4 +1,7 @@
 import { CompanionOrb } from '../CompanionOrb';
+import { ReplyWait } from '../ReplyWait';
+import { pendingTurn } from '../../../app/core/services/chatMessages';
+import type { ChatTurnStatus } from '../../../app/types/sapiensTypes';
 import { useState, useSyncExternalStore } from 'react';
 import { useNavigationMemory } from '../../../app/components/navigation/NavigationState';
 import { AttachmentPrivacy, useAttachmentPrivacy } from '../../../app/components/workspace/AttachmentPrivacy';
@@ -14,7 +17,7 @@ import { useVoiceInput } from '../../../app/hooks/useVoiceInput';
 type Attachment = { id: string; name: string };
 export type Message = {
   id: string; text: string; time: string; sender: string; mine: boolean; assistant: boolean;
-  status: string | null; files: Attachment[];
+  status: ChatTurnStatus | null; files: Attachment[];
 };
 
 function DownloadFile({ path, file }: { path: string; file: Attachment }) {
@@ -38,9 +41,10 @@ function DownloadFile({ path, file }: { path: string; file: Attachment }) {
     {error && <p role="alert">Download unavailable.</p>}</>;
 }
 
-export function GroupChat({ path, id, messages, older, refresh }: {
-  path: string; id: string; messages: Message[]; older: boolean; refresh: () => void;
+export function GroupChat({ path, id, messages, older, refreshFailed, refresh }: {
+  path: string; id: string; messages: Message[]; older: boolean; refreshFailed: boolean; refresh: () => void;
 }) {
+  const pendingReply = !older && !refreshFailed ? messages.find(message => pendingTurn(message.status)) : undefined;
   const { chatDrafts } = useNavigationMemory();
   const saved = useSyncExternalStore(chatDrafts.subscribe, () => chatDrafts.getGroupDraft(path));
   const { text: draft, file, sending = false, error } = saved ?? { text: '' };
@@ -95,10 +99,12 @@ export function GroupChat({ path, id, messages, older, refresh }: {
         <small><strong>{message.sender}{message.mine && ' (you)'}</strong> · {new Date(message.time).toLocaleString()}</small>
         {message.text}
         {message.files.map(item => <DownloadFile key={item.id} path={path} file={item} />)}
-        {message.status && !['completed', 'no_reply'].includes(message.status) &&
-          <small>{message.status === 'failed' ? 'Companion could not respond.' : 'Waiting for Companion…'}</small>}
+        {message.status === 'failed' && <small>Companion could not respond.</small>}
+        {message.status === 'deferred' && <small>Reply deferred.</small>}
       </article>)}
     </div>
+    {pendingReply && pendingTurn(pendingReply.status) &&
+      <ReplyWait key={pendingReply.id} timestamp={pendingReply.time} status={pendingReply.status} />}
     <Dialog open={picker && !older} onOpenChange={setPicker}>
       <DialogContent className="product-surface science-product-theme product-dialog max-h-[85dvh] w-[94vw] grid-cols-1 overflow-auto border-sp-line bg-sp-panel p-4 text-sp-ink">
         <DialogTitle>Add to group message</DialogTitle>
