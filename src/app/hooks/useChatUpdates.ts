@@ -1,3 +1,4 @@
+import { companionLive, RECONCILE_MS } from '../core/services/companionLive';
 import type { ChatPageQuery } from '../types/sapiensTypes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { resourceSession } from '../core/auth/authSession';
@@ -9,7 +10,7 @@ import { useApplyChatDetail } from './useApplyChatDetail';
 type HistoryLoadFailure = { page: ChatPageQuery; beforeApply?: () => void };
 
 /** Read-only polling follows saved work; losing a connection never resends a turn. */
-export function useChatUpdates() {
+export function useChatUpdates(companion = false) {
   const applyChatDetail = useApplyChatDetail();
   const sapienId = useSapiensStore(state => state.currentSapiens?.id);
   const threadId = useSapiensStore(state => state.chatSessionId);
@@ -74,13 +75,16 @@ export function useChatUpdates() {
     pollRequest.current = controller;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let running = false;
+    let again = false;
     const current = () => !controller.signal.aborted && resourceSession.version === version
       && useSapiensStore.getState().currentSapiens?.id === sapienId
       && useSapiensStore.getState().chatSessionId === threadId
       && useSapiensStore.getState().status !== 'processing' && !historyRequest.current;
 
     async function update() {
-      if (!current() || running || document.visibilityState === 'hidden') return;
+      if (!current() || document.visibilityState === 'hidden') return;
+      if (running) { again = true; return; }
+      again = false;
       clearTimeout(timer);
       running = true;
       let delay: number | undefined;
@@ -94,7 +98,7 @@ export function useChatUpdates() {
         setError(null);
         if (detail.paging?.has_more_after) delay = 1;
         else if (detail.turns?.some(turn => pendingTurn(turn.status))) delay = 5000;
-        else delay = 60000; // Independent messages can arrive without a pending turn.
+        else delay = companion && companionLive.online ? RECONCILE_MS : 60000; // Independent messages can arrive without a pending turn.
       } catch (failure) {
         if (!current()) return;
         const status = (failure as { status?: number }).status;
@@ -104,21 +108,25 @@ export function useChatUpdates() {
         if (status !== 401 && status !== 403 && status !== 404) delay = 10000;
       } finally {
         running = false;
-        if (delay && current()) timer = setTimeout(() => void update(), delay);
+        if (delay && current()) timer = setTimeout(() => void update(), again ? 1 : delay);
       }
     }
+    const unsubscribe = companion ? companionLive.subscribe(event => {
+      if (event !== 'read') void update();
+    }) : undefined;
     const onVisible = () => { if (document.visibilityState === 'visible') void update(); };
     void update();
     window.addEventListener('focus', onVisible);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
+      unsubscribe?.();
       if (pollRequest.current === controller) pollRequest.current = null;
       clearTimeout(timer);
       window.removeEventListener('focus', onVisible);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [sapienId, threadId, posting, revision, applyChatDetail]);
+  }, [sapienId, threadId, posting, revision, applyChatDetail, companion]);
   return { error, refresh, loadingHistory, loadBefore, loadAround, retryHistory,
     historyError: historyFailure ? 'Couldn’t load those messages. Your conversation is unchanged.' : null };
 }

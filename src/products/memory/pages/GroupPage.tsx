@@ -1,3 +1,5 @@
+import { companionLive } from '../../../app/core/services/companionLive';
+import { pendingTurn } from '../../../app/core/services/chatMessages';
 import { useSapiensStore } from "../../../app/core/state/sapiensStore";
 import { useCompanionRead } from '../../../app/hooks/useCompanionUnread';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -254,26 +256,48 @@ function Room({ id }: { id: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
+    let running = false;
+    let again = false;
+    let denied = false;
     async function load() {
+      if (controller.signal.aborted || denied || document.hidden) return;
+      if (running) { again = true; return; }
+      running = true;
+      again = false;
+      window.clearTimeout(timer);
+      let delay = tab === 'Chat' && current ? 4000 : 15000;
       try {
         const { data } = await apiClient.get<Group>(path + '?' + query, { signal: controller.signal });
         if (controller.signal.aborted) return;
         if (String(data.id) !== id) throw new Error('Group changed');
         setSnapshot({ group: data, query });
+        // Membership and turn status can change without a message.
+        if (companionLive.online && tab === 'Chat' && current &&
+            !data.messages.some(message => pendingTurn(message.status))) delay = 60000;
         setError('');
       } catch (reason) {
         if (controller.signal.aborted) return;
         if ([401, 403, 404].includes((reason as { status?: number }).status ?? 0)) {
+          denied = true;
           setSnapshot(undefined);
           setError('You no longer have access to this companion.');
           return;
         }
         setError('Unable to refresh. Trying again…');
-      }
-      timer = window.setTimeout(load, tab === 'Chat' && current ? 4000 : 15000);
+      } finally { running = false; }
+      timer = window.setTimeout(load, again ? 1 : delay);
     }
+    const unsubscribe = companionLive.subscribe(event => {
+      if (event !== 'read' && current) void load();
+    });
+    document.addEventListener('visibilitychange', load);
     void load();
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', load);
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, [path, revision, tab, id, query, current]);
 
   useLayoutEffect(() => {

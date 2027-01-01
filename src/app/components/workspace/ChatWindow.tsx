@@ -638,7 +638,7 @@ export function ChatWindow({ workspace, personalChat = false, companion = false,
   const retrySeconds = useRateLimitCountdown('api_write');
   const { user } = useAuth();
   const sending = useRef(false);
-  const chatUpdates = useChatUpdates();
+  const chatUpdates = useChatUpdates(companion);
   const draftSapienId = useSapiensStore(state => state.currentSapiens?.id);
   const [focused, setFocused] = useState(false);
   const [showScroll, setShowScroll] = useState(false);

@@ -1,3 +1,5 @@
+import { apiConfig } from '../../core/config/apiConfig';
+import { companionLive, RECONCILE_MS } from '../../core/services/companionLive';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../core/api/apiClient';
@@ -103,17 +105,40 @@ export function CompanionBadgeProvider({ active, children }: { active: boolean; 
     if (!active) return;
     let disposed = false;
     let timer: number | undefined;
+    let liveTimer: number | undefined;
     let request: AbortController | undefined;
+    let refreshPending = false;
     let maintain = true;
     let syncing = false;
+    let disconnect: (() => void) | undefined;
+    function connect() {
+      disconnect?.();
+      disconnect = undefined;
+      if (!account || disposed || document.hidden || navigator.onLine === false) return;
+      const base = new URL(apiConfig.baseUrl, window.location.origin).href;
+      disconnect = companionLive.connect(base, account, async signal =>
+        (await apiClient.get<{ account: string; ticket: string }>('/companion/live-ticket', { signal })).data);
+    }
     async function refresh() {
       window.clearTimeout(timer);
-      request?.abort();
-      if (document.hidden || disposed || !account) return;
+      window.clearTimeout(liveTimer);
+      liveTimer = undefined;
+      if (document.hidden || disposed || !account) {
+        request?.abort();
+        request = undefined;
+        return;
+      }
+      if (request) {
+        refreshPending = true;
+        return;
+      }
+      refreshPending = false;
       const controller = new AbortController();
       request = controller;
+      let delay = 60000;
       try {
-        const { data } = await apiClient.get<Inbox>('/companion/unread', { signal: controller.signal });
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+        const { data } = await apiClient.get<Inbox>('/companion/unread', { signal });
         if (controller.signal.aborted) return;
         setSnapshot({ account, inbox: data });
         if (maintain && !syncing && data.publicKey) {
@@ -130,25 +155,44 @@ export function CompanionBadgeProvider({ active, children }: { active: boolean; 
           if (total && pushEnabled(account)) await navigator.setAppBadge(total);
           else await navigator.clearAppBadge();
         }
-      } catch { /* Retain the last known count until a successful refresh. */ }
-      if (!controller.signal.aborted) timer = window.setTimeout(refresh, 60000);
+        if (companionLive.online) delay = RECONCILE_MS;
+      } catch {
+        // Keep the last count and retry on the shorter interval.
+      } finally {
+        if (request === controller) {
+          request = undefined;
+          if (!disposed && !document.hidden) {
+            timer = window.setTimeout(refresh, refreshPending ? 0 : delay);
+          }
+        }
+      }
     }
+    const unsubscribe = companionLive.subscribe(() => {
+      liveTimer ??= window.setTimeout(refresh, 200);
+    });
+    connect();
     const onPush = (event: MessageEvent) => { if (event.data === INBOX_CHANGED) void refresh(); };
     void refresh();
     const resume = () => {
       maintain = true;
+      connect();
       void refresh();
     };
     window.addEventListener(INBOX_CHANGED, refresh);
     window.addEventListener('online', resume);
+    window.addEventListener('offline', connect);
     navigator.serviceWorker?.addEventListener('message', onPush);
     document.addEventListener('visibilitychange', resume);
     return () => {
       disposed = true;
+      unsubscribe();
+      disconnect?.();
       request?.abort();
       window.clearTimeout(timer);
+      window.clearTimeout(liveTimer);
       window.removeEventListener(INBOX_CHANGED, refresh);
       window.removeEventListener('online', resume);
+      window.removeEventListener('offline', connect);
       navigator.serviceWorker?.removeEventListener('message', onPush);
       document.removeEventListener('visibilitychange', resume);
     };
