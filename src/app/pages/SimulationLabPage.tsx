@@ -1,3 +1,4 @@
+import { McbProgress, McbSetup, pilotSelection, isReplay } from "../components/simulation/McbPilot";
 import { calendarSpeedLimit, LongMemEvalSetup, LongMemEvalProgress, type LongMemEvalSelection } from '../components/simulation/LongMemEval';
 import { PauseScheduleControl } from '../components/shared/PauseScheduleControl';
 import { secondsRemaining, type RateLimitBucket } from '../core/api/rateLimits';
@@ -376,7 +377,8 @@ export function SimulationLabPage() {
   });
   const [selectedSapienId, setSelectedSapienId] = useState(shortcutId ?? "");
   const [caseIndex, setCaseIndex] = useState(0);
-  const [memoryCase, setMemoryCase] = useState<LongMemEvalSelection | null>(null);
+  const [longMemoryCase, setMemoryCase] = useState<LongMemEvalSelection | null>(null);
+  const [pilotId, setPilotId] = useState("");
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [historyLimit, setHistoryLimit] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -480,8 +482,9 @@ export function SimulationLabPage() {
   const acknowledgedDeletes = useRef(new Set<string>());
 
   const selectedCase = catalog?.cases[caseIndex];
-  const isMemoryCase = selectedCase?.case_id === "longmemeval";
+  const isMemoryCase = isReplay(selectedCase?.case_id);
   const caseWallLimit = selectedCase?.wall_limit_seconds ?? catalog?.limits.max_wall_seconds ?? 0;
+  const memoryCase = selectedCase?.case_id === "mcb" ? pilotSelection(selectedCase.pilot, pilotId, caseWallLimit) : longMemoryCase;
   const purposeSapienId = shortcutId || selectedSapienId;
   const verifiedShortcutName = shortcutId
     ? (currentSapiens?.id === shortcutId ? currentSapiens.name : null) ||
@@ -703,7 +706,7 @@ export function SimulationLabPage() {
         if (
           terminal.has(next.status) &&
           (!next.delete_requested || next.cleanup_required) &&
-          (next.case_id !== "longmemeval" || !next.cleanup_required)
+          (!isReplay(next.case_id) || !next.cleanup_required)
         )
           return;
         failed = 0;
@@ -996,7 +999,7 @@ export function SimulationLabPage() {
       ? null
       : allSapiens.find((sapien) => Number(sapien.id) === item.sapien_id);
   const worldOverviewPath = (item: SimulationRun) => {
-    if (item.case_id === "longmemeval") return `${window.location.pathname}?${new URLSearchParams({ runId: item.run_id, ...(shortcutId ? { sapienId: shortcutId } : {}) })}#longmemeval-progress`;
+    if (isReplay(item.case_id)) return `${window.location.pathname}?${new URLSearchParams({ runId: item.run_id, ...(shortcutId ? { sapienId: shortcutId } : {}) })}#${item.case_id}-progress`;
     const name = sapienForRun(item)?.name ||
       (String(item.sapien_id) === shortcutId ? verifiedShortcutName : null);
     const query = name && item.sapien_id != null
@@ -1018,7 +1021,7 @@ export function SimulationLabPage() {
       }[run.participant.phase] ?? run.participant.phase.replaceAll("_", " "))
     : null;
   const serverSpeedLimit = catalog?.limits.max_speed ?? 0;
-  const speedLimit = run?.case_id === "longmemeval"
+  const speedLimit = run && isReplay(run.case_id)
     ? calendarSpeedLimit(run.simulated_time, run.wall_remaining_seconds, serverSpeedLimit)
     : serverSpeedLimit;
   const speedOverrideValid =
@@ -1088,7 +1091,7 @@ export function SimulationLabPage() {
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
         <div className="space-y-3">
-          {(run ? run.case_id === "longmemeval" : isMemoryCase) ? <p className="max-w-prose text-lg">See what a Sapien remembers across conversations with one final question.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
+          {(run?.case_id ?? selectedCase?.case_id) === "mcb" ? <p className="max-w-prose text-lg">See how a Sapien handles an earlier instruction in a new chat.</p> : (run ? isReplay(run.case_id) : isMemoryCase) ? <p className="max-w-prose text-lg">See what a Sapien remembers across conversations with one final question.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
           {shortcutId && (
             <div className="min-w-0 text-sm">
               <strong>{verifiedShortcutName || `Sapiens ${shortcutId}`} simulations</strong>
@@ -1170,7 +1173,7 @@ export function SimulationLabPage() {
                 <Link
                   to={worldOverviewPath(run)}
                 >
-                  {run.case_id === "longmemeval" ? "View benchmark progress" : "Open Simulation World"}
+                  {isReplay(run.case_id) ? "View benchmark progress" : "Open Simulation World"}
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
@@ -1353,7 +1356,7 @@ export function SimulationLabPage() {
                           <Link
                             to={worldOverviewPath(item)}
                           >
-                            {item.case_id === "longmemeval" ? "Benchmark progress" : "Open world"} <ArrowRight className="size-3.5" />
+                            {isReplay(item.case_id) ? "Benchmark progress" : "Open world"} <ArrowRight className="size-3.5" />
                           </Link>
                         </Button>
                       </div>
@@ -1396,11 +1399,11 @@ export function SimulationLabPage() {
                       className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
                       value={caseIndex}
                       disabled={!!busy || Boolean(pendingCreate.current)}
-                      onChange={event => { setCaseIndex(Number(event.target.value)); setMemoryCase(null); }}
+                      onChange={event => { setCaseIndex(Number(event.target.value)); setMemoryCase(null); setPilotId(""); }}
                     >
                       {catalog?.cases.map((item, index) => (
                         <option key={`${item.case_id}:${item.version}`} value={index}>
-                          {item.title}{item.case_id === "longmemeval" ? " — memory benchmark" : " — workplace"}
+                          {item.title}{isReplay(item.case_id) ? " — memory benchmark" : " — workplace"}
                         </option>
                       ))}
                     </select>
@@ -1480,7 +1483,8 @@ export function SimulationLabPage() {
                       This page cannot change eligibility.
                     </p>
                   </div>
-                  {isMemoryCase && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={caseWallLimit} paced={selectedCase.version === "3"} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {selectedCase.pilot && <McbSetup options={selectedCase.pilot} value={pilotId} onChange={setPilotId} limit={caseWallLimit} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {selectedCase.case_id === "longmemeval" && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={caseWallLimit} paced={selectedCase.version === "3"} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
                   {!isMemoryCase && <details className="rounded-lg border p-3">
                     <summary className="cursor-pointer text-sm font-medium">
                       Advanced settings
@@ -1644,6 +1648,7 @@ export function SimulationLabPage() {
           </Card>
           </div>
         </details>
+        {run?.case_id === "mcb" && <McbProgress key={run.run_id} run={run} runs={visibleRuns} onExport={saveJson} />}
         {run?.case_id === "longmemeval" && <LongMemEvalProgress key={run.run_id} run={run} onExport={saveJson} />}
         {run && (
           <>
@@ -1941,7 +1946,7 @@ export function SimulationLabPage() {
                       )
                     }
                   >
-                    {run.case_id === "longmemeval" ? "View benchmark progress" : "Open Simulation World"}
+                    {isReplay(run.case_id) ? "View benchmark progress" : "Open Simulation World"}
                   </Button>
                 </CardContent>
               </Card>

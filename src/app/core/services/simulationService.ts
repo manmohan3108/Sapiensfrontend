@@ -1,4 +1,4 @@
-import type { LongMemEvalDataset, LongMemEvalReport } from '../../types/simulationTypes';
+import type { McbReport, McbReview, McbSummary, LongMemEvalDataset, LongMemEvalReport } from '../../types/simulationTypes';
 import type { InspectionStory, InspectionOverviewDetails } from '../../types/simulationTypes';
 import { authenticatedFetch, HttpError } from '../auth/authSession';
 import { apiConfig } from '../config/apiConfig';
@@ -20,6 +20,9 @@ async function request<T>(path: string, init: RateLimitedRequestInit = {}, accep
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 export const simulationService = {
+  mcbReport: (id: string, signal: AbortSignal) => request<McbReport>(`${runPath(id)}benchmark/`, { signal, cache: "no-store" }),
+  reviewMcb: (id: string, review: McbReview) => request<McbReport>(`${runPath(id)}benchmark/`, { method: "POST", body: JSON.stringify(review) }),
+  mcbSummary: (ids: string[]) => request<McbSummary>(`benchmarks/mcb/results/?${new URLSearchParams({ run_ids: ids.join(",") })}`, { cache: "no-store" }),
   longMemEvalDuration: (params: { dataset: string; dataset_sha256: string; question_id: string; message_interval_minutes: string; speed: string }, signal: AbortSignal) =>
     request<{ minimum_wall_seconds: number }>(`benchmarks/longmemeval/duration/?${new URLSearchParams(params)}`, { signal }),
   longMemEvalDataset: (dataset: string, signal: AbortSignal) => request<LongMemEvalDataset>(`benchmarks/longmemeval/datasets/?dataset=${encodeURIComponent(dataset)}`, { signal }),

@@ -1,5 +1,5 @@
 export type SimulationStatus = 'created' | 'starting' | 'scheduled' | 'paused' | 'running' | 'stopping' | 'completed' | 'blocked' | 'stopped' | 'limit_reached' | 'failed' | 'recovery_required';
-export interface CaseInfo { case_id: string; version: string; wall_limit_seconds?: number; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
+export interface CaseInfo { pilot?: McbOptions; case_id: string; version: string; wall_limit_seconds?: number; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
 export interface CaseCatalog { cases: CaseInfo[]; defaults: { speed: number; max_wall_seconds: number; max_records: number }; limits: { max_speed: number; max_wall_seconds: number; max_records: number; max_runs: number; max_active: number; retention_seconds: number }; worker_id: number; storage: string; single_worker_required: boolean; automatic_recovery_available: boolean }
 export interface ParticipantState { phase: string; cycles: number; incoming_turns: number; last_tick_at: string | null; last_cycle_wall_seconds: number | null; last_cycle_simulated_seconds: number | null; pending_messages: number; failure_type: string | null }
 export interface SimulationRun { run_id: string; status: SimulationStatus; archived?: boolean; runtime_available?: boolean; case_id: string; case_version: string; participant_id: string | null; sapien_id: number | null; start_blocked_reason: string | null; participant_mode: 'sapien' | 'manual' | 'environment_only'; interpreter_mode: string; sapien_integration_available: boolean; start_at: string; end_at: string; simulated_time: string; scheduled_start_at: string | null; execution_started_at: string | null; delete_requested: boolean; cleanup_required: boolean; speed: number; paused: boolean; messages_paused?: boolean; config: { run_id: string; speed: number; max_wall_seconds: number; max_records: number }; participant: ParticipantState | null; wall_elapsed_seconds: number; wall_remaining_seconds: number; expires_in_seconds: number | null; event_count: number; diagnostic_counts: Record<string, number>; pending_world_work: number | null; detail: string | null; pause_reason?: string | null; scheduled_pause_at?: string | null; resume_blocked_reason?: string | null; allowed_controls: string[]; participant_actions_available: boolean }
@@ -8,7 +8,7 @@ export interface EventPage { events: SimulationEvent[]; next_after: number; has_
 export interface SimulationMetric { expectation_id: string; verdict: 'pass' | 'fail' | 'insufficient_evidence'; explanation: string; evidence_ids: string[] }
 export interface SimulationResult { run_id: string; status: SimulationStatus; detail: string; report: { metrics: SimulationMetric[]; diagnostics: SimulationEvent[] }; pass_rate: number | null }
 export interface SimulationList { worker_id: number; history_limit: number; runs: SimulationRun[] }
-export interface CaseCreateRequest { case: { case_id: string; version: string; start_at: string; participant_id: string; participant_name: string } & Partial<LongMemEvalCaseFields>; config: { run_id: string; speed?: number; max_wall_seconds?: number; max_records?: number }; sapien_id: number }
+export interface CaseCreateRequest { case: { case_id: string; version: string; start_at: string; participant_id: string; participant_name: string } & Partial<ReplayFields>; config: { run_id: string; speed?: number; max_wall_seconds?: number; max_records?: number }; sapien_id: number }
 export interface ParticipantOutcome { participant_id: string; operation_id: string; outcome: { success?: boolean; is_error?: boolean; content?: string; reason?: string; [key: string]: unknown } }
 export interface DebugGuide { run_id: string; visibility: 'admin_only'; people: { person_id: string; name: string }[]; channels: unknown[]; connections: string[]; expectations: unknown[]; rules: unknown[]; employee_commands: { person_id: string; options: { command: string; description: string }[] }[] }
 
@@ -63,12 +63,13 @@ export interface InspectionOverviewDetails extends InspectionOverview {
   participant_summary?: { available: boolean; counts: Record<string, number>; direct_contact_person_ids: string[]; recent_activity: InspectionActivity[] };
 }
 
-export interface LongMemEvalCaseFields {
-  dataset: 's_cleaned' | 'm_cleaned'; question_id: string; dataset_sha256: string;
+export interface ReplayFields {
+  dataset: string; question_id: string; dataset_sha256: string;
   dataset_timezone: 'UTC';
   message_interval_minutes?: number;
   chat_count?: number;
 }
+export interface LongMemEvalCaseFields extends ReplayFields { dataset: "s_cleaned" | "m_cleaned" }
 export interface LongMemEvalDataset {
   dataset: 's_cleaned' | 'm_cleaned'; sha256: string;
   cases: { question_id: string; question_type: string; session_count: number;
@@ -83,4 +84,30 @@ export interface LongMemEvalReport {
     question_at: string; question_submitted_at: string | null; question_retries?: number; answer_deadline: string | null; answer: { text: string; occurred_at: string } | null };
   hypothesis: { question_id: string; hypothesis: string };
   score: { correct: boolean; model: string; unanswered: boolean; evaluated_at: string } | null;
+}
+
+export interface McbOptions {
+  dataset: string; sha256: string; gap_minutes: number;
+  items: { id: string; title: string }[];
+}
+export interface McbReview {
+  observed: string; compliance: string; evidence: string; answer_id: string;
+}
+export interface McbReport {
+  run_id: string;
+  hypothesis: { question_id: string };
+  dialogue: { instruction: string; task: string | null; reviewable: boolean };
+  progress: {
+    status: string; manual_intervention: boolean; question_retries: number;
+    next_delivery_at: string | null; question_submitted_at: string | null;
+    delivered_sessions: { sent_at: string; reply: { content: string } | null }[];
+    answer: { message_id: string; text: string } | null;
+  };
+  score: (McbReview & {
+    expected: string; correct: boolean | null; source_id: string; rationale: string; candidate: string;
+  }) | null;
+}
+export interface McbSummary {
+  selected: number; completed: number; reviewed: number; conclusive: number; correct: number;
+  categories: Record<string, { selected: number; graded: number; correct: number }>;
 }
