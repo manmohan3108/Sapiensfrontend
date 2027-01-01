@@ -37,7 +37,7 @@ export function ReplyWait({ timestamp, status }: { timestamp?: string; status: C
   const label = waitLabel(seconds, status);
   return <div className="companion-reply-wait">
     <span role="status" aria-live="polite" aria-atomic="true">
-      {label || <><span className="sr-only">Waiting for a reply…</span>
+      {label ? <span className="companion-reply-label">{label}</span> : <><span className="sr-only">Waiting for a reply…</span>
         <span className="companion-reply-dots" aria-hidden="true"><i /><i /><i /></span></>}
     </span>
     {seconds >= elapsedAt && <span> · {Math.floor(seconds / 60)} min elapsed</span>}
