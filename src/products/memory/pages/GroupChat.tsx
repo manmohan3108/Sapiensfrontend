@@ -85,7 +85,6 @@ export function GroupMessages({ path, name, messages, live }: {
                   <GroupAttachment path={path} file={item} />
                 </div>)}
                 {message.status === 'failed' && <small>Companion could not respond.</small>}
-                {message.status === 'deferred' && <small>Reply deferred.</small>}
                 {date && <time className="ml-auto text-[13px] text-sp-muted" dateTime={message.time}>{new Date(message.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>}
               </div>
             </div>
