@@ -1,4 +1,5 @@
-import { McbProgress, McbSetup, pilotSelection, isReplay } from "../components/simulation/McbPilot";
+import { McbProgress } from "../components/simulation/McbPilot";
+import { TangleProgress, TangleSetup, type TangleSelection } from "../components/simulation/TanglePilot";
 import { calendarSpeedLimit, LongMemEvalSetup, LongMemEvalProgress, type LongMemEvalSelection } from '../components/simulation/LongMemEval';
 import { PauseScheduleControl } from '../components/shared/PauseScheduleControl';
 import { secondsRemaining, type RateLimitBucket } from '../core/api/rateLimits';
@@ -378,7 +379,7 @@ export function SimulationLabPage() {
   const [selectedSapienId, setSelectedSapienId] = useState(shortcutId ?? "");
   const [caseIndex, setCaseIndex] = useState(0);
   const [longMemoryCase, setMemoryCase] = useState<LongMemEvalSelection | null>(null);
-  const [pilotId, setPilotId] = useState("");
+  const [travel, setTravel] = useState<TangleSelection | null>(null);
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [historyLimit, setHistoryLimit] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -482,9 +483,10 @@ export function SimulationLabPage() {
   const acknowledgedDeletes = useRef(new Set<string>());
 
   const selectedCase = catalog?.cases[caseIndex];
+  const isReplay = (id?: string) => id === "longmemeval" || id === "mcb" || id === "tangle";
   const isMemoryCase = isReplay(selectedCase?.case_id);
   const caseWallLimit = selectedCase?.wall_limit_seconds ?? catalog?.limits.max_wall_seconds ?? 0;
-  const memoryCase = selectedCase?.case_id === "mcb" ? pilotSelection(selectedCase.pilot, pilotId, caseWallLimit) : longMemoryCase;
+  const memoryCase = selectedCase?.case_id === "tangle" ? travel : longMemoryCase;
   const purposeSapienId = shortcutId || selectedSapienId;
   const verifiedShortcutName = shortcutId
     ? (currentSapiens?.id === shortcutId ? currentSapiens.name : null) ||
@@ -1091,7 +1093,7 @@ export function SimulationLabPage() {
       <main className="mx-auto grid max-w-7xl items-start gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-5">
         <div className="space-y-3">
-          {(run?.case_id ?? selectedCase?.case_id) === "mcb" ? <p className="max-w-prose text-lg">See how a Sapien handles an earlier instruction in a new chat.</p> : (run ? isReplay(run.case_id) : isMemoryCase) ? <p className="max-w-prose text-lg">See what a Sapien remembers across conversations with one final question.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
+          {(run?.case_id ?? selectedCase?.case_id) === "tangle" ? <p className="max-w-prose text-lg">See how a Sapien handles conflicting memories across conversations.</p> : (run?.case_id ?? selectedCase?.case_id) === "mcb" ? <p className="max-w-prose text-lg">See how a Sapien handles an earlier instruction in a new chat.</p> : (run ? isReplay(run.case_id) : isMemoryCase) ? <p className="max-w-prose text-lg">See what a Sapien remembers across conversations with one final question.</p> : <SimulationPurpose sapienName={purposeSapienName} />}
           {shortcutId && (
             <div className="min-w-0 text-sm">
               <strong>{verifiedShortcutName || `Sapiens ${shortcutId}`} simulations</strong>
@@ -1399,7 +1401,7 @@ export function SimulationLabPage() {
                       className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
                       value={caseIndex}
                       disabled={!!busy || Boolean(pendingCreate.current)}
-                      onChange={event => { setCaseIndex(Number(event.target.value)); setMemoryCase(null); setPilotId(""); }}
+                      onChange={event => { setCaseIndex(Number(event.target.value)); setMemoryCase(null); setTravel(null); }}
                     >
                       {catalog?.cases.map((item, index) => (
                         <option key={`${item.case_id}:${item.version}`} value={index}>
@@ -1483,7 +1485,7 @@ export function SimulationLabPage() {
                       This page cannot change eligibility.
                     </p>
                   </div>
-                  {selectedCase.pilot && <McbSetup options={selectedCase.pilot} value={pilotId} onChange={setPilotId} limit={caseWallLimit} disabled={!!busy || Boolean(pendingCreate.current)} />}
+                  {selectedCase.case_id === "tangle" && <TangleSetup onChange={setTravel} limit={caseWallLimit} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
                   {selectedCase.case_id === "longmemeval" && <LongMemEvalSetup onChange={setMemoryCase} maxWallSeconds={caseWallLimit} paced={selectedCase.version === "3"} maxSpeed={catalog?.limits.max_speed ?? 1} disabled={!!busy || Boolean(pendingCreate.current)} />}
                   {!isMemoryCase && <details className="rounded-lg border p-3">
                     <summary className="cursor-pointer text-sm font-medium">
@@ -1648,6 +1650,7 @@ export function SimulationLabPage() {
           </Card>
           </div>
         </details>
+        {run?.case_id === "tangle" && <TangleProgress key={run.run_id} run={run} runs={visibleRuns} onExport={saveJson} />}
         {run?.case_id === "mcb" && <McbProgress key={run.run_id} run={run} runs={visibleRuns} onExport={saveJson} />}
         {run?.case_id === "longmemeval" && <LongMemEvalProgress key={run.run_id} run={run} onExport={saveJson} />}
         {run && (

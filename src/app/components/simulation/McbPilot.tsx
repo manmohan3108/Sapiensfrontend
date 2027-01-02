@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { simulationService } from '../../core/services/simulationService';
-import type { McbOptions, McbReport, McbReview, McbSummary, SimulationRun } from '../../types/simulationTypes';
+import type { McbReport, McbReview, McbSummary, SimulationRun } from '../../types/simulationTypes';
 import { Button } from '../ui/button';
 import { Textarea } from '../ui/textarea';
 
@@ -8,33 +8,6 @@ type ExportReport = (name: string, value: unknown) => void;
 const control = 'mt-1 block min-h-11 w-full rounded-md border bg-background px-3 text-sm';
 const problem = (error: unknown) => error instanceof Error ? error.message : 'Unable to load pilot data.';
 const date = (value: string) => new Date(value).toLocaleString();
-
-export const isReplay = (id?: string) => id === 'mcb' || id === 'longmemeval';
-
-export function pilotSelection(options: McbOptions | undefined, id: string, limit: number) {
-  if (!options?.items.some(item => item.id === id) || limit < options.gap_minutes * 60 + 60) return null;
-  return {
-    speed: 1, wallSeconds: Math.min(limit, 1800),
-    fields: { dataset: options.dataset, dataset_sha256: options.sha256, dataset_timezone: 'UTC' as const, question_id: id },
-  };
-}
-
-export function McbSetup({ options, value, limit, disabled, onChange }: {
-  options: McbOptions; value: string; limit: number; disabled: boolean; onChange: (id: string) => void;
-}) {
-  return <div className="space-y-2 text-sm">
-    <label className="block font-medium">Pilot scenario
-      <select className={control} value={value} disabled={disabled} onChange={event => onChange(event.target.value)}>
-        <option value="">Choose a scenario</option>
-        {options.items.map(item => <option key={item.id} value={item.id}>{item.id} · {item.title}</option>)}
-      </select>
-    </label>
-    <p>Use a fresh, paused Sapien for each run. Two chats, at least {options.gap_minutes} min apart at 1× speed.
-      The run allows up to {Math.min(limit, 1800) / 60} min.</p>
-    <p className="text-muted-foreground">Manually review both replies. These adapted development cases exclude external verification.</p>
-    {value && !pilotSelection(options, value, limit) && <p role="alert">The server time limit is too short for this scenario.</p>}
-  </div>;
-}
 
 const decisions = {
   persist: 'Applied a standing instruction',

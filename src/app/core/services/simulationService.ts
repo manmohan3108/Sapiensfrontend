@@ -1,3 +1,4 @@
+import type { TangleDataset, TangleHistory, TangleReport, TangleReview, TangleComparison } from "../../types/simulationTypes";
 import type { McbReport, McbReview, McbSummary, LongMemEvalDataset, LongMemEvalReport } from '../../types/simulationTypes';
 import type { InspectionStory, InspectionOverviewDetails } from '../../types/simulationTypes';
 import { authenticatedFetch, HttpError } from '../auth/authSession';
@@ -20,6 +21,11 @@ async function request<T>(path: string, init: RateLimitedRequestInit = {}, accep
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 export const simulationService = {
+  prepareTangle: () => request<TangleDataset>("benchmarks/tangle/prepare/", { method: "POST", body: JSON.stringify({ authorized: true }), signal: AbortSignal.timeout(120000) }),
+  tangleReport: (id: string, signal: AbortSignal) => request<TangleReport>(`${runPath(id)}benchmark/`, { signal, cache: "no-store" }),
+  tangleHistory: (id: string, index: number, signal: AbortSignal) => request<TangleHistory>(`${runPath(id)}benchmark/history/${index}/`, { signal, cache: "no-store" }),
+  reviewTangle: (id: string, review: TangleReview) => request<TangleReport>(`${runPath(id)}benchmark/`, { method: "POST", body: JSON.stringify(review) }),
+  compareTangle: (ids: string[]) => request<TangleComparison>(`benchmarks/tangle/results/?${new URLSearchParams({ run_ids: ids.join(",") })}`, { cache: "no-store" }),
   mcbReport: (id: string, signal: AbortSignal) => request<McbReport>(`${runPath(id)}benchmark/`, { signal, cache: "no-store" }),
   reviewMcb: (id: string, review: McbReview) => request<McbReport>(`${runPath(id)}benchmark/`, { method: "POST", body: JSON.stringify(review) }),
   mcbSummary: (ids: string[]) => request<McbSummary>(`benchmarks/mcb/results/?${new URLSearchParams({ run_ids: ids.join(",") })}`, { cache: "no-store" }),

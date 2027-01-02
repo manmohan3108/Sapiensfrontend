@@ -1,5 +1,5 @@
 export type SimulationStatus = 'created' | 'starting' | 'scheduled' | 'paused' | 'running' | 'stopping' | 'completed' | 'blocked' | 'stopped' | 'limit_reached' | 'failed' | 'recovery_required';
-export interface CaseInfo { pilot?: McbOptions; case_id: string; version: string; wall_limit_seconds?: number; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
+export interface CaseInfo { case_id: string; version: string; wall_limit_seconds?: number; title: string; description: string; suggested_start_at: string; start_constraint: string; participant_mode: string; sapien_integration_available: boolean; interpreter_mode: string; limitations: string }
 export interface CaseCatalog { cases: CaseInfo[]; defaults: { speed: number; max_wall_seconds: number; max_records: number }; limits: { max_speed: number; max_wall_seconds: number; max_records: number; max_runs: number; max_active: number; retention_seconds: number }; worker_id: number; storage: string; single_worker_required: boolean; automatic_recovery_available: boolean }
 export interface ParticipantState { phase: string; cycles: number; incoming_turns: number; last_tick_at: string | null; last_cycle_wall_seconds: number | null; last_cycle_simulated_seconds: number | null; pending_messages: number; failure_type: string | null }
 export interface SimulationRun { run_id: string; status: SimulationStatus; archived?: boolean; runtime_available?: boolean; case_id: string; case_version: string; participant_id: string | null; sapien_id: number | null; start_blocked_reason: string | null; participant_mode: 'sapien' | 'manual' | 'environment_only'; interpreter_mode: string; sapien_integration_available: boolean; start_at: string; end_at: string; simulated_time: string; scheduled_start_at: string | null; execution_started_at: string | null; delete_requested: boolean; cleanup_required: boolean; speed: number; paused: boolean; messages_paused?: boolean; config: { run_id: string; speed: number; max_wall_seconds: number; max_records: number }; participant: ParticipantState | null; wall_elapsed_seconds: number; wall_remaining_seconds: number; expires_in_seconds: number | null; event_count: number; diagnostic_counts: Record<string, number>; pending_world_work: number | null; detail: string | null; pause_reason?: string | null; scheduled_pause_at?: string | null; resume_blocked_reason?: string | null; allowed_controls: string[]; participant_actions_available: boolean }
@@ -64,7 +64,7 @@ export interface InspectionOverviewDetails extends InspectionOverview {
 }
 
 export interface ReplayFields {
-  dataset: string; question_id: string; dataset_sha256: string;
+  dataset_authorized?: boolean; dataset: string; question_id: string; dataset_sha256: string;
   dataset_timezone: 'UTC';
   message_interval_minutes?: number;
   chat_count?: number;
@@ -86,10 +86,6 @@ export interface LongMemEvalReport {
   score: { correct: boolean; model: string; unanswered: boolean; evaluated_at: string } | null;
 }
 
-export interface McbOptions {
-  dataset: string; sha256: string; gap_minutes: number;
-  items: { id: string; title: string }[];
-}
 export interface McbReview {
   observed: string; compliance: string; evidence: string; answer_id: string;
 }
@@ -110,4 +106,34 @@ export interface McbReport {
 export interface McbSummary {
   selected: number; completed: number; reviewed: number; conclusive: number; correct: number;
   categories: Record<string, { selected: number; graded: number; correct: number }>;
+}
+
+export interface TangleDataset {
+  dataset: string; sha256: string; variants: Record<string, string>;
+  sessions: { at: string; turns: number }[]; question_at: string;
+}
+export interface TangleReview {
+  answer_id: string; context_id: string; visibility: string; continuity: string;
+  evidence: string; ratings: (number | null)[];
+}
+export interface TangleReport {
+  run_id: string;
+  travel: {
+    variant: string; source: string; task: string | null; attribution: string;
+    context_id: string; key_sessions: string[]; reviewable: boolean; history_available: boolean;
+    context: { beat: string; source: string; handle: string; content: string; event_at: string }[];
+  };
+  progress: Omit<LongMemEvalReport["progress"], "answer"> & {
+    answer: { message_id: string; text: string; occurred_at: string } | null;
+    messages_completed: number; messages_total: number; question_retries: number;
+  };
+  score: (TangleReview & { graded: boolean }) | null;
+}
+export interface TangleHistory {
+  source: string;
+  turns: { user: string; input_id: string | null; at: string | null;
+    recorded: string | null; replies: { id: string; content: string; at: string }[] }[];
+}
+export interface TangleComparison {
+  runs: { variant: string; answer: string; task: string; score: TangleReview }[];
 }
